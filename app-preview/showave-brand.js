@@ -30,7 +30,7 @@
   const brand = Object.freeze({
     name: 'SHOWAVE',
     company: 'Afro Unity Group',
-    creator: 'Godrick Sankofa',
+    creator: 'Godrick Shankofa',
     legalName: 'Agaba Godrick',
     tagline: 'Shape the signal. Command the show.',
     modules,

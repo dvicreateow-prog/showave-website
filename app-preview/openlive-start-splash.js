@@ -118,7 +118,7 @@
         <h1 id="showave-start-title" class="showave-start-sr-only">SHOWAVE startup</h1>
         <span id="showave-start-version" class="showave-start-version"></span>
         <button id="showave-start-close" type="button" aria-label="Close Home" title="Close Home"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
-        <div class="showave-start-credit"><span class="showave-start-credit-label">Founded by</span><strong id="showave-start-founder">Godrick Sakonfa</strong><span id="showave-start-organization">Afro Unity Ground</span></div>
+        <div class="showave-start-credit"><span class="showave-start-credit-label">Founded by</span><strong id="showave-start-founder">Godrick Shankofa</strong><span id="showave-start-organization">Afro Unity Ground</span></div>
         <div class="showave-start-cover-controls" aria-label="Startup cover">
           <button id="showave-start-cover-pause" type="button" aria-label="Pause animated cover" title="Pause animated cover" aria-pressed="false" hidden>Ⅱ</button>
           <button id="showave-start-cover-change" type="button" aria-label="Change cover" title="Change cover">${icon('image')}</button>

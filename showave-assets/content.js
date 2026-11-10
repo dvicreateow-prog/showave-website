@@ -201,7 +201,7 @@
       intro: 'An operating model for the people building SHOWAVE: clear responsibilities, visible decisions and review based on the work.',
       body: `
         <h2>Creator, maintainers and contributors</h2>
-        <p>Godrick Sankofa is SHOWAVE’s creator. Afro Unity Group is the project identity behind the software. The creator establishes direction; maintainers coordinate a production area and review changes; contributors bring code, design, testing, translation, documentation and practical experience.</p>
+        <p>Godrick Shankofa is SHOWAVE’s creator. Afro Unity Group is the project identity behind the software. The creator establishes direction; maintainers coordinate a production area and review changes; contributors bring code, design, testing, translation, documentation and practical experience.</p>
         <p>These are the responsibilities we are organizing around. A named maintainer directory and formal governance charter still need publication. We do not list unappointed boards, module owners or a registered SHOWAVE foundation.</p>
         <h2>How a decision moves forward</h2>
         <ol><li>Describe the problem and discuss significant changes before implementation.</li><li>Identify the affected production areas and ask the relevant reviewers to participate.</li><li>Compare the proposal with user needs, compatibility and the roadmap; record the rationale.</li><li>Review a focused change with reproducible tests, documentation and a release note where needed.</li><li>Resolve disagreement through further evidence and maintainer review. Record the final decision and unresolved concerns with the change.</li></ol>

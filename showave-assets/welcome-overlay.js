@@ -54,7 +54,7 @@ function mount(){
  <div class="welcome-home-brand"><img src="/showave-assets/assets/showave-mark.svg" alt="" width="46" height="46"><span>SHOWAVE</span></div>
  <h2 id="welcome-home-title" class="welcome-home-sr">Welcome to SHOWAVE</h2><span class="welcome-home-version" data-welcome-version>Windows preview</span>
  <button class="welcome-overlay-close" type="button" aria-label="Close welcome" title="Continue to the website"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
- <div class="welcome-home-credit"><span>Founded by</span><strong>Godrick Sakonfa</strong><span>Afro Unity Group</span></div>
+ <div class="welcome-home-credit"><span>Founded by</span><strong>Godrick Shankofa</strong><span>Afro Unity Group</span></div>
  <button type="button" class="welcome-home-pause" aria-label="Pause portrait animation" aria-pressed="false">Pause</button></header>
  <div class="welcome-home-scroll"><div class="welcome-home-body">
  <section class="welcome-home-workspaces" aria-labelledby="welcome-home-workspaces-title"><h3 id="welcome-home-workspaces-title">Workspaces</h3><nav aria-label="Workspace guides">${rows(workspaces.slice(0,6))}</nav>

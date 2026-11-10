@@ -21,7 +21,7 @@
       </div>
       <div id="showave-cover-editor-adjust" hidden>
         <button id="showave-cover-editor-back" type="button">‹ Choose another image</button>
-        <div class="showave-cover-crop"><canvas id="showave-cover-editor-canvas" width="640" height="320" tabindex="0" aria-label="Cover crop preview. Drag to position the image or use the position sliders."></canvas><div class="showave-cover-crop-guides" aria-hidden="true"></div><div class="showave-cover-crop-identity" aria-hidden="true"><strong>SHOWAVE</strong><small class="showave-cover-crop-version">0.1.0-preview.6</small><span>Godrick Sakonfa<small>Afro Unity Ground</small></span></div></div>
+        <div class="showave-cover-crop"><canvas id="showave-cover-editor-canvas" width="640" height="320" tabindex="0" aria-label="Cover crop preview. Drag to position the image or use the position sliders."></canvas><div class="showave-cover-crop-guides" aria-hidden="true"></div><div class="showave-cover-crop-identity" aria-hidden="true"><strong>SHOWAVE</strong><small class="showave-cover-crop-version">0.1.0-preview.6</small><span>Godrick Shankofa<small>Afro Unity Ground</small></span></div></div>
         <p id="showave-cover-editor-name"></p><p class="showave-cover-hint">Drag the image to frame it. Your cover keeps its SHOWAVE identity overlay.</p>
         <div class="showave-cover-adjustments">
           <label for="showave-cover-editor-zoom">Zoom <output id="showave-cover-editor-zoom-value">100%</output></label><input id="showave-cover-editor-zoom" type="range" min="1" max="5" step=".01" value="1">
