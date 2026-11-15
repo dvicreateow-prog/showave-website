@@ -1,0 +1,7 @@
+Inter: inter-400.woff2 (Regular), inter-500.woff2 (Medium), inter-600.woff2 (SemiBold).
+Version 4.001, Latin subset.
+
+Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+The licence is published at https://openfontlicense.org
