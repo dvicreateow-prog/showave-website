@@ -1,3 +1,4 @@
+@font-face{font-family:'SHOWAVE Wordmark';src:url('/showave-assets/assets/fonts/audiowide/Audiowide-Regular.ttf') format('truetype');font-weight:100 900;font-display:swap}
 @font-face{font-family:WelcomeHomeBrand;src:url('/showave-assets/assets/start/league-spartan-latin.woff2') format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
 /* Match the installed app's 500px Home, including its top portrait and spacing.
    The homepage's existing globe keeps loading behind this lightweight card. */
@@ -23,7 +24,7 @@ html[data-welcome-overlay-open]:has(#showave-welcome-overlay[open]) :is(.home-he
 .welcome-home-portrait-secondary{opacity:0;transition:opacity 1800ms ease-in-out}
 .welcome-home-portrait-secondary.is-active{opacity:1}
 .welcome-home-hero::before{content:'';position:absolute;z-index:1;inset:0;background:linear-gradient(180deg,#0009 0%,#0003 50%,#000c 100%);pointer-events:none}
-#showave-welcome-overlay .welcome-home-brand{position:absolute;z-index:1;top:15px;left:22px;display:flex;align-items:center;gap:7px;color:#fff;font:750 32px/1 WelcomeHomeBrand,'Segoe UI',sans-serif;letter-spacing:-.025em;text-shadow:0 1px 4px #0007}
+#showave-welcome-overlay .welcome-home-brand{position:absolute;z-index:1;top:15px;left:22px;display:flex;align-items:center;gap:7px;color:#fff;font:400 29px/1 'SHOWAVE Wordmark',WelcomeHomeBrand,'Segoe UI',sans-serif;letter-spacing:.04em;letter-spacing:-.025em;text-shadow:0 1px 4px #0007}
 .welcome-home-brand img{display:block;flex:0 0 46px;width:46px;height:46px}
 .welcome-home-version{position:absolute;z-index:1;top:8px;right:11px;color:#fff;font-size:10px;font-weight:500;font-variant-numeric:tabular-nums;line-height:1.2;text-shadow:0 1px 3px #0008}
 #showave-welcome-overlay .welcome-overlay-close{position:absolute;z-index:2;top:29px;right:10px;display:grid;place-items:center;width:26px;height:26px;padding:5px;border:1px solid #ffffff50;border-radius:3px;background:#101010b3;color:#fff;line-height:1}

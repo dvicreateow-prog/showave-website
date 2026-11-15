@@ -51,7 +51,7 @@ function mount(){
  dialog.setAttribute('aria-labelledby','welcome-home-title');dialog.setAttribute('data-lenis-prevent','');
  dialog.innerHTML=`<header class="welcome-home-hero">
  <div class="welcome-home-portraits" aria-hidden="true"><img class="welcome-home-portrait" src="${ART}showave-welcome-cover.jpg" alt="" width="1080" height="1080" fetchpriority="high"><img class="welcome-home-portrait welcome-home-portrait-secondary" src="${ART}showave-welcome-cover-2.jpg" alt="" width="1080" height="1034"></div>
- <div class="welcome-home-brand"><img src="/showave-assets/assets/showave-mark.svg" alt="" width="46" height="46"><span>SHOWAVE</span></div>
+ <div class="welcome-home-brand"><img src="/showave-assets/assets/showave-prism-wolf-detail.svg" alt="" width="46" height="46"><span>SHOWAVE</span></div>
  <h2 id="welcome-home-title" class="welcome-home-sr">Welcome to SHOWAVE</h2><span class="welcome-home-version" data-welcome-version>Windows preview</span>
  <button class="welcome-overlay-close" type="button" aria-label="Close welcome" title="Continue to the website"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
  <div class="welcome-home-credit"><span>Founded by</span><strong>Godrick Shankofa</strong><span>Afro Unity Group</span></div>

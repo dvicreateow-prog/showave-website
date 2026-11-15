@@ -1,7 +1,7 @@
 /* The same SHOWAVE drawing and entry treatment used by the homepage. */
 (() => {
   'use strict';
-  const ASSET = '/showave-assets/assets/showave-header-brand.svg?v=shared-header-1';
+  const ASSET = '/showave-assets/assets/showave-header-brand.svg?v=prism-audiowide-1';
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const brands = [];
   let bodyObserver;

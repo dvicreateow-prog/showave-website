@@ -356,7 +356,7 @@ function start() {
   communityConfig.tiers.forEach(tier => {
     const card = node('div', `community-tier community-tier-${tier.id}`);
     const badge = node('div', 'community-sponsor-badge'); badge.setAttribute('aria-hidden', 'true');
-    const mark = node('img'); mark.src = '/showave-assets/assets/showave-mark.svg'; mark.alt = ''; mark.width = 36; mark.height = 36; badge.append(mark);
+    const mark = node('img'); mark.src = '/showave-assets/assets/showave-prism-wolf.svg'; mark.alt = ''; mark.width = 36; mark.height = 36; badge.append(mark);
     card.append(badge, node('span', 'community-tag', 'Badge preview'), node('h3', '', tier.name), node('p', 'community-note', tier.description)); tiers.append(card);
   });
   sponsorship.append(tiers);

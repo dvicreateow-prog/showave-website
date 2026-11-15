@@ -1,6 +1,6 @@
 // Fetch the original entry through its existing modulepreload, then execute it
 // once the welcome hands over. Its software loader must remain visible to see.
-import { installWelcomeOverlay } from './welcome-overlay.js?v=original-home-4';
+import { installWelcomeOverlay } from './welcome-overlay.js?v=original-home-5';
 
 const ENTRY = '/mirror/united-carriers.netlify.app/main.js?showave-performance=1';
 let started = false;
