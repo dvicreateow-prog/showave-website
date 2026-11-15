@@ -20,7 +20,7 @@ img[data-demo-image] { cursor:pointer; }
 .showave-demo-mobile { display:inline-flex; align-items:center; gap:7px; margin:8px 0 18px; border:1px solid #758092; border-radius:3px; padding:8px 11px; background:#111720; }
 .showave-demo-mobile:focus-visible { outline:2px solid #ffab7a; outline-offset:3px; }
 /* The native dialog owns focus and inertness; its frame follows SHOWAVE Home. */
-@font-face { font-family:ShowaveDemoDisplay;src:url('assets/reference-fonts/steinhart-bold.woff2') format('woff2');font-weight:700;font-display:swap; }
+@font-face { font-family:ShowaveDemoDisplay;src:url('/showave-assets/assets/fonts/audiowide/Audiowide-Regular.ttf') format('truetype');font-weight:700;font-display:swap; }
 .showave-app-demo {
  --demo-bg:var(--sw-surface,#191919);--demo-panel:var(--sw-panel,#222);--demo-inset:var(--sw-inset,#161616);--demo-ink:var(--sw-ink,#f2f2f2);--demo-muted:var(--sw-muted,#b0b0b0);--demo-line:var(--sw-line,#363636);--demo-accent:#ff9968;
  --demo-display:var(--font--heading,var(--display,ShowaveDemoDisplay));

@@ -1,7 +1,7 @@
 /* Match the software directory's official product grid inside the native home scene. */
 @font-face {
   font-family: ShowaveFamilyDisplay;
-  src: url('/showave-assets/assets/reference-fonts/steinhart-bold.woff2') format('woff2');
+  src: url('/showave-assets/assets/fonts/audiowide/Audiowide-Regular.ttf') format('truetype');
   font-weight: 700;
   font-display: swap;
 }
