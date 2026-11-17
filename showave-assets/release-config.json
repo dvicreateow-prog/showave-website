@@ -1,11 +1,11 @@
 {
-  "version": "0.1.0-preview.19",
+  "version": "0.1.0-preview.20",
   "platforms": {
     "windows": {
-      "version": "0.1.0-preview.19",
-      "url": "https://github.com/dvicreateow-prog/showave-releases/releases/download/v0.1.0-preview.19/SHOWAVE-Live-Preview-Setup-0.1.0-preview.19-x64.exe",
-      "size": 344109398,
-      "sha256": "8ce3967a94c932576c14dd5445401c4856742eb0a3094d6d0be2e66680f0d8ad"
+      "version": "0.1.0-preview.20",
+      "url": "https://github.com/dvicreateow-prog/showave-releases/releases/download/v0.1.0-preview.20/SHOWAVE-Live-Preview-Setup-0.1.0-preview.20-x64.exe",
+      "size": 344220527,
+      "sha256": "96507955b2f7f97c4348e5aefa4e0e97ee75cd166232e430ba7637b74ce3c1f7"
     },
     "linux": {
       "version": "0.1.0-preview.6",
