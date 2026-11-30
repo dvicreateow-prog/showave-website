@@ -1,0 +1,234 @@
+/* SHOWAVE Sign: document canvas (DESIGN.md §8, §9, §10; STUDIO-API.md module "canvas", prefix sg-cv-).
+   Tokens only (SHOWAVE + the --sg-* set from openlive-signing.css, never redeclared). Paper, autographs and anything
+   drawn on the page are never themed; the chrome around them follows the tokens. Numbers are tabular. */
+
+:is(#signingRoot,.sg-root) .sg-cv {
+  position:relative; flex:1 1 auto; display:flex; flex-direction:column; min-width:0; min-height:0;
+  font-family:inherit; -webkit-user-select:none; user-select:none;
+}
+
+/* ================================================================ document bar (§8.1, 28 px) */
+:is(#signingRoot,.sg-root) .sg-cv-bar {
+  position:relative; z-index:2; flex:0 0 28px; height:28px; box-sizing:border-box; display:flex; align-items:center; gap:4px;
+  padding:0 8px 0 4px; overflow:hidden; white-space:nowrap;
+  background:var(--head); border-bottom:1px solid var(--line); color:var(--n200); font-size:11px;
+  transition:background 120ms var(--sg-ease), border-color 120ms var(--sg-ease);
+}
+:is(#signingRoot,.sg-root) .sg-cv-bar > .btn.sq { flex:0 0 20px; width:20px; min-width:20px; height:20px; padding:0; }
+:is(#signingRoot,.sg-root) .sg-cv-bar > .btn.sq .sg-icon { width:14px; height:14px; }
+:is(#signingRoot,.sg-root) .sg-cv-pagenum {
+  flex:0 0 auto; padding:0 4px; color:var(--n200); font-size:11px; font-weight:600; font-variant-numeric:tabular-nums;
+}
+:is(#signingRoot,.sg-root) .sg-cv-pagename {
+  flex:0 1 auto; min-width:0; max-width:260px; height:20px; margin:0 0 0 4px; padding:0 6px; box-sizing:border-box;
+  overflow:hidden; text-overflow:ellipsis; border:1px solid transparent; border-radius:var(--sg-r-ctl);
+  background:transparent; color:var(--n500); font:inherit; font-size:11px; text-align:left; cursor:text;
+}
+:is(#signingRoot,.sg-root) .sg-cv-pagename:hover { color:var(--n200); border-color:var(--line2); }
+:is(#signingRoot,.sg-root) .sg-cv-pagename[hidden] { display:none; }
+:is(#signingRoot,.sg-root) .sg-cv-pagename:has(input) { padding:0; border-color:transparent; overflow:visible; }
+:is(#signingRoot,.sg-root) .sg-cv-pagename-input { width:200px; height:20px; font-size:11px; }
+:is(#signingRoot,.sg-root) .sg-cv-air { display:inline-flex; align-items:center; gap:8px; min-width:0; margin-left:8px; }
+:is(#signingRoot,.sg-root) .sg-cv-air:empty { display:none; }
+:is(#signingRoot,.sg-root) .sg-cv-air-text { color:var(--n100); font-size:11px; overflow:hidden; text-overflow:ellipsis; }
+:is(#signingRoot,.sg-root) .sg-cv-lock.btn {
+  height:20px; min-height:20px; box-sizing:border-box; display:inline-flex; align-items:center; gap:4px; padding:0 8px 0 6px; font-size:11px;
+}
+:is(#signingRoot,.sg-root) .sg-cv-lock .sg-icon { width:14px; height:14px; }
+:is(#signingRoot,.sg-root) .sg-cv-lock.is-unlocked .sg-btn-label,
+:is(#signingRoot,.sg-root) .sg-cv-lock.is-unlocked .sg-icon { color:var(--sg-pgm-hi); }
+:is(#signingRoot,.sg-root) .sg-cv-bar-spacer { flex:1 1 auto; min-width:8px; }
+:is(#signingRoot,.sg-root) .sg-cv-stats { flex:0 0 auto; color:var(--n500); font-size:10.5px; font-variant-numeric:tabular-nums; }
+:is(#signingRoot,.sg-root) .sg-cv-offline { display:none; flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+/* On air in Live: a 14 % programme-red wash, deep-red hairline, light text (§8.1). */
+:is(#signingRoot,.sg-root) .sg-cv-bar.is-onair { background:color-mix(in srgb,var(--sg-pgm) 14%,var(--panel)); border-bottom-color:var(--sg-pgm-deep); }
+:is(#signingRoot,.sg-root) .sg-cv-bar.is-onair :is(.sg-cv-pagenum,.sg-cv-stats) { color:var(--n100); }
+:is(#signingRoot,.sg-root) .sg-cv-bar.is-onair .sg-cv-pagename { color:var(--n300); }
+/* Offline: the warning note across the bar replaces its contents. */
+:is(#signingRoot,.sg-root) .sg-cv-bar.is-offline > :not(.sg-cv-offline) { display:none; }
+:is(#signingRoot,.sg-root) .sg-cv-bar.is-offline > .sg-cv-offline { display:block; padding:2px 8px; }
+:is(#signingRoot,.sg-root) .sg-cv.is-empty .sg-cv-bar > * { visibility:hidden; }
+
+/* ================================================================ rulers (§8.4, 18 px) and the stage */
+:is(#signingRoot,.sg-root) .sg-cv-body {
+  position:relative; flex:1 1 auto; min-height:0; display:grid;
+  grid-template-columns:18px minmax(0,1fr); grid-template-rows:18px minmax(0,1fr);
+}
+:is(#signingRoot,.sg-root) .sg-cv.no-rulers .sg-cv-body { grid-template-columns:0 minmax(0,1fr); grid-template-rows:0 minmax(0,1fr); }
+:is(#signingRoot,.sg-root) .sg-cv.no-rulers :is(.sg-cv-corner,.sg-cv-ruler) { visibility:hidden; }
+:is(#signingRoot,.sg-root) .sg-cv-corner {
+  grid-area:1 / 1; box-sizing:border-box; width:18px; height:18px; margin:0; padding:0; display:grid; place-items:center;
+  border:0; border-right:1px solid var(--line); border-bottom:1px solid var(--line); border-radius:0; background:var(--head);
+  color:var(--n500); font:inherit; font-size:8.5px; font-weight:700; letter-spacing:.02em; cursor:pointer;
+}
+:is(#signingRoot,.sg-root) .sg-cv-corner:hover { color:var(--n200); background:var(--btn-hi); }
+:is(#signingRoot,.sg-root) .sg-cv-ruler { display:block; min-width:0; min-height:0; background:var(--head); }
+:is(#signingRoot,.sg-root) .sg-cv-ruler.is-h { grid-area:1 / 2; height:18px; cursor:default; }
+:is(#signingRoot,.sg-root) .sg-cv-ruler.is-v { grid-area:2 / 1; width:18px; cursor:default; }
+:is(#signingRoot,.sg-root) .sg-cv-rpill {
+  position:absolute; left:0; top:0; z-index:6; height:16px; box-sizing:border-box; padding:0 6px; border-radius:999px;
+  background:var(--sg-sel); color:var(--mint-t); font-size:9.5px; font-weight:700; line-height:16px; white-space:nowrap;
+  font-variant-numeric:tabular-nums; pointer-events:none;
+}
+:is(#signingRoot,.sg-root) .sg-cv-rpill[hidden] { display:none; }
+:is(#signingRoot,.sg-root) .sg-cv-guide-edit { position:absolute; left:0; top:0; z-index:7; width:82px; height:18px; }
+:is(#signingRoot,.sg-root) .sg-cv-guide-edit .sg-unit-input { height:18px; }
+
+/* The light table: stage, lift, top shade (the shade sits under the page). */
+:is(#signingRoot,.sg-root) .sg-cv-viewport {
+  grid-area:2 / 2; position:relative; min-width:0; min-height:0; overflow:hidden; isolation:isolate;
+  background:var(--sg-stage-lift),var(--sg-stage);
+}
+:is(#signingRoot,.sg-root) .sg-cv-viewport::before {
+  content:''; position:absolute; inset:0; z-index:0; pointer-events:none; box-shadow:var(--sg-stage-shade);
+}
+:is(#signingRoot,.sg-root) .sg-cv-stage {
+  position:absolute; inset:0; z-index:1; overflow:hidden; outline:none; touch-action:none;
+  -webkit-tap-highlight-color:transparent;
+}
+:is(#signingRoot,.sg-root) .sg-cv-stage:focus-visible { box-shadow:inset 0 0 0 2px var(--theme-focus); }
+:is(#signingRoot,.sg-root) .sg-cv-paper { position:absolute; left:0; top:0; box-shadow:var(--sg-page-shadow); pointer-events:none; }
+:is(#signingRoot,.sg-root) .sg-cv-paper[hidden] { display:none; }
+:is(#signingRoot,.sg-root) .sg-cv-layer { position:absolute; left:0; top:0; display:block; pointer-events:none; transform-origin:0 0; }
+:is(#signingRoot,.sg-root) .sg-cv-layer[hidden] { display:none; }
+:is(#signingRoot,.sg-root) .sg-cv-overlay { position:absolute; left:0; top:0; display:block; pointer-events:none; }
+/* On air (Live): a 2 px programme-red ring over the stage; Rehearsal: a 2 px amber top rule (§8.5). */
+:is(#signingRoot,.sg-root) .sg-cv-ring { position:absolute; inset:0; z-index:30; pointer-events:none; }
+#signingRoot[data-channel="rehearsal"] .sg-cv-ring { box-shadow:inset 0 2px 0 var(--amber); }
+#signingRoot[data-sg-on-air="true"][data-channel="live"] .sg-cv-ring { box-shadow:inset 0 0 0 2px var(--sg-pgm); }
+
+/* ================================================================ chrome over the page (§9) */
+:is(#signingRoot,.sg-root) .sg-cv-chrome { position:absolute; inset:0; z-index:10; overflow:hidden; pointer-events:none; }
+:is(#signingRoot,.sg-root) .sg-cv-chrome [hidden] { display:none !important; }
+
+/* Number badges: centred on each field's top-left corner (§9.4). They sit on paper, so they are not themed. */
+:is(#signingRoot,.sg-root) .sg-cv-badge {
+  position:absolute; left:0; top:0; height:16px; min-width:16px; box-sizing:border-box; padding:0 4px; border-radius:8px;
+  background:var(--sg-badge-bg); box-shadow:0 0 0 1px rgba(255,255,255,.18); color:var(--sg-badge-ink);
+  font-size:9.5px; font-weight:700; line-height:16px; text-align:center; white-space:nowrap; font-variant-numeric:tabular-nums;
+}
+:is(#signingRoot,.sg-root) .sg-cv-badge:is(.is-signed,.is-signing) { background:var(--sg-sel); color:var(--mint-t); box-shadow:0 0 0 1px rgba(0,0,0,.18); }
+:is(#signingRoot,.sg-root) .sg-cv-badge.is-signing { animation:sg-pulse 1.2s ease-in-out infinite; }
+
+/* Name chip: 18 px, accent, radius 3, bottom 4 px above the frame's top-left (§9.1). */
+:is(#signingRoot,.sg-root) .sg-cv-chip {
+  position:absolute; left:0; top:0; height:18px; max-width:220px; box-sizing:border-box; display:inline-flex; align-items:center; gap:4px;
+  padding:0 6px; border-radius:3px; background:var(--sg-sel); color:var(--mint-t);
+  box-shadow:0 1px 2px rgba(0,0,0,.28); font-size:10px; font-weight:600; line-height:18px; white-space:nowrap; font-variant-numeric:tabular-nums;
+}
+:is(#signingRoot,.sg-root) .sg-cv-chip .sg-icon { flex:0 0 12px; width:12px; height:12px; }
+:is(#signingRoot,.sg-root) .sg-cv-chip-text { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+:is(#signingRoot,.sg-root) .sg-cv-chip.is-hover { opacity:.7; }
+:is(#signingRoot,.sg-root) .sg-cv-chip.is-signing { animation:sg-pulse 1.2s ease-in-out infinite; }
+
+/* Readout pill: 18 px, 10/600 tabular, radius 9, centred 6 px under the frame (§9.1). */
+:is(#signingRoot,.sg-root) .sg-cv-pill {
+  position:absolute; left:0; top:0; height:18px; box-sizing:border-box; padding:0 8px; border-radius:9px;
+  border:1px solid var(--glass-border); background:var(--sg-pill-bg); color:var(--n100);
+  box-shadow:0 2px 6px -2px rgba(0,0,0,.45);
+  font-size:10px; font-weight:600; line-height:16px; white-space:pre; font-variant-numeric:tabular-nums;
+}
+/* Equal-spacing and measure pills: accent, --mint-t 9.5/700, 16 px, radius 8 (§9.6). */
+:is(#signingRoot,.sg-root) .sg-cv-gap {
+  position:absolute; left:0; top:0; height:16px; min-width:16px; box-sizing:border-box; padding:0 5px; border-radius:8px;
+  background:var(--sg-sel); color:var(--mint-t); font-size:9.5px; font-weight:700; line-height:16px; text-align:center;
+  white-space:nowrap; font-variant-numeric:tabular-nums;
+}
+
+/* Region instruction (Arrange in region…) */
+:is(#signingRoot,.sg-root) .sg-cv-hint {
+  position:absolute; left:50%; top:12px; transform:translateX(-50%); height:28px; box-sizing:border-box; display:flex; align-items:center;
+  padding:0 12px; border-radius:var(--sg-r-float); background:var(--sg-float-bg); box-shadow:var(--sg-float-shadow); backdrop-filter:blur(14px);
+  color:var(--n100); font-size:11.5px; font-weight:600; white-space:nowrap;
+}
+
+/* Blank page: a float card over the paper (DESIGN §17 "Empty: blank page"). */
+:is(#signingRoot,.sg-root) .sg-cv-empty {
+  position:absolute; left:0; top:0; transform:translate(-50%,-50%); box-sizing:border-box; display:flex; flex-direction:column; align-items:center; gap:8px;
+  padding:12px 14px; border-radius:var(--sg-r-float); background:var(--sg-float-bg); box-shadow:var(--sg-float-shadow); backdrop-filter:blur(14px);
+  color:var(--n200); pointer-events:auto; white-space:nowrap;
+}
+:is(#signingRoot,.sg-root) .sg-cv-empty-text { color:var(--n200); font-size:11.5px; font-weight:600; }
+:is(#signingRoot,.sg-root) .sg-cv-empty-acts { display:flex; gap:4px; }
+
+/* ================================================================ mini toolbar (§9.1, §9.5) */
+:is(#signingRoot,.sg-root) .sg-cv-mt {
+  position:absolute; left:0; top:0; z-index:5; display:flex; align-items:center; gap:2px; padding:3px; box-sizing:border-box;
+  border-radius:var(--sg-r-float); background:var(--sg-float-bg); box-shadow:var(--sg-float-shadow); backdrop-filter:blur(14px);
+  pointer-events:auto; white-space:nowrap; transition:opacity 150ms var(--sg-ease);
+}
+:is(#signingRoot,.sg-root) .sg-cv-mt.is-hidden { opacity:0; pointer-events:none; transition:opacity 80ms linear; }
+:is(#signingRoot,.sg-root) .sg-cv-mt-btn {
+  flex:0 0 auto; height:24px; min-width:24px; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; gap:4px;
+  margin:0; padding:0 4px; border:0; border-radius:4px; background:transparent; color:var(--n200);
+  font:inherit; font-size:11px; font-weight:600; line-height:24px; cursor:pointer;
+  transition:background 120ms var(--sg-ease), color 120ms var(--sg-ease);
+}
+:is(#signingRoot,.sg-root) .sg-cv-mt-btn .sg-icon { flex:0 0 16px; width:16px; height:16px; }
+:is(#signingRoot,.sg-root) .sg-cv-mt-btn .sg-caret { flex:0 0 10px; width:10px; height:10px; opacity:.75; }
+:is(#signingRoot,.sg-root) .sg-cv-mt-btn.has-label { padding:0 8px 0 6px; }
+:is(#signingRoot,.sg-root) .sg-cv-mt-btn.has-label:not(:has(.sg-icon)) { padding:0 8px; }
+:is(#signingRoot,.sg-root) .sg-cv-mt-btn:hover:not(:disabled):not([aria-disabled="true"]) { background:var(--btn-hi); color:var(--n100); }
+:is(#signingRoot,.sg-root) .sg-cv-mt-btn:focus-visible { outline:2px solid var(--theme-focus); outline-offset:-2px; }
+:is(#signingRoot,.sg-root) .sg-cv-mt-btn:is(:disabled,[aria-disabled="true"]) { opacity:.42; cursor:default; }
+:is(#signingRoot,.sg-root) .sg-cv-mt-btn[aria-pressed="true"] { background:color-mix(in srgb,var(--color-accent) 16%,transparent); color:var(--a200); box-shadow:inset 0 -2px 0 var(--color-accent); }
+:is(#signingRoot,.sg-root) .sg-cv-mt-btn.is-remove:hover:not(:disabled):not([aria-disabled="true"]) { color:var(--red); }
+:is(#signingRoot,.sg-root) .sg-cv-mt-btn.is-danger-text { color:var(--red); }
+:is(#signingRoot,.sg-root) .sg-cv-mt-btn.sg-cv-mt-caret { min-width:16px; width:16px; padding:0; margin-left:-2px; }
+:is(#signingRoot,.sg-root) .sg-cv-mt-btn.sg-cv-mt-b .sg-cv-mt-label { font-weight:800; }
+:is(#signingRoot,.sg-root) .sg-cv-mt-btn.sg-cv-mt-i .sg-cv-mt-label { font-style:italic; font-family:Georgia,"Times New Roman",serif; font-weight:600; }
+:is(#signingRoot,.sg-root) .sg-cv-mt-btn:is(.sg-cv-mt-b,.sg-cv-mt-i) { width:24px; padding:0; }
+:is(#signingRoot,.sg-root) .sg-cv-mt-font .sg-cv-mt-label { font-size:12px; }
+/* "Sign here" keeps SHOWAVE's lit .btn.on paint at the toolbar's 24 px geometry. */
+:is(#signingRoot,.sg-root) .sg-cv-mt .btn.on.sg-cv-mt-btn {
+  height:24px; min-height:24px; padding:0 9px 0 7px; border-radius:4px; font-size:11px; font-weight:600;
+}
+:is(#signingRoot,.sg-root) .sg-cv-mt .btn.on.sg-cv-mt-btn:is(:disabled,[aria-disabled="true"]) { opacity:.45; }
+:is(#signingRoot,.sg-root) .sg-cv-mt-sep { flex:0 0 1px; width:1px; height:16px; margin:0 2px; background:var(--glass-border); }
+:is(#signingRoot,.sg-root) .sg-cv-mt .sg-unit { height:24px; margin:0 1px; }
+:is(#signingRoot,.sg-root) .sg-cv-mt .sg-unit .sg-unit-input { height:24px; padding:0 4px; font-size:11px; }
+:is(#signingRoot,.sg-root) .sg-cv-mt .sg-unit .sg-unit-cell { height:24px; }
+:is(#signingRoot,.sg-root) .sg-cv-mt .sg-colour .sg-hex { display:none; }
+:is(#signingRoot,.sg-root) .sg-cv-mt .sg-colour { padding:0 2px; }
+:is(#signingRoot,.sg-root) .sg-cv-mt .sg-swatch { width:20px; height:20px; }
+:is(#signingRoot,.sg-root) .sg-cv-mt .sg-cv-mt-swatch.is-stroke .sg-swatch-chip { box-shadow:inset 0 0 0 1px rgba(0,0,0,.18); -webkit-mask:radial-gradient(circle at center,transparent 0 3px,#000 3.5px); mask:radial-gradient(circle at center,transparent 0 3px,#000 3.5px); }
+
+/* Font menu items are drawn in their own face. */
+.sg-menu.sg-cv-fontmenu .dd-item { height:28px; }
+
+/* ================================================================ in-place text editor (§10) */
+:is(#signingRoot,.sg-root) .sg-cv-editor-wrap { position:absolute; left:0; top:0; pointer-events:auto; }
+:is(#signingRoot,.sg-root) .sg-cv-editor-wrap::before {
+  content:''; position:absolute; inset:-3px -4px; border-radius:2px; pointer-events:none;
+  box-shadow:0 0 0 1px var(--sg-sel), 0 0 0 3px color-mix(in srgb,var(--sg-sel) 22%,transparent);
+}
+:is(#signingRoot,.sg-root) :is(.sg-cv-editor,.sg-cv-editor-mirror) {
+  position:absolute; left:0; top:0; display:block; margin:0; padding:0; border:0; box-sizing:content-box;
+  white-space:pre-wrap; overflow-wrap:break-word; word-break:normal; font-kerning:normal; font-synthesis:none;
+  background:transparent; -webkit-user-select:text; user-select:text;
+}
+:is(#signingRoot,.sg-root) .sg-cv-editor { z-index:1; resize:none; overflow:hidden; outline:none; box-shadow:none; min-height:0; border-radius:0; }
+/* SHOWAVE's depth polish paints every textarea as a recessed well (!important); the editor must stay invisible paper. */
+html:root :is(#signingRoot,.sg-root) textarea.sg-cv-editor,
+html:root :is(#signingRoot,.sg-root) textarea.sg-cv-editor:is(:hover,:focus) {
+  background:transparent !important; background-image:none !important; border:0 !important; box-shadow:none !important; outline:none !important;
+}
+:is(#signingRoot,.sg-root) .sg-cv-editor::selection { background:color-mix(in srgb,var(--sg-sel) 32%,transparent); }
+:is(#signingRoot,.sg-root) .sg-cv-editor-mirror { z-index:0; color:transparent; pointer-events:none; overflow:hidden; }
+:is(#signingRoot,.sg-root) .sg-cv-editor-mirror mark { color:transparent; background:color-mix(in srgb,var(--sg-sel) 14%,transparent); border-radius:2px; }
+
+/* ================================================================ signing pad over the canvas */
+:is(#signingRoot,.sg-root) .sg-cv-padhost { position:absolute; inset:0; z-index:40; overflow:hidden; }
+:is(#signingRoot,.sg-root) .sg-cv-padhost[hidden] { display:none; }
+/* Docked pad: the frame's "Sign here" pill already gives the instruction, and the pad's own hint (14 px light grey with
+   no backing) sat on the zoomed page artwork at about 2:1 contrast, crossing the heading's ascenders. */
+:is(#signingRoot,.sg-root) .sg-cv-padhost .sgp-embedded .sgp-hint { display:none; }
+/* Visually hidden text for assistive technology (the canvas keyboard description). */
+:is(#signingRoot,.sg-root) .sg-cv-sr {
+  position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+@media (prefers-reduced-motion:reduce) {
+  :is(#signingRoot,.sg-root) :is(.sg-cv-badge,.sg-cv-chip).is-signing { animation:none; }
+  :is(#signingRoot,.sg-root) .sg-cv-mt, :is(#signingRoot,.sg-root) .sg-cv-mt.is-hidden { transition:none; }
+}

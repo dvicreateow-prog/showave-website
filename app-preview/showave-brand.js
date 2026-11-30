@@ -16,7 +16,8 @@
     chaser: Object.freeze({ name: 'SHOWAVE Chaser', label: 'CHASER', purpose: 'Slice sequencing and pixel maps' }),
     timeline: Object.freeze({ name: 'SHOWAVE Timeline', label: 'TIMELINE', purpose: 'Timecoded show automation' }),
     grid: Object.freeze({ name: 'SHOWAVE Grid Tool', label: 'GRID', purpose: 'LED wall planning and signal mapping' }),
-    broadcast: Object.freeze({ name: 'SHOWAVE Broadcast', label: 'BROADCAST', purpose: 'Live distribution' })
+    broadcast: Object.freeze({ name: 'SHOWAVE Broadcast', label: 'BROADCAST', purpose: 'Live distribution' }),
+    signing: Object.freeze({ name: 'SHOWAVE Sign', label: 'SIGN', purpose: 'Live signing, certificates and launches' })
   });
 
   const vocabulary = Object.freeze({
@@ -297,6 +298,14 @@
   }
 
   global.ShowaveBrand = Object.freeze({ ...brand, moduleFor, term, label, mount });
+  /* The wolf rests with open eyes and wakes at times (showave-wolf-eyes-2026-11-18). One small script for every
+     window that wears the lockup; it adds its own style sheet and does nothing between wakes. */
+  if (global.document && !global.document.querySelector('script[data-showave-wolf-motion]')) {
+    const script = global.document.createElement('script');
+    script.src = 'showave-wolf-motion.js?v=wolf-eyes-1';
+    script.setAttribute('data-showave-wolf-motion', '');
+    (global.document.head || global.document.documentElement).appendChild(script);
+  }
   /* One desktop-owned mobile mirror for the whole SHOWAVE suite. The remote
      page is inert and never loads this application bootstrap. */
   if (global.document && !global.document.querySelector('script[data-showave-mobile-host]')) {

@@ -1,0 +1,27 @@
+/* SHOWAVE pro shell (pro-shells-2026-11-15)
+   Header lamps and the status-bar health group. Both exist only in the interface designs: SHOWAVE Studio's factory
+   look is unchanged (html[data-interface-design="studio"] hides them). Lamps are dark and take no space until SHOWAVE
+   is on air, recording or connecting. Red means on air or recording, amber means connecting or unconfirmed. */
+.psh-lamps,.psh-health{ display:none; }
+html[data-interface-design]:not([data-interface-design="studio"]) .psh-lamps:not([hidden]){ display:inline-flex; align-items:center; gap:6px; margin:0 8px; }
+html[data-interface-design]:not([data-interface-design="studio"]) .psh-health{ display:inline-flex; align-items:center; gap:12px; margin-right:12px; }
+.psh-lamp[hidden],.psh-item[hidden]{ display:none !important; }
+.psh-lamp{ display:inline-flex; align-items:center; gap:6px; height:20px; padding:0 8px; border-radius:var(--radius-sm,3px);
+  font-size:10.5px; font-weight:800; letter-spacing:.12em; line-height:20px; white-space:nowrap; }
+.psh-lamp-air,.psh-lamp-rec{ background:#d8231f; color:#fff; box-shadow:0 0 10px rgba(242,56,44,.45); }
+.psh-lamp-wait{ background:transparent; color:#f2a23a; box-shadow:inset 0 0 0 1px #f2a23a; }
+.psh-dot{ width:7px; height:7px; border-radius:50%; background:currentColor; }
+.psh-lamp-air .psh-dot,.psh-lamp-rec .psh-dot{ background:#fff; }
+.psh-item{ white-space:nowrap; }
+.psh-item .psh-v{ font-variant-numeric:tabular-nums; }
+.psh-item.is-warn .psh-v{ color:#ff832b; }
+.psh-item.is-air .psh-v{ color:#ff6e62; }
+
+/* Charter: the enterprise tag (square, sentence weight), readouts in the mono face. */
+html[data-interface-design="charter"] .psh-lamp{ border-radius:2px; letter-spacing:.06em; box-shadow:none; }
+html[data-interface-design="charter"] .psh-health,html[data-interface-design="charter"] #status .v{ font-family:"IBM Plex Mono","Cascadia Mono","Consolas",ui-monospace,monospace; }
+/* Gallery: a lamp on the desk: round LED with an engraved legend beside it, red only when lit. */
+html[data-interface-design="gallery"] .psh-lamp{ background:transparent; color:#ff6e62; box-shadow:none; padding:0 4px; }
+html[data-interface-design="gallery"] .psh-lamp .psh-dot{ width:10px; height:10px; background:#f2382c; box-shadow:0 0 8px rgba(242,56,44,.85); }
+html[data-interface-design="gallery"] .psh-lamp-wait{ color:#f2a23a; }
+html[data-interface-design="gallery"] .psh-lamp-wait .psh-dot{ background:#f2a23a; box-shadow:0 0 6px rgba(242,162,58,.7); }

@@ -18,6 +18,7 @@
 .showave-cover-choices { display:flex; gap:12px; flex-wrap:wrap; }
 #showave-cover-editor-dialog .showave-cover-choices button { flex:1 1 140px; min-width:0; max-width:270px; padding:8px; text-align:left; }
 .showave-cover-choices img { display:block; width:100%; aspect-ratio:2/1; object-fit:cover; object-position:50% 38%; margin-bottom:8px; border-radius:3px; }
+#showave-cover-editor-backdrop[data-workspace-branding="true"] .showave-cover-choices { margin-top:14px; }
 #showave-cover-editor-dialog #showave-cover-choice-defaults { margin-top:18px; width:100%; color:#c4deff; border-color:#4c637e; }
 #showave-cover-editor-dialog #showave-cover-editor-back { margin-bottom:14px; padding:2px 0; border:0; background:transparent; color:#b5d8ff; font-size:12px; }
 .showave-cover-crop { position:relative; overflow:hidden; border:1px solid #555; border-radius:4px; background:#101010; }

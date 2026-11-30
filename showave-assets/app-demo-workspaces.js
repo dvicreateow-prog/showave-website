@@ -6,6 +6,8 @@ export const demoTools = Object.freeze([
  info('broadcast','SHOWAVE Broadcast','The actual Broadcast workspace, with local sample scenes.','#ff7294','broadcast-guide#start-with-an-empty-canvas'),
  info('map','SHOWAVE Map','The actual mapping interface and its sample output.','#f28bcc','mapping-output#map'),
  info('grid','SHOWAVE Grid Tool','The actual LED grid planning interface.','#61d5ed','mapping-output#grid'),
+ info('stage','SHOWAVE Stage','View a five-face OX cube in 3D.','#dfac57','mapping-output#grid'),
+ info('signing','SHOWAVE Sign','Explore document design and signing controls.','#dd76ab','getting-started'),
  info('gsl5','GSL5 Lighting Library','The actual fixture library and lighting controls.','#c1a0ff','creative-control#lighting'),
  info('timeline','SHOWAVE Timeline','The actual Timeline workspace and transport.','#52d5bd','creative-control#timeline'),
  info('forge','SHOWAVE Forge','The actual Forge canvas and node controls.','#7babff','creative-control#forge'),

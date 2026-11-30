@@ -34,3 +34,162 @@
 .bc-creative-actions>button.bc-creative-tool-start{margin-left:5px}
 .bc-creative-actions{padding-block:1px}
 @media(max-width:700px){.bc-creative-icon{width:13px;height:13px;flex-basis:13px}.bc-creative-actions>button{gap:4px}}
+
+/* Creative tool dialogs (2026-11-10). One card for every creative tool: the tool icon, title and layer name; a live
+   preview of the draft; aligned label/control rows; an accent Apply. It is built on the shared window-card tokens, so
+   Dark and Light follow the dialog family. The doubled :not(#...) lifts these rules above the shared dialog skin in
+   openlive-window-theme.css, which paints every dialog with !important. */
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b){
+  --bc-cd-pad:16px; --bc-cd-label:92px; --showave-card-inset:16px;
+  box-sizing:border-box; width:min(360px,calc(100vw - 24px)); max-width:calc(100vw - 16px); max-height:calc(100dvh - 16px);
+  margin:auto; padding:0; overflow:auto; font:12px/1.45 var(--showave-window-font-family);
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b).bc-creative-anchored{ margin:0; inset:auto; }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b).bc-creative-eraser{ width:min(680px,calc(100vw - 24px)); }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b)::backdrop{ background:rgba(0,0,0,.22); }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) [hidden]{ display:none !important; }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) > header.bc-creative-head{
+  display:flex; align-items:center; gap:10px; min-height:0; padding:12px 8px 11px var(--bc-cd-pad) !important;
+  border-bottom:1px solid var(--showave-window-line) !important;
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-head-icon{
+  position:relative; flex:0 0 28px; width:28px; height:28px; border-radius:6px;
+  background:color-mix(in srgb,var(--color-accent) 16%,transparent);
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-head-icon::after{
+  content:""; position:absolute; inset:7px; background:var(--color-accent);
+  -webkit-mask:var(--creative-icon) center/contain no-repeat; mask:var(--creative-icon) center/contain no-repeat;
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-heading{ display:flex; flex-direction:column; flex:1; min-width:0; }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-heading strong{ font-size:13px; font-weight:600; line-height:1.3; color:var(--showave-window-text); }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-subtitle{
+  overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:11px; line-height:1.35; color:var(--showave-window-muted);
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-scope{
+  display:flex; align-items:center; gap:7px; margin:12px var(--bc-cd-pad) 0; padding:6px 9px; border-radius:4px;
+  background:var(--showave-window-surface); color:var(--showave-window-muted); font-size:11px; line-height:1.4;
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-scope::before{
+  content:""; flex:0 0 6px; width:6px; height:6px; border-radius:50%; background:var(--color-accent);
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) form{ margin:0; padding:12px var(--bc-cd-pad) 0; }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-preview{ display:flex; flex-direction:column; gap:6px; margin:0 0 14px; }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-preview canvas{
+  display:block; width:100%; height:auto; aspect-ratio:16/9; box-sizing:border-box; border-radius:4px;
+  border:1px solid var(--showave-window-line);
+  background:repeating-conic-gradient(var(--check-a,#2a2a2a) 0% 25%,var(--check-b,#1f1f1f) 0% 50%) 0 0/16px 16px;
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-preview figcaption{ font-size:11px; line-height:1.4; color:var(--showave-window-muted); }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-preview.is-unavailable canvas{ opacity:.35; }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-fields{ display:flex; flex-direction:column; gap:10px; }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-fields > label{
+  display:grid; grid-template-columns:var(--bc-cd-label) minmax(0,1fr); align-items:center; gap:12px; margin:0;
+  color:var(--showave-window-muted);
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-label{ overflow-wrap:anywhere; color:var(--showave-window-muted); }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-control{ display:flex; align-items:center; gap:8px; min-width:0; }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-control > :is(input:not([type=range]):not([type=color]),select),
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-fields > label > :is(input,select){
+  flex:1 1 auto; width:100%; min-width:0; min-height:26px; max-height:none; padding:3px 7px; border-radius:4px;
+}
+/* Number + unit read as one field: the box carries the border and the input sits inside it, so the unit never
+   overlaps the value and the focus ring wraps both. */
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-number{
+  display:flex; align-items:baseline; flex:0 0 92px; order:2; box-sizing:border-box; min-width:0; min-height:26px; padding-right:7px;
+  border:1px solid var(--showave-window-control-border); border-radius:4px; background:var(--showave-window-field);
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-number:only-child{ flex:0 0 132px; }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-number:focus-within{ outline:2px solid var(--showave-window-focus); outline-offset:1px; }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-number input{
+  flex:1 1 auto; width:100%; min-width:0; min-height:24px; max-height:none; margin:0; padding:2px 3px 2px 7px; border:0 !important; border-radius:3px;
+  background:transparent !important; box-shadow:none !important; text-align:right; font-variant-numeric:tabular-nums;
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-number input:focus-visible{ outline:0 !important; }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-number:not(:only-child) input::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-unit{
+  flex:none; margin-left:2px; pointer-events:none; white-space:nowrap; font-size:10.5px; color:var(--showave-window-muted);
+}
+/* Slider: a hairline track that fills with the accent up to the value, and a round thumb. */
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-range{
+  -webkit-appearance:none; appearance:none; order:1; flex:1 1 auto; min-width:0; height:20px; margin:0; padding:0;
+  border:0; background:transparent; box-shadow:none; cursor:pointer;
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-range::-webkit-slider-runnable-track{
+  height:4px; border-radius:2px;
+  background:linear-gradient(var(--color-accent),var(--color-accent)) 0 0/var(--fill,0%) 100% no-repeat,var(--showave-window-control-border);
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-range::-webkit-slider-thumb{
+  -webkit-appearance:none; appearance:none; width:14px; height:14px; margin-top:-5px; border-radius:50%;
+  background:var(--showave-window-text); border:2px solid var(--color-accent); box-shadow:0 1px 3px rgba(0,0,0,.45);
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-range:hover::-webkit-slider-thumb{ transform:scale(1.12); }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) input.bc-creative-swatch{
+  flex:0 0 34px; width:34px; height:26px; padding:2px; border-radius:4px; cursor:pointer;
+  border:1px solid var(--showave-window-control-border); background:var(--showave-window-field);
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) input.bc-creative-swatch::-webkit-color-swatch-wrapper{ padding:0; }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) input.bc-creative-swatch::-webkit-color-swatch{ border:0; border-radius:2px; }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-hex{
+  flex:0 0 auto; min-width:58px; color:var(--showave-window-text); font:11px/1 ui-monospace,"Cascadia Mono",Consolas,monospace; font-variant-numeric:tabular-nums;
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-presets{ display:flex; gap:5px; margin-left:auto; }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-presets button.bc-creative-preset{
+  flex:0 0 18px; width:18px; height:18px; min-width:18px; min-height:18px; padding:0; border-radius:50%; cursor:pointer;
+  border:1px solid var(--showave-window-control-border) !important; background:var(--swatch) !important;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.1) !important;
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-presets button.bc-creative-preset:hover{ border-color:var(--showave-window-text) !important; }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-segments{
+  display:flex; flex:1 1 auto; gap:2px; min-width:0; padding:2px; border-radius:5px;
+  background:var(--showave-window-field); border:1px solid var(--showave-window-control-border);
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-segments button{
+  flex:1 1 0; min-width:0; min-height:22px; padding:2px 6px; border:0 !important; border-radius:3px;
+  background:transparent !important; color:var(--showave-window-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-segments button:hover:not(:disabled){ background:var(--showave-window-hover) !important; color:var(--showave-window-text); }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-segments button[aria-checked="true"]{
+  background:var(--color-accent) !important; color:var(--appearance-on-accent,#fff); font-weight:600;
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-hint{
+  margin:0; padding-left:calc(var(--bc-cd-label) + 12px); font-size:11px; line-height:1.45; color:var(--showave-window-muted);
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-fields > button{ align-self:flex-start; min-height:26px; margin-left:calc(var(--bc-cd-label) + 12px); padding:3px 12px; border-radius:4px; }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; margin-left:calc(var(--bc-cd-label) + 12px); }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-hint + .bc-creative-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-grid button{ min-height:26px; padding:3px 4px; border-radius:4px; white-space:normal; }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-mask{ border-radius:4px; border-color:var(--showave-window-line); }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-error{ min-height:0; margin:10px 0 0; font-size:11px; color:var(--state-warn,#e3ba73); }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-error:empty{ margin:0; }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) form > footer{
+  display:flex; justify-content:flex-end; gap:8px; margin:14px calc(-1 * var(--bc-cd-pad)) 0; padding:12px var(--bc-cd-pad);
+  border-top:1px solid var(--showave-window-line); background:var(--showave-window-bg);
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) footer button{ min-width:78px; min-height:28px; padding:3px 14px; border-radius:4px; }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) footer button[type="submit"]{
+  border-color:var(--color-accent) !important; background:var(--color-accent) !important; color:var(--appearance-on-accent,#fff) !important; font-weight:600;
+}
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) footer button[type="submit"]:hover:not(:disabled){ background:var(--color-accent) !important; filter:brightness(1.08); }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) > h3{ margin:16px var(--bc-cd-pad) 0; font-size:13px; font-weight:600; color:var(--showave-window-text); }
+html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) > .bc-creative-note:not(.bc-creative-scope){ margin:6px var(--bc-cd-pad) 0; font-size:11px; color:var(--showave-window-muted); }
+@media (max-width:420px){
+  html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b){ --bc-cd-label:74px; --bc-cd-pad:12px; }
+  html body dialog.bc-creative-dialog:not(#bc-cd-a):not(#bc-cd-b) .bc-creative-presets{ display:none; }
+}
+
+/* Coloured tool tiles: one colour per kind of job (content, shape, motion and look, clean-up, history).
+   The names drop away (data-compact, set by openlive-creative-toolbar.js) before the row has to scroll. */
+.bc-creative-actions>button[data-creative-group]{--tool-tile:#b9d9eb;--tool-ink:#17458f;padding:2px 8px 2px 3px;gap:6px}
+.bc-creative-actions>button[data-creative-group="content"]{--tool-tile:#0067c8;--tool-ink:#ffffff}
+.bc-creative-actions>button[data-creative-group="shape"]{--tool-tile:#f7a81b;--tool-ink:#17458f}
+.bc-creative-actions>button[data-creative-group="motion"]{--tool-tile:#901f93;--tool-ink:#ffffff}
+.bc-creative-actions>button[data-creative-group="cleanup"]{--tool-tile:#d41367;--tool-ink:#ffffff}
+.bc-creative-actions>button[data-creative-group="history"]{--tool-tile:#d0cfcd;--tool-ink:#54565a}
+.bc-creative-actions>button[data-creative-group]>.bc-creative-icon{position:relative;width:19px;height:19px;flex:0 0 19px;border-radius:4px;background:var(--tool-tile);mask:none;-webkit-mask:none}
+.bc-creative-actions>button[data-creative-group]>.bc-creative-icon::before{content:"";position:absolute;inset:3px;background:var(--tool-ink);mask:var(--creative-icon) center/contain no-repeat;-webkit-mask:var(--creative-icon) center/contain no-repeat}
+.bc-creative-toolbar[data-compact] .bc-creative-actions>button[data-creative-group]{padding:2px 3px;gap:0}
+.bc-creative-toolbar[data-compact] .bc-creative-tool-name{display:none}
+@media (forced-colors:active){
+  .bc-creative-actions>button[data-creative-group]>.bc-creative-icon{background:ButtonFace;outline:1px solid ButtonText}
+  .bc-creative-actions>button[data-creative-group]>.bc-creative-icon::before{background:ButtonText}
+}

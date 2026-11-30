@@ -1,0 +1,241 @@
+/* SHOWAVE Sign · Templates gallery (openlive-signing-gallery.js). Every rule is scoped to the gallery's dialogs
+   (.sg-gal-dialog and .sg-gal-folders-dialog: portals under .sg-overlay.sg-root, STUDIO-API §15) and uses SHOWAVE and
+   --sg-* tokens only, so light mode follows the tokens (DESIGN §18). Motion is compositor-only (transform, opacity);
+   cards are positioned with transform inside a virtualised listbox. The only rules outside those dialogs place the
+   gallery's entry buttons in other modules (class sg-gal-entry). Round 2 extends this file. */
+
+/* ---- dialog frame ---- */
+.sg-gal-dialog.dialog { width:min(1180px,calc(100vw - 48px)); height:min(780px,calc(100vh - 48px)); }
+/* Kit components (rows, progress, notes) set their own display under :is(#signingRoot,.sg-root); hidden wins here. */
+:is(.sg-gal-dialog,.sg-gal-folders-dialog) [hidden] { display:none !important; }
+.sg-gal-dialog .sg-dlg-body.sg-dlg-body { display:flex; flex-direction:column; padding:0; overflow:hidden; }
+.sg-gal { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+
+/* ---- find bar (Encode list toolbar geometry: 34 px, search 24 px) ---- */
+.sg-gal-bar {
+  flex:0 0 auto; display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-height:34px; box-sizing:border-box; padding:5px 12px;
+  border-bottom:1px solid var(--line); background:var(--strip); box-shadow:inset 0 -1px 0 var(--glass-caustic,transparent);
+}
+.sg-gal-bar .sg-search { width:220px; height:24px; box-sizing:border-box; }
+.sg-gal-bar .sg-select { height:24px; max-width:220px; }
+.sg-gal-count { color:var(--n500); font-size:10.5px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.sg-gal-spacer { flex:1 1 auto; }
+
+/* ---- grid + detail ---- */
+.sg-gal-main { flex:1 1 auto; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 344px; }
+/* Templates are pages, so their thumbnails are paper on the stage, like Library › Pages and the large preview
+   (DESIGN §1 "paper is paper"; --content-black is for screens). The card names sit on the panel colour. */
+.sg-gal-gridwrap { position:relative; min-width:0; min-height:0; background:var(--panel); }
+/* The listbox itself draws no ring: the keyboard focus is shown on its active card (below). */
+.sg-gal-grid { position:absolute; inset:0; overflow-x:hidden; overflow-y:auto; contain:strict; outline:none; scrollbar-gutter:stable; }
+/* The window theme rings every focused control in a dialog (!important, specificity 1,5,2). This selector outranks it
+   (the id inside :is() never matches; it only adds weight), so the ring is only on the active card. */
+html body .sg-overlay .sg-gal-dialog.sg-gal-dialog.sg-gal-dialog .sg-gal-grid.sg-gal-grid:is(#sg-gal-focus-weight, :focus-visible) { outline:none !important; box-shadow:none !important; }
+.sg-gal-space { position:relative; width:100%; }
+.sg-gal-card {
+  position:absolute; left:0; top:0; box-sizing:border-box; display:flex; flex-direction:column; cursor:pointer;
+  contain:layout paint style; will-change:transform; user-select:none;
+}
+.sg-gal-thumb {
+  position:relative; flex:0 0 auto; display:grid; place-items:center; overflow:hidden; box-sizing:border-box;
+  border:1px solid var(--line2); border-radius:var(--sg-r-card); background:var(--sg-stage-lift),var(--sg-stage);
+  transition:border-color 120ms var(--sg-ease), box-shadow 120ms var(--sg-ease);
+}
+.sg-gal-thumb-cv { display:block; box-shadow:var(--sg-page-shadow); }
+/* Words in a well ("Loading…", "No preview", "Cannot be read") sit on a pill, like the canvas readout pill, so they
+   read on the stage in both modes: the light stage is a mid grey that n500 text cannot pass on (DESIGN §19). */
+.sg-gal-ph {
+  padding:1px 8px; border:1px solid var(--glass-border,var(--line2)); border-radius:9px; background:var(--sg-pill-bg,var(--head));
+  color:var(--n200); font-size:10px; font-weight:600; line-height:14px; white-space:nowrap;
+}
+/* An unusable pack: the pill and the well carry a solid amber rule (--sg-gal-warn) that keeps 3:1 or more against the
+   stage in both modes (WCAG 1.4.11; pale dashed amber measured 1.2:1 on the light stage). Light mode darkens it the
+   way Sign's light rehearsal plate does (openlive-signing.css). */
+.sg-gal-dialog { --sg-gal-warn:color-mix(in srgb,var(--amber) 70%,var(--n100)); }
+:root:is([data-color-scheme="light"],[data-appearance-mode="light"]) .sg-gal-dialog { --sg-gal-warn:color-mix(in srgb,var(--amber) 30%,#3a2a00); }
+.sg-gal-ph.is-warn { border-color:var(--sg-gal-warn); box-shadow:inset 2px 0 0 var(--sg-gal-warn); }
+.sg-gal-card-name { margin-top:6px; overflow:hidden; color:var(--n200); font-size:11.5px; font-weight:600; line-height:16px; text-overflow:ellipsis; white-space:nowrap; }
+.sg-gal-card-meta { overflow:hidden; color:var(--n500); font-size:10px; line-height:14px; text-overflow:ellipsis; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.sg-gal-card:hover .sg-gal-thumb { border-color:var(--n600); }
+/* Selected: accent border plus a 1 px accent ring (box-shadow is a shadow, never a background-image token). */
+.sg-gal-card.is-selected .sg-gal-thumb { border-color:var(--color-accent); box-shadow:0 0 0 1px var(--color-accent); }
+.sg-gal-card.is-selected .sg-gal-card-name { color:var(--n100); }
+/* Keyboard focus on the active card: a 2 px --theme-focus ring drawn inside the thumbnail, so the card's paint
+   containment cannot clip it (DESIGN §5.2). */
+.sg-gal-grid:focus-visible .sg-gal-card.is-selected .sg-gal-thumb { outline:2px solid var(--theme-focus); outline-offset:-3px; }
+.sg-gal-card.is-error .sg-gal-thumb { border-color:var(--sg-gal-warn); box-shadow:inset 0 2px 0 var(--sg-gal-warn); }
+.sg-gal-card.is-error.is-selected .sg-gal-thumb { box-shadow:0 0 0 1px var(--sg-gal-warn), inset 0 2px 0 var(--sg-gal-warn); }
+.sg-gal-card.is-error .sg-gal-card-meta { color:var(--n300); }
+.sg-gal-card.is-file:not(.is-error) .sg-gal-card-meta::before { content:''; display:inline-block; width:6px; height:6px; margin-right:5px; border-radius:50%; background:var(--color-accent); vertical-align:1px; }
+
+.sg-gal-empty { position:absolute; inset:0; display:grid; place-items:center; padding:24px; box-sizing:border-box; overflow:auto; }
+.sg-gal-loading { color:var(--n500); font-size:11px; }
+
+.sg-gal-detail {
+  min-width:0; min-height:0; display:flex; flex-direction:column; gap:8px; overflow-y:auto; box-sizing:border-box; padding:12px 14px 16px;
+  border-left:1px solid var(--line); background:var(--panel); --sg-label-w:84px;
+}
+.sg-gal-detail > .sg-empty { margin:auto 0; }
+.sg-gal-quiet { margin:auto 0; color:var(--n500); font-size:11px; line-height:1.45; text-align:center; }
+.sg-gal-preview {
+  position:relative; flex:0 0 232px; display:grid; place-items:center; overflow:hidden;
+  border:1px solid var(--monitor-edge,#0d0d0d); border-radius:var(--sg-r-card); background:var(--sg-stage-lift),var(--sg-stage); box-shadow:var(--sg-stage-shade);
+}
+.sg-gal-preview-cv { display:block; opacity:0; box-shadow:var(--sg-page-shadow); transition:opacity 120ms var(--sg-ease); }
+.sg-gal-preview-cv.is-ready { opacity:1; }
+.sg-gal-preview .sg-gal-ph { position:absolute; }
+.sg-gal-title { margin:2px 0 0; color:var(--n100); font-size:13px; font-weight:700; line-height:1.3; overflow-wrap:anywhere; }
+.sg-gal-sub { margin-top:-4px; color:var(--n500); font-size:10.5px; line-height:1.4; font-variant-numeric:tabular-nums; }
+.sg-gal-group-title { margin-top:6px; color:var(--n300); font-size:10.5px; font-weight:700; }
+.sg-gal-shows { display:flex; flex-wrap:wrap; gap:4px; }
+.sg-gal-tag {
+  display:inline-flex; align-items:center; height:18px; box-sizing:border-box; padding:0 8px; border:1px solid var(--line2); border-radius:999px;
+  color:var(--n200); font-size:9.5px; font-weight:700;
+}
+.sg-gal-tag.is-off { border-style:dashed; color:var(--n500); text-decoration:line-through; text-decoration-color:var(--n600); }
+.sg-gal-use, .sg-gal-cover-fields { display:flex; flex-direction:column; gap:4px; }
+.sg-gal-detail .sg-row { padding-right:0; }
+.sg-gal-detail .sg-seg { flex-wrap:nowrap; }
+.sg-gal-detail .sg-seg-btn { white-space:nowrap; }
+.sg-gal-hint { margin:-1px 0 2px calc(var(--sg-label-w) + 8px); color:var(--n500); font-size:10.5px; line-height:1.45; }
+.sg-gal-hint.is-flush { margin-left:0; }
+.sg-gal-hint:empty { display:none; }
+.sg-gal-cover { display:flex; flex-direction:column; gap:6px; margin-top:4px; }
+.sg-gal-cover-head { display:flex; align-items:center; min-height:22px; }
+.sg-gal-facts { display:grid; grid-template-columns:var(--sg-label-w) minmax(0,1fr); gap:3px 8px; margin:0; font-size:11px; line-height:1.45; }
+.sg-gal-facts dt { color:var(--n500); text-align:right; }
+.sg-gal-facts dd { margin:0; color:var(--n200); overflow-wrap:anywhere; user-select:text; }
+.sg-gal-notes { display:flex; flex-direction:column; gap:4px; }
+.sg-gal-reading { color:var(--n500); font-size:10.5px; }
+.sg-gal-actions { display:flex; gap:6px; margin-top:2px; }
+/* Licence…: the pack's licence as dialog text (12/1.5, n300 from .sg-dlg-text), reflowed into paragraphs. */
+.sg-gal-licence { max-height:min(60vh,440px); overflow:auto; user-select:text; }
+.sg-gal-licence .sg-dlg-text { margin:0 0 8px; overflow-wrap:anywhere; }
+.sg-gal-licence .sg-dlg-text:last-child { margin-bottom:0; }
+
+/* ---- footer status (progress + honest text; errors keep the --red rule like DESIGN §5.2 warnings) ---- */
+.sg-gal-status { display:flex; align-items:center; gap:8px; min-width:0; }
+.sg-gal-status .sg-progress { flex:0 0 120px; width:120px; }
+.sg-gal-status-text { min-width:0; overflow:hidden; color:var(--n400); text-overflow:ellipsis; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.sg-gal-status.is-error .sg-gal-status-text { padding-left:6px; border-left:2px solid var(--red); color:var(--n200); white-space:normal; }
+
+/* ---- Template folders dialog ---- */
+.sg-gal-folders { display:flex; flex-direction:column; max-height:240px; margin:8px 0 10px; overflow:auto; border:1px solid var(--line2); border-radius:var(--sg-r-card); background:var(--inset); }
+.sg-gal-folder { display:flex; align-items:center; gap:10px; min-height:40px; padding:6px 10px; box-sizing:border-box; }
+.sg-gal-folder + .sg-gal-folder { border-top:1px solid var(--line); }
+.sg-gal-folder-text { flex:1 1 auto; min-width:0; }
+.sg-gal-folder-name { color:var(--n200); font-size:11.5px; font-weight:600; }
+.sg-gal-folder-path { overflow:hidden; color:var(--n500); font-size:10.5px; text-overflow:ellipsis; white-space:nowrap; user-select:text; }
+.sg-gal-folder-count { flex:0 0 auto; color:var(--n400); font-size:10.5px; font-variant-numeric:tabular-nums; }
+.sg-gal-folder-fixed { flex:0 0 auto; color:var(--n500); font-size:10.5px; }
+.sg-gal-folder-empty { padding:10px; color:var(--n500); font-size:11px; }
+.sg-gal-addrow { display:flex; align-items:center; gap:6px; }
+.sg-gal-addrow .sg-gal-path { flex:1 1 auto; min-width:0; height:24px; box-sizing:border-box; }
+.sg-gal-folders-body .sg-note { margin-top:8px; }
+.sg-gal-file-input { position:fixed; left:-9999px; width:1px; height:1px; opacity:0; }
+
+/* ---- entry points owned by other modules (class sg-gal-entry) ---- */
+/* Library › Pages › + Page picker: All templates… sits at the right end of its "Add a page after page N" head. */
+:is(#signingRoot,.sg-root) .sg-lib-tpl-head .sg-gal-entry { align-self:center; margin-left:auto; height:20px; padding:0 7px; font-size:10.5px; }
+
+/* ================================================================ New project › Start from: the Templates row
+   (openlive-signing-gallery.js row(); the form itself is the core's, openlive-signing-studio.js §14.1).
+   The template packs as the dialog's cards, in one horizontally scrolling listbox under the Start from chips, with
+   "All templates…" at the end of the row. The row sits in the New project dialog (SHOWAVE's window theme) and in the
+   inline panel of the empty Document column, so every rule is scoped :is(#signingRoot,.sg-root) like the kit's.
+   Cards are positioned with transform inside the virtualised listbox; nothing animates layout. */
+:is(#signingRoot,.sg-root) .sg-gal-row { --sg-gal-warn:color-mix(in srgb,var(--amber) 70%,var(--n100)); min-width:0; margin-top:10px; }
+:is(#signingRoot,.sg-root) .sg-gal-row [hidden] { display:none !important; }
+:is(#signingRoot,.sg-root) .sg-gal-row-head { display:flex; align-items:center; gap:8px; min-height:24px; margin-bottom:6px; }
+:is(#signingRoot,.sg-root) .sg-gal-row-title { flex:0 0 auto; color:var(--n200); font-size:10.5px; font-weight:700; }
+:is(#signingRoot,.sg-root) .sg-gal-row-count { flex:1 1 auto; min-width:0; overflow:hidden; color:var(--n500); font-size:10.5px; font-variant-numeric:tabular-nums; text-overflow:ellipsis; white-space:nowrap; }
+:is(#signingRoot,.sg-root) .sg-gal-row-head .sg-search { flex:0 0 172px; width:172px; height:22px; padding:0 8px; font-size:11px; }
+:is(#signingRoot,.sg-root) .sg-gal-row-body { display:flex; align-items:flex-start; gap:8px; min-width:0; }
+/* The listbox draws no ring of its own: the keyboard focus is shown on its active card (below). */
+:is(#signingRoot,.sg-root) .sg-gal-row-list {
+  position:relative; flex:1 1 auto; min-width:0; height:110px; overflow-x:auto; overflow-y:hidden; outline:none;
+  overscroll-behavior-x:contain;
+}
+/* SHOWAVE's own scrollbar (the ::-webkit-scrollbar theme), a little slimmer under the cards. */
+:is(#signingRoot,.sg-root) .sg-gal-row-list::-webkit-scrollbar { height:8px; }
+:is(#signingRoot,.sg-root) .sg-gal-row-list::-webkit-scrollbar-track { background:transparent; }
+:is(#signingRoot,.sg-root) .sg-gal-row-list:focus-visible { outline:none; }
+/* In the dialog the window theme rings every focused control (!important, specificity 1,5,2). This selector outranks
+   it (the id inside :is() never matches; it only adds weight), as the gallery's grid does. */
+html body .sg-overlay .sg-dialog.sg-dialog.sg-dialog .sg-gal-row-list.sg-gal-row-list:is(#sg-gal-focus-weight, :focus-visible) { outline:none !important; box-shadow:none !important; }
+:is(#signingRoot,.sg-root) .sg-gal-row-space { position:relative; height:98px; }
+:is(#signingRoot,.sg-root) .sg-gal-row-card {
+  position:absolute; left:0; top:0; width:96px; box-sizing:border-box; display:flex; flex-direction:column; cursor:pointer;
+  contain:layout paint style; will-change:transform; user-select:none;
+}
+:is(#signingRoot,.sg-root) .sg-gal-row-card .sg-gal-thumb { height:68px; }
+:is(#signingRoot,.sg-root) .sg-gal-row-card .sg-gal-ph { font-size:9.5px; }
+/* Names run to two lines: a card is narrow and the names are long ("Blue and Gold Elegant · Appreciation"). */
+:is(#signingRoot,.sg-root) .sg-gal-row-card .sg-gal-card-name {
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; height:26px; margin-top:4px; overflow:hidden;
+  color:var(--n300); font-size:10.5px; font-weight:600; line-height:13px; white-space:normal; overflow-wrap:anywhere;
+}
+:is(#signingRoot,.sg-root) .sg-gal-row-card:hover .sg-gal-thumb { border-color:var(--n600); }
+:is(#signingRoot,.sg-root) .sg-gal-row-card:hover .sg-gal-card-name { color:var(--n200); }
+/* Chosen: an accent frame drawn inside the thumbnail (the card's paint containment would clip a ring outside it) and
+   a check in its corner, so the choice does not rest on colour alone. */
+:is(#signingRoot,.sg-root) .sg-gal-row-card.is-selected .sg-gal-thumb { border-color:var(--color-accent); box-shadow:inset 0 0 0 1px var(--color-accent); }
+:is(#signingRoot,.sg-root) .sg-gal-row-card.is-selected .sg-gal-card-name { color:var(--n100); }
+:is(#signingRoot,.sg-root) .sg-gal-row-card.is-selected .sg-gal-thumb::before {
+  content:''; position:absolute; right:4px; top:4px; z-index:1; width:14px; height:14px; box-sizing:border-box; border-radius:50%;
+  background:var(--color-accent); box-shadow:0 0 0 1px color-mix(in srgb,var(--content-black,#000) 55%,transparent);
+}
+:is(#signingRoot,.sg-root) .sg-gal-row-card.is-selected .sg-gal-thumb::after {
+  content:''; position:absolute; right:8.5px; top:6.5px; z-index:2; width:3.5px; height:7px; box-sizing:border-box;
+  border:solid var(--mint-t,#fff); border-width:0 1.6px 1.6px 0; transform:rotate(42deg);
+}
+/* Keyboard focus on the active card: a 2 px --theme-focus ring inside the thumbnail (DESIGN §5.2). */
+:is(#signingRoot,.sg-root) .sg-gal-row-list:focus-visible .sg-gal-row-card.is-active .sg-gal-thumb { outline:2px solid var(--theme-focus); outline-offset:-3px; }
+/* "All templates…": a key the height of a thumbnail, at the end of the row. */
+:is(#signingRoot,.sg-root) .btn.sg-gal-row-all {
+  flex:0 0 78px; width:78px; height:68px; box-sizing:border-box; flex-direction:column; justify-content:center; gap:5px; padding:0 6px;
+  border-radius:var(--sg-r-card); color:var(--n200); font-size:10.5px; font-weight:600; line-height:1.25; text-align:center; white-space:normal;
+}
+:is(#signingRoot,.sg-root) .btn.sg-gal-row-all .sg-icon { width:16px; height:16px; color:var(--n400); }
+/* In the dialog the window theme sizes every button's own text; the label inside keeps the row's size. */
+html body .overlay.sg-overlay:is(#signingRoot,.sg-overlay) .sg-dialog.sg-dialog.sg-dialog .sg-gal-row-all.sg-gal-row-all { border-radius:var(--sg-r-card); }
+:is(#signingRoot,.sg-root) .btn.sg-gal-row-all .sg-btn-label { font-size:10.5px; font-weight:600; line-height:1.25; }
+/* Nothing to show: one plain sentence and the key that helps, in the row's place. */
+:is(#signingRoot,.sg-root) .sg-gal-row-state {
+  flex:1 1 auto; min-width:0; min-height:68px; box-sizing:border-box; display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; padding:8px 12px;
+  border:1px dashed var(--line2); border-radius:var(--sg-r-card); color:var(--n300); font-size:11px; line-height:1.45;
+}
+:is(#signingRoot,.sg-root) .sg-gal-row-msg { flex:1 1 200px; min-width:0; }
+
+/* Under the Document preview: the template or file the project starts from, its key, and one line on the document. */
+:is(#signingRoot,.sg-root) .sg-np-start { min-width:0; margin-top:8px; }
+:is(#signingRoot,.sg-root) .sg-np-start[hidden], :is(#signingRoot,.sg-root) .sg-np-start [hidden] { display:none !important; }
+:is(#signingRoot,.sg-root) .sg-np-start-line { display:flex; align-items:flex-start; gap:8px; min-height:20px; }
+:is(#signingRoot,.sg-root) .sg-np-start-name {
+  flex:1 1 auto; min-width:0; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;
+  color:var(--n200); font-size:11px; font-weight:600; line-height:1.4; overflow-wrap:anywhere;
+}
+:is(#signingRoot,.sg-root) .btn.sg-np-start-key { flex:0 0 auto; }
+:is(#signingRoot,.sg-root) .sg-np-start-note { margin-top:2px; color:var(--n500); font-size:10.5px; line-height:1.45; }
+/* A refusal raised while the New project dialog is open (the core shows it inside the dialog: a file Sign cannot use,
+   a project that could not be created) spans both columns and stays in view at the bottom of the form. */
+:is(#signingRoot,.sg-root) .sg-np-body > .sg-dlg-notice {
+  grid-column:1 / -1; position:sticky; bottom:10px; z-index:2; margin:0 16px 12px; padding:6px 8px;
+  background:color-mix(in srgb,var(--amber) 9%,var(--panel2)); box-shadow:0 4px 14px rgba(0,0,0,.35);
+}
+/* The form is a little wider and taller than before, so four designs show in the row and nothing scrolls. */
+.sg-np-dialog.dialog { height:min(632px,calc(100vh - 48px)); }
+.sg-newproject.is-inline { width:min(900px,calc(100% - 32px)); }
+@media (prefers-reduced-motion:reduce) {
+  :is(#signingRoot,.sg-root) .sg-gal-row-card .sg-gal-thumb { transition:none; }
+}
+
+/* ---- narrow windows: the detail goes under the grid ---- */
+@media (max-width:900px) {
+  .sg-gal-main { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(160px,1fr) minmax(0,48%); }
+  .sg-gal-detail { border-left:0; border-top:1px solid var(--line); }
+  .sg-gal-bar .sg-search { width:160px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .sg-gal-thumb, .sg-gal-preview-cv { transition:none; }
+}

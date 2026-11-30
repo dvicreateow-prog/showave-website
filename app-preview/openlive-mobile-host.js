@@ -16,6 +16,8 @@
   let channel = null, dialog = null, dialogControls = null, dialogDismiss = null;
   let apiStatus = null, lastError = '', starting = null, stopping = null, qrLoader = null;
   let sessionRevision = 0, announcedPaired = null;
+  let retryAt = 0, retryDelay = 1000, retryRevision = 0, needsValidation = false, statusCheck = null;
+  const endedRooms = new Set();
   const pairingViews = new Set();
   const captures = new Map();
   const captureRects = new Map();
@@ -320,23 +322,69 @@
       return payload;
     } finally {global.clearTimeout(timeout);}
   }
-  function announce(type) { try { channel?.postMessage({type, pairing, owner, from:hostId}); } catch (_) {} }
-  function setPair(value, nextOwner) { if(!value)releaseAbandonedDrag();if (value?.room !== pairing?.room) cursor = 0; pairing = value; owner = nextOwner || hostId; updateButtons(); }
+  function announce(type, extra) { try { channel?.postMessage({type, pairing, owner, from:hostId, ...extra}); } catch (_) {} }
+  function rememberEnded(room) {
+    if (!room) return;
+    endedRooms.add(room);
+    if (endedRooms.size > 128) endedRooms.delete(endedRooms.values().next().value);
+  }
+  function setPair(value, nextOwner, validate = false) {
+    if (value && endedRooms.has(value.room)) return false;
+    if(!value)releaseAbandonedDrag();
+    if (value?.room !== pairing?.room) {
+      cursor = 0; retryAt = 0; retryDelay = 1000; retryRevision++;
+      needsValidation = !!value && validate;
+    }
+    pairing = value; owner = nextOwner || hostId; updateButtons();
+    return true;
+  }
+  async function pairingEnded(error) {
+    if (error.status === 410) return true;
+    if (error.status === 403 && /pairing token does not authorize|valid room and pairing token are required/i.test(error.message)) return true;
+    if (error.status !== 503) return false;
+    // A generic 503 can be temporary. Only a disabled runtime or an explicit
+    // ended-session response makes the old pairing unusable.
+    if (/wireless mirroring is off|mobile mirror service has closed/i.test(error.message)) return true;
+    if (!statusCheck) statusCheck = request('status').then(value => { apiStatus=value; return value; }).catch(() => null).finally(() => { statusCheck=null; });
+    const status = await statusCheck;
+    return status?.enabled === false;
+  }
+  function expirePair(current) {
+    rememberEnded(current.room);
+    if (pairing?.room !== current.room) return;
+    sessionRevision++;
+    lastError = 'Remote controller disconnected. Show a new QR code to reconnect.';
+    setPair(null);
+    announce('stop', {endedRoom:current.room, reason:lastError});
+  }
+  async function connectionFailed(error, current) {
+    if (pairing !== current) return;
+    // Both intervals share one backoff. In particular, do not capture video
+    // frames or serialize the full interface while the helper is unreachable.
+    needsValidation = true; retryRevision++;
+    retryAt = Date.now() + retryDelay; retryDelay = Math.min(15000, retryDelay * 2);
+    lastError = 'Remote controller connection interrupted. Retrying…'; updateButtons();
+    if (await pairingEnded(error)) expirePair(current);
+  }
+  function connectionReady(current, revision) {
+    if (pairing !== current || retryRevision !== revision) return;
+    needsValidation = false; retryAt = 0; retryDelay = 1000; lastError = ''; updateButtons();
+  }
   async function publish() {
-    if (!pairing || owner !== hostId || sending) return;
-    const current = pairing;
+    if (!pairing || owner !== hostId || sending || needsValidation || Date.now() < retryAt) return;
+    const current = pairing, revision = retryRevision;
     sending = true;
     try {
       await request('snapshot', {room:current.room,token:current.hostToken,snapshot:snapshot()});
       if(pairing !== current) return;
-      lastError = ''; updateButtons();
+      connectionReady(current, revision);
       return true;
-    } catch (error) { if(pairing !== current) return; if(error.status===410){setPair(null);announce('stop');} lastError = error.message; updateButtons(); }
+    } catch (error) { await connectionFailed(error, current); }
     finally { sending = false; }
   }
   async function pollCommands() {
-    if (!pairing || owner !== hostId || polling) return;
-    const current = pairing;
+    if (!pairing || owner !== hostId || polling || Date.now() < retryAt) return;
+    const current = pairing, revision = retryRevision;
     polling = true;
     try {
       const result = await request('commands?room=' + encodeURIComponent(current.room) + '&token=' + encodeURIComponent(current.hostToken) + '&after=' + cursor);
@@ -344,7 +392,8 @@
       for (const entry of result.commands || []) { if (entry.id > cursor) { applyCommand(entry.command); cursor = entry.id; } }
       cursor = Math.max(cursor, result.cursor || 0);
       if(result.controllerConnected===false) releaseAbandonedDrag();
-    } catch (error) { if(pairing !== current) return; if(error.status===410){setPair(null);announce('stop');} lastError = error.message; }
+      connectionReady(current, revision);
+    } catch (error) { await connectionFailed(error, current); }
     finally { polling = false; }
   }
   function releaseAbandonedDrag() {
@@ -385,6 +434,7 @@
     const pending = (async () => {
       if (!pairing) await createPair();
       requireCurrent();
+      if (needsValidation) { retryAt=0; await pollCommands(); requireCurrent(); }
       await publish();
       requireCurrent();
       if (!pairing) { await createPair(); await publish(); requireCurrent(); }
@@ -405,9 +455,10 @@
       while (pairing) {
         const current = pairing;
         try { await request('revoke', {room:current.room,token:current.hostToken}); }
-        catch (error) { if (error.status !== 410) { lastError=error.message; updateButtons(); throw error; } }
+        catch (error) { if (!await pairingEnded(error)) { lastError=error.message; updateButtons(); throw error; } }
         // A different desktop can announce its room during revocation. Never
         // erase that room without asking the service to end it as well.
+        rememberEnded(current.room);
         if (pairing===current) setPair(null);
       }
       lastError=''; setPair(null); announce('stop');
@@ -610,11 +661,19 @@
         if (!message || message.from === hostId) return;
         if (message.type === 'hello' && pairing) announce('pair');
         if (message.type === 'pair') {
-          setPair(message.pairing, message.owner);
+          if (!setPair(message.pairing, message.owner, true)) {
+            announce('stop', {endedRoom:message.pairing.room, reason:'Remote controller disconnected. Show a new QR code to reconnect.'});
+            return;
+          }
           if (pairing && doc.hasFocus() && owner !== hostId) { owner=hostId; announce('claim'); publish(); }
         }
         if (message.type === 'claim' && pairing) { owner = message.owner; captures.clear(); captureRects.clear(); }
-        if (message.type === 'stop') { sessionRevision++; setPair(null); }
+        if (message.type === 'stop') {
+          rememberEnded(message.endedRoom || pairing?.room);
+          if (!message.endedRoom || pairing?.room === message.endedRoom) {
+            sessionRevision++; lastError=message.reason || ''; setPair(null);
+          }
+        }
       };
       announce('hello');
     } catch (_) {}

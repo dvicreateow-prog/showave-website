@@ -12,14 +12,26 @@
     Object.freeze({ id: 'timeline', title: 'Timeline', route: 'timeline.html', root: '#timelineRoot' }),
     Object.freeze({ id: 'forge', title: 'Forge', route: 'wire.html', root: '#wireRoot' }),
     Object.freeze({ id: 'map', title: 'Map', route: 'advanced-output.html', root: '#aoRoot' }),
+    Object.freeze({ id: 'grid', title: 'Grid Tool', route: 'grid-tool.html', root: '#app', frameName: 'showave-tool-grid', nativeDetached:false }),
+    Object.freeze({ id: 'stage', title: 'Stage', route: 'stage.html', root: '#stageRoot', frameName: 'showave-stage-frame', nativeDetached: false }),
+    Object.freeze({ id: 'book-studio', title: 'Book Studio', route: 'book-studio.html', root: '#bookStudioRoot', frameName: 'showave-book-studio-frame', nativeDetached: false }),
     Object.freeze({ id: 'encode', title: 'Encode', route: 'alley.html', root: '#alleyRoot' }),
-    Object.freeze({ id: 'chaser', title: 'Chaser', route: 'chaser.html', root: '#chaserRoot', utility:true })
+    Object.freeze({ id: 'signing', title: 'Sign', route: 'signing.html', root: '#signingRoot', frameName: 'showave-signing-frame', nativeDetached: false }),
+    Object.freeze({ id: 'chaser', title: 'Chaser', route: 'chaser.html', root: '#chaserRoot', utility:true }),
+    Object.freeze({ id: 'preferences', title: 'Preferences', route: 'preferences.html', root: '.win-root', utility:true, frameName: 'showave-tool-preferences', nativeDetached:false, retain:false }),
+    Object.freeze({ id: 'shortcuts', title: 'Shortcuts', route: 'shortcuts.html', root: '.win-root', utility:true, frameName: 'showave-tool-shortcuts', nativeDetached:false }),
+    Object.freeze({ id: 'presets', title: 'Presets', route: 'presets.html', root: '.win-root', utility:true, frameName: 'showave-tool-presets', nativeDetached:false }),
+    Object.freeze({ id: 'media-manager', title: 'Media Manager', route: 'media-manager.html', root: '.win-root', utility:true, frameName: 'showave-tool-media-manager', nativeDetached:false, retain:false }),
+    Object.freeze({ id: 'fixture-editor', title: 'Fixture Editor', route: 'fixture-editor.html', root: '.win-root', utility:true, frameName: 'showave-tool-fixture-editor', nativeDetached:false }),
+    Object.freeze({ id: 'encoder-editor', title: 'Encoder Editor', route: 'encoder-editor.html', root: '.win-root', utility:true, frameName: 'showave-tool-encoder-editor', nativeDetached:false }),
+    Object.freeze({ id: 'envelope-editor', title: 'Envelope Editor', route: 'envelope-editor.html', root: '.win-root', utility:true, frameName: 'showave-tool-envelope-editor', nativeDetached:false })
   ]);
   const byId = new Map(routes.map(route => [route.id, route]));
   const records = new Map();
   const detached = new Map();
   const dragTokens = new Map();
   const tabOrder = routes.filter(route => !route.utility).map(route => route.id);
+  const pinnedUtilities = new Set();
   const boundTabs = new WeakSet();
   const boundPointerTabs = new WeakSet(), clickBlocked = new WeakSet();
   const DRAG_TYPE = 'application/x-showave-workspace-drag';
@@ -37,6 +49,7 @@
     #showave-workspace-host[hidden], #showave-workspace-host [hidden] { display:none !important; }
     #showave-workspace-host iframe { position:absolute; inset:0; width:100%; height:100%; border:0; background:#252525; }
     #showave-workspace-host-status { position:absolute; z-index:1; inset:0; display:grid; place-content:center; gap:10px; padding:24px; color:#c8c8c8; background:#252525; font:12px/1.5 "Segoe UI",Arial,sans-serif; text-align:center; }
+    #showave-workspace-host #showave-workspace-host-status { z-index:2; }
     #showave-workspace-host-status button { justify-self:center; padding:5px 14px; border:1px solid #555; border-radius:2px; background:#333; color:#eee; font:inherit; cursor:pointer; }
     [data-showave-workspace-suspended] { visibility:hidden !important; }
     #showave-workspace-host[data-retained-only] { background:transparent; pointer-events:none; }
@@ -44,6 +57,7 @@
     #showave-workspace-host iframe:not([data-detached-owner]) { z-index:1; }
   `;
   document.head.append(style);
+  let inset = null;   // {owner, guest}: one workspace's frame shown inside the workspace in front (setInset)
   const host = document.createElement('section');
   host.id = 'showave-workspace-host';
   host.setAttribute('aria-label', 'SHOWAVE workspace');
@@ -117,6 +131,36 @@
         ...(typeof desktop.getHardwareProfile === 'function' ? {
           getHardwareProfile() { guardBridge(record); return desktop.getHardwareProfile(); }
         } : {}),
+        ...(desktop.htmlSources ? { htmlSources: (() => {
+          const childDocument = child.document, owned = new Set(), listeners = new Set();
+          child.addEventListener('pagehide', () => {
+            for (const id of owned) Promise.resolve(desktop.htmlSources.close(id)).catch(() => {});
+            for (const stop of listeners) { try { stop(); } catch (_) {} }
+            owned.clear(); listeners.clear();
+          }, { once: true });
+          return Object.freeze({
+            async open(request) {
+              guardBridge(record);
+              const handle = await desktop.htmlSources.open(request);
+              if (record.frame.contentDocument !== childDocument || !trustedRecord(record)) {
+                Promise.resolve(desktop.htmlSources.close(handle.id)).catch(() => {});
+                throw new Error('This workspace is no longer connected to SHOWAVE.');
+              }
+              owned.add(handle.id);
+              return handle;
+            },
+            frames(id) { return desktop.htmlSources.frames(id); },
+            status(id) { return desktop.htmlSources.status(id); },
+            reload(id) { guardBridge(record); return desktop.htmlSources.reload(id); },
+            close(id) { owned.delete(String(id)); return desktop.htmlSources.close(id); },
+            onState(callback) {
+              guardBridge(record);
+              const stop = desktop.htmlSources.onState(callback);
+              listeners.add(stop);
+              return () => { listeners.delete(stop); stop(); };
+            }
+          });
+        })() } : {}),
         openWorkspace(id) { guardBridge(record); return activate(id); },
         listWorkspaces() {
           guardBridge(record);
@@ -179,7 +223,7 @@
     if (!trustedRecord(record)) return;
     const child = record.frame.contentWindow;
     const separate = hasDetachedView(record.route.id);
-    const visible = record.route.id === activeId || separate;
+    const visible = record.route.id === activeId || separate || (!!inset && inset.guest === record.route.id);
     child.__showaveWorkspaceActive = visible;
     child.__showaveWorkspaceDetached = separate;
     child.dispatchEvent(new child.CustomEvent('showave:workspace-visibility', {
@@ -273,7 +317,7 @@
   function createRecord(route) {
     const frame = route.id === 'map' && mapFrame ? mapFrame : document.createElement('iframe');
     if (route.id !== 'map' || !mapFrame) frame.id = 'showave-workspace-frame-' + route.id;
-    frame.name = 'showave-workspace-' + route.id;
+    frame.name = route.frameName || 'showave-workspace-' + route.id;
     frame.dataset.showaveWorkspaceFrame = route.id;
     frame.title = 'SHOWAVE ' + route.title;
     frame.setAttribute('allow', 'camera; microphone; display-capture; autoplay; fullscreen; clipboard-write; window-management; midi');
@@ -307,6 +351,7 @@
   }
 
   async function activate(id) {
+    const fromHome = document.getElementById('showave-start-backdrop')?.hidden === false;
     if (focusedArea && focusedArea.id !== id) setAreaFocus(focusedArea.id,false);
     if (id === 'home') { global.OpenLiveStartSplash?.showSplash(); return { id: activeId }; }
     const route = byId.get(id);
@@ -318,8 +363,11 @@
     }
     if (separate) redock(id, {activate:false, close:false});
     if (!tabOrder.includes(id)) { tabOrder.push(id); tabsChanged(); }
+    const leaving = activeId;
     const revision = ++activation;
     activeId = id;
+    if (leaving !== id && byId.get(leaving)?.retain === false && !detached.has(leaving)) releaseRecord(leaving);
+    if (pruneUtilityTabs()) tabsChanged();
     document.body.dataset.showaveWorkspace = id;
     updateHostPresentation(); positionHost();
     loading.hidden = true;
@@ -329,11 +377,32 @@
     let record = records.get(id);
     if (!record) record = createRecord(route);
     record.frame.hidden = false;
-    if (!record.ready) { loading.textContent = 'Opening ' + route.title + '…'; loading.hidden = false; }
+    if (!record.ready) { loading.innerHTML = '<span class="sw-load-mark" data-pending aria-hidden="true"><span class="clip-loading-ring"></span><img alt="" src="assets/brand/showave-prism-wolf-small.svg"></span><strong></strong><span class="sw-load-value"></span>';
+      loading.querySelector('strong').textContent = 'Opening ' + route.title;
+      loading.hidden = false;
+      const mark = loading.querySelector('.sw-load-mark'), value = loading.querySelector('.sw-load-value');
+      function measure() {
+        if (revision !== activation || loading.hidden || !mark.isConnected || record.ready) return;
+        if (trustedRecord(record)) {
+          const doc = record.frame.contentDocument;
+          if (doc.getElementById('broadcast-load-progress')) { loading.hidden = true; return; }
+          if (doc.readyState !== 'loading') {
+            const urls = new Set(Array.from(doc.querySelectorAll('script[src],link[rel="stylesheet"][href]'), el => el.src || el.href));
+            const done = new Set(record.frame.contentWindow.performance.getEntriesByType('resource').map(r => r.name).filter(url => urls.has(url)));
+            const remaining = Math.ceil(100 * (urls.size + 1 - done.size) / (urls.size + 1));
+            value.textContent = remaining + '% remaining';
+            mark.removeAttribute('data-pending');
+            mark.style.setProperty('--load-progress', (100 - remaining) + '%');
+          }
+        }
+        setTimeout(measure, 120);
+      }
+      measure(); }
     try {
       await record.promise;
       if (revision === activation) {
         loading.hidden = true; mapVisibility(id === 'map' || detached.has('map')); record.frame.focus();
+        global.OpenLiveStartSplash?.welcomeTool?.(id, fromHome);
       }
       return { id, title: route.title, ready: true };
     } catch (error) { if (revision === activation) showError(error); throw error; }
@@ -341,16 +410,118 @@
 
   function state() {
     return {activeId, order:tabOrder.slice(), workspaces:routes.map(route => ({
-      id:route.id,title:route.title,ready:route.id === 'show' || !!records.get(route.id)?.ready,
+      id:route.id,title:route.title,pinned:!route.utility || pinnedUtilities.has(route.id),
+      ready:route.id === 'show' || !!records.get(route.id)?.ready,
       detached:detached.has(route.id),nonce:detached.get(route.id)?.nonce || null
     }))};
+  }
+
+  // Unpinning changes navigation only. The editor and any live work remain in
+  // their original browsing context, including a currently selected utility.
+  // Unloading the page runs its own pagehide clean-up (devices, sessions); the next activation loads it afresh.
+  function releaseRecord(id) {
+    const record = records.get(id);
+    if (!record || id === activeId) return;
+    records.delete(id);
+    record.promise?.catch(() => {});
+    record.frame.remove();
+  }
+
+  function pruneUtilityTabs() {
+    let changed = false;
+    for (let index = tabOrder.length - 1; index >= 0; index--) {
+      const id = tabOrder[index];
+      if (byId.get(id)?.utility && !pinnedUtilities.has(id) && id !== activeId && !hasDetachedView(id)) {
+        tabOrder.splice(index, 1); changed = true;
+      }
+    }
+    return changed;
+  }
+
+  function setPinned(id, value) {
+    const route = byId.get(id);
+    if (!route?.utility || typeof value !== 'boolean') return false;
+    if (value) pinnedUtilities.add(id); else pinnedUtilities.delete(id);
+    if (value && !tabOrder.includes(id) && !hasDetachedView(id)) tabOrder.push(id);
+    pruneUtilityTabs(); tabsChanged();
+    return true;
+  }
+
+  function canUndock(id) {
+    return !!byId.has(id) && !(global.OpenLiveDesktop && byId.get(id).nativeDetached === false);
   }
 
   function tabsChanged() {
     global.dispatchEvent(new CustomEvent('showave:workspace-tabs-changed',{detail:state()}));
   }
 
+  /* inset(ownerId, guestId, box | null) -> {ok, shown?, reason?}. While workspace ownerId is the one in front, the
+     frame of workspace guestId shows inside it, over box {left, top, width, height} of the owner's page (the owner's
+     CSS pixels; box.viewport [w, h] is the owner's window size). It is the guest's own page in its own frame: nothing
+     is loaded twice and nothing is moved. The guest is in front of the owner's page there. box.cut makes room for what
+     the owner opens over that place (its menus and messages): a list of [x, y, w, h] inside the box that the guest
+     leaves free (they must not overlap), or 'all' while the owner shows a dialog. The guest must be loaded already
+     (preload). It ends by itself when another workspace comes to the front or either one moves to its own window; the
+     owner then hears 'showave:workspace-inset-ended'. (SHOWAVE Sign: Broadcast Studio in Show) */
+  function dropInset(reason) {
+    if (!inset) return;
+    const was = inset; inset = null;
+    const frame = records.get(was.guest)?.frame;
+    if (frame) {
+      frame.removeAttribute('data-showave-inset');
+      for (const name of ['inset','left','top','right','bottom','width','height','z-index','visibility','clip-path']) frame.style.removeProperty(name);
+    }
+    const owner = records.get(was.owner);
+    if (owner && trustedRecord(owner)) {
+      try {
+        const child = owner.frame.contentWindow;
+        child.dispatchEvent(new child.CustomEvent('showave:workspace-inset-ended', { detail: { guest: was.guest, reason } }));
+      } catch (_) {}
+    }
+  }
+  function setInset(ownerId, guestId, box) {
+    if (!box) {
+      if (inset && inset.owner === ownerId && inset.guest === guestId) { dropInset('closed'); updateHostPresentation(); }
+      return { ok: true, shown: false };
+    }
+    const owner = records.get(ownerId), guest = records.get(guestId);
+    if (!owner || !byId.has(guestId) || ownerId === guestId || guestId === 'show' || guestId === 'map') return { ok: false, reason: 'unknown' };
+    if (ownerId !== activeId || detached.has(ownerId)) return { ok: false, reason: 'hidden' };
+    if (detached.has(guestId)) return { ok: false, reason: 'detached' };
+    if (!guest || !guest.ready || !trustedRecord(guest)) return { ok: false, reason: 'loading' };
+    const view = Array.isArray(box.viewport) ? box.viewport : [], fw = owner.frame.clientWidth, fh = owner.frame.clientHeight;
+    const sx = view[0] > 0 ? fw / view[0] : 1, sy = view[1] > 0 ? fh / view[1] : 1;
+    const px = (value, scale) => Math.round((Number(value) || 0) * scale);
+    const left = Math.max(0, px(box.left, sx)), top = Math.max(0, px(box.top, sy));
+    const width = Math.min(fw - left, px(box.width, sx)), height = Math.min(fh - top, px(box.height, sy));
+    if (!(width >= 480 && height >= 320)) {
+      if (inset && inset.owner === ownerId && inset.guest === guestId) { dropInset('small'); updateHostPresentation(); }
+      return { ok: false, reason: 'small' };
+    }
+    if (inset && (inset.owner !== ownerId || inset.guest !== guestId)) dropInset('replaced');
+    const fresh = !inset;
+    inset = { owner: ownerId, guest: guestId };
+    const put = (name, value) => guest.frame.style.setProperty(name, value, 'important');
+    guest.frame.setAttribute('data-showave-inset', ownerId);
+    put('inset', 'auto'); put('left', left + 'px'); put('top', top + 'px');
+    put('width', width + 'px'); put('height', height + 'px'); put('z-index', '3');
+    if (box.cut === 'all') { put('visibility', 'hidden'); guest.frame.style.removeProperty('clip-path'); }
+    else {
+      guest.frame.style.removeProperty('visibility');
+      const holes = (Array.isArray(box.cut) ? box.cut : []).slice(0, 12)
+        .map(r => Array.isArray(r) && r.length === 4 ? [px(r[0], sx), px(r[1], sy), px(r[2], sx), px(r[3], sy)] : null)
+        .filter(r => r && r[2] > 0 && r[3] > 0);
+      if (holes.length) put('clip-path', 'path(evenodd, "M0 0H' + width + 'V' + height + 'H0Z' +
+        holes.map(([x, y, w, h]) => 'M' + x + ' ' + y + 'h' + w + 'v' + h + 'h' + (-w) + 'Z').join('') + '")');
+      else guest.frame.style.removeProperty('clip-path');
+    }
+    guest.frame.hidden = false;
+    if (fresh) notifyVisibility(guest);
+    return { ok: true, shown: true, left, top, width, height };
+  }
+
   function updateHostPresentation() {
+    if (inset && (activeId !== inset.owner || detached.has(inset.owner) || detached.has(inset.guest) || !records.has(inset.guest))) dropInset('moved');
     const retainedOnly = activeId === 'show' && !detached.has('show');
     const hasDetachedTools = [...detached.keys()].some(id => id !== 'show');
     host.hidden = retainedOnly && !hasDetachedTools;
@@ -358,9 +529,10 @@
     suspendShow(!retainedOnly);
     records.forEach(record => {
       const separate = detached.get(record.route.id);
-      record.frame.hidden = record.route.id !== activeId && !separate;
+      const inside = !!inset && inset.guest === record.route.id;
+      record.frame.hidden = record.route.id !== activeId && !separate && !inside;
       record.frame.toggleAttribute('data-detached-owner',!!separate);
-      if (!separate) {
+      if (!separate && !inside) {
         record.frame.style.removeProperty('width'); record.frame.style.removeProperty('height');
       }
       notifyVisibility(record);
@@ -497,6 +669,10 @@
   }
 
   function undock(id,options = {}) {
+    if (!canUndock(id) && byId.has(id)) {
+      notify(byId.get(id).title + ' is available in the main workspace. This desktop version does not support a separate ' + byId.get(id).title + ' workspace window.');
+      return null;
+    }
     if (focusedArea?.id === id) setAreaFocus(id,false);
     const route = byId.get(id);
     if (!route) throw new Error('Unknown SHOWAVE workspace.');
@@ -589,6 +765,7 @@
     // The iframe/Show document remains exactly where it was; only its view is
     // restored. Closing a secondary window never unloads the live owner.
     if (options.close !== false && !entry.popup.closed) try { entry.popup.close(); } catch (_) {}
+    if (options.activate === false) pruneUtilityTabs();
     updateHostPresentation(); tabsChanged();
     if (options.activate !== false) void activate(id).catch(showError);
     else mapVisibility(activeId === 'map' || detached.has('map'));
@@ -762,7 +939,14 @@
       button.textContent = label; button.disabled = disabled;
       button.addEventListener('click',() => { closeTabMenu(); action(); }); menu.append(button);
     };
-    add(detached.has(id) ? 'Dock back into tabs' : 'Open in separate window',() => detached.has(id) ? redock(id) : undock(id));
+    if (byId.get(id)?.utility) {
+      add(pinnedUtilities.has(id) ? 'Unpin from top bar' : 'Pin to top bar', () => {
+        global.dispatchEvent(new CustomEvent('showave:workspace-pin-request', {
+          detail: {id, pinned:!pinnedUtilities.has(id)}
+        }));
+      });
+    }
+    add(detached.has(id) ? 'Dock back into tabs' : 'Open in separate window',() => detached.has(id) ? redock(id) : undock(id),!canUndock(id));
     if (!detached.has(id)) {
       const index = tabOrder.indexOf(id);
       add('Move tab left',() => reorder(id,tabOrder[index - 1]),index <= 0);
@@ -789,8 +973,9 @@
       button.draggable = true;
       pointerTab(button,button.dataset.workspace);
       button.setAttribute('aria-haspopup','menu');
-      button.title = (button.dataset.workspace === 'forge' ? 'Forge workspace (Preview). ' : '') +
-        'Drag to reorder or pull outside the window. Right-click or Shift+F10 for window options.';
+      const route = byId.get(button.dataset.workspace);
+      button.title = button.dataset.workspace === 'show' ? 'Show Grid' : route?.title || button.textContent;
+      button.setAttribute('aria-description', 'Drag to reorder or pull outside the window. Right-click or Shift+F10 for window options.');
     });
     prepare(); new MutationObserver(prepare).observe(nav,{childList:true});
     const tabFor = target => target?.closest?.('[data-workspace]');
@@ -853,10 +1038,21 @@
     }
     return owner.OpenLiveAreas.openPanelPicker(activeId, anchor);
   }
-  global.OpenLiveWorkspaceHost = Object.freeze({activate,current:() => activeId,hasPanels,openPanels,
+  /* preload(id) -> Promise<{id, ready}>: makes a workspace in the background (its frame stays hidden) without showing it
+     or changing the tabs; SHOWAVE Sign starts Broadcast's compositor this way for its composed scenes. A workspace
+     already made or in its own window is left as it is. (SHOWAVE Sign compose) */
+  function preload(id) {
+    const route = byId.get(id);
+    if (!route || id === 'show') return Promise.reject(new Error('Unknown SHOWAVE workspace.'));
+    if (detached.has(id)) return Promise.resolve({ id, ready: true, detached: true });
+    const record = records.get(id) || createRecord(route);
+    return record.promise.then(() => ({ id, ready: true }));
+  }
+  global.OpenLiveWorkspaceHost = Object.freeze({activate,preload,current:() => activeId,hasPanels,openPanels,setPinned,canUndock,
     undock,redock,mountWindow,bindTabs,state,hasDetachedView,setAreaFocus,beginDrag,cancelDrag,dropDrag,dropAtScreen,
     bindDetachedTab:pointerTab,
     getFrame:id => records.get(id)?.frame || null,
+    inset:(ownerId, guestId, box) => setInset(ownerId, guestId, box),
     getWindow:id => detached.get(id)?.popup || null,dragType:DRAG_TYPE,dragMaxAge:DRAG_TTL,routes});
   global.addEventListener('resize', positionHost);
   global.addEventListener('showave:rail-changed', positionHost);

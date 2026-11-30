@@ -64,17 +64,34 @@ function isPristine(dest) {
          /^Destination\s+\d+$/i.test(text(dest.name).trim());
 }
 
+function platformIdentity(dest, row) {
+  const providersKnown = !!text(dest && dest.provider) && !!text(row && row.provider);
+  const platformsKnown = dest && dest.platformId != null && text(dest.platformId) !== '' &&
+    row && row.platformId != null && text(row.platformId) !== '';
+  return {
+    known: providersKnown || platformsKnown,
+    conflicts: (providersKnown && !same(dest.provider, row.provider)) ||
+      (platformsKnown && !same(dest.platformId, row.platformId))
+  };
+}
+
+function samePlatformChannel(dest, row) {
+  const platform = platformIdentity(dest, row);
+  return !!text(dest && dest.channelId) && !!text(row && row.channelId) &&
+    same(dest.channelId, row.channelId) && platform.known && !platform.conflicts;
+}
+
 function rowMatches(dest, row) {
   if (!dest || !dest.accountId) return false;
+  // An explicit identity conflict is never a reconnect, even if the other
+  // platform field (or a malformed imported account id) happens to match.
+  if (platformIdentity(dest, row).conflicts) return false;
   if (same(dest.accountId, row.accountId) && same(dest.channelId, row.channelId)) return true;
 
   /* OAuth reconnects can mint a new local account id for the same platform
      channel. Match that stable platform/channel pair and update the account id
      instead of duplicating the row. */
-  return !!text(row.channelId) && same(dest.channelId, row.channelId) &&
-    (row.platformId != null && dest.platformId != null
-      ? same(dest.platformId, row.platformId)
-      : !!text(dest.provider) && same(dest.provider, row.provider));
+  return samePlatformChannel(dest, row);
 }
 
 function put(dest, key, value) {
@@ -85,6 +102,12 @@ function put(dest, key, value) {
 
 function applyChannel(dest, row) {
   let changed = false;
+  // Reusing an untouched slot cannot carry metadata authored for a former
+  // receiver. Genuine reconnects retain it only for a proven platform channel.
+  if (Object.prototype.hasOwnProperty.call(dest, 'streamDetails') && !samePlatformChannel(dest, row)) {
+    delete dest.streamDetails;
+    changed = true;
+  }
   changed = put(dest, 'name', channelName(row)) || changed;
   changed = put(dest, 'transport', text(row.transport || 'ST_HELPER_RTMP')) || changed;
   changed = put(dest, 'serviceKey', channelKey(row)) || changed;

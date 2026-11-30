@@ -170,6 +170,7 @@
         const outputVertices = normaliseVertices(slice.output || slice.input || slice);
         out.push({
           id, screenId,
+          parentId:idText(slice.parentId)||null,parentName:idText(slice.parentName)||null,unit:slice.unit?clone(slice.unit):null,
           name: idText(slice.name) || `Slice ${sliceIndex + 1}`,
           kind: idText(slice.kind) || 'slice',
           input: Object.assign(vertexBounds(vertices), {vertices}),
@@ -690,8 +691,8 @@
       activeEnvelopeId:envelopes[0].id,
       mode:'chase',
       playback:{playing:false, bpm:120, stepsPerBeat:'1', direction:'Forward'},
-      pixelMap:{numX:8, numY:8, color1:DEFAULT_COLORS.color1,
-        color2:DEFAULT_COLORS.color2, gridColor:DEFAULT_COLORS.grid,
+      pixelMap:{reference:true,checkerSettings:global.ShowaveOutputChecker?.defaultSettings?.()||{},numX:8, numY:8, color1:DEFAULT_COLORS.color1,
+        color2:0xffb6d718, gridColor:DEFAULT_COLORS.grid,
         showLabels:true, transparent:false},
       exportSettings:{},
       updatedAt:Date.now()
@@ -739,6 +740,18 @@
         direction:DIRECTIONS.includes(playback.direction) ? playback.direction : 'Forward'
       },
       pixelMap:{
+        reference:pixelMap.patternMode==='classic'?false:pixelMap.reference !== false,
+        patternMode:['auto','pattern','cabinets','classic'].includes(pixelMap.patternMode)?pixelMap.patternMode:pixelMap.reference===false?'classic':'auto',
+        autoScreenColors:pixelMap.autoScreenColors !== false,
+        checkerSettings:global.ShowaveOutputChecker?.normalizeSettings?.(pixelMap.checkerSettings)||clone(pixelMap.checkerSettings||{}),
+        checkerForeground:/^#[0-9a-f]{6}$/i.test(pixelMap.checkerForeground||'')?pixelMap.checkerForeground:'#b3d520',
+        cabinetWidthMm:Math.max(1,Number(pixelMap.cabinetWidthMm)||500),
+        cabinetHeightMm:Math.max(1,Number(pixelMap.cabinetHeightMm)||500),
+        cabinetsBySlice:pixelMap.cabinetsBySlice&&typeof pixelMap.cabinetsBySlice==='object'?clone(pixelMap.cabinetsBySlice):{},
+        cabinetPixelsW:integer(pixelMap.cabinetPixelsW,0,0,8192),
+        cabinetPixelsH:integer(pixelMap.cabinetPixelsH,0,0,8192),
+        backgroundA:/^#[0-9a-f]{6}$/i.test(pixelMap.backgroundA||'')?pixelMap.backgroundA:'#ff5757',
+        backgroundB:/^#[0-9a-f]{6}$/i.test(pixelMap.backgroundB||'')?pixelMap.backgroundB:'#8c52ff',
         numX:integer(pixelMap.numX, 8, 1, 128),
         numY:integer(pixelMap.numY, 8, 1, 128),
         color1:Number.isFinite(Number(pixelMap.color1)) ? Number(pixelMap.color1) >>> 0 : DEFAULT_COLORS.color1,
@@ -754,6 +767,7 @@
         ? clone(raw.exportSettings) : {},
       updatedAt:Number(raw.updatedAt) || Date.now()
     };
+    if(raw.targetGrouping?.sourceMap) project.targetGrouping={sourceMap:normaliseMap(raw.targetGrouping.sourceMap),specs:clone(raw.targetGrouping.specs||{})};
     const nativeReference = normaliseNativeReference(raw.nativeReference);
     if (nativeReference) project.nativeReference = nativeReference;
     NORMAL_PROJECTS.add(project);
@@ -844,7 +858,56 @@
     return report;
   }
 
-  function reconcileMap(project, nextMap) {
+  const TARGET_SEPARATOR='::showave-target:';
+  function buildChaseMap(source,specs,pixel){
+    const base=normaliseMap(source),out=clone(base);let count=0;
+    const point=(v,u,w)=>({x:(1-u)*(1-w)*v[0].x+u*(1-w)*v[1].x+u*w*v[2].x+(1-u)*w*v[3].x,y:(1-u)*(1-w)*v[0].y+u*(1-w)*v[1].y+u*w*v[2].y+(1-u)*w*v[3].y});
+    out.screens.forEach(screen=>{screen.slices=screen.slices.flatMap(sl=>{
+      const spec=specs[sl.id]||{},mode=spec.mode||'whole';
+      if(mode==='whole'){count++;return [sl];}
+      if(sl.input.vertices.length!==4||sl.output.vertices.length!==4)throw Error('Cabinet and section targets require a four-corner mapped display: '+sl.name);
+      const linked=pixel.cabinetsBySlice?.[sl.id];
+      if(mode==='cabinets'&&Array.isArray(linked?.cabinetRects)){
+        const nativeW=Number(linked.outputWidthPx)||Number(linked.cols)*Number(linked.pixelsW),nativeH=Number(linked.outputHeightPx)||Number(linked.rows)*Number(linked.pixelsH);
+        const rectangles=linked.cabinetRects.filter(r=>[r.x,r.y,r.w,r.h].every(Number.isFinite)&&r.w>0&&r.h>0&&r.x>=0&&r.y>=0&&r.x<nativeW&&r.y<nativeH);
+        if(count+rectangles.length>MAX_SLICES)throw Error('This chase would exceed 4096 targets. Use Sections or Whole display for larger walls.');
+        if(!(nativeW>0&&nativeH>0&&rectangles.length))throw Error('The linked cabinet layout has no active panels.');
+        return rectangles.map((r,index)=>{
+          const u0=r.x/nativeW,u1=Math.min(1,(r.x+r.w)/nativeW),v0=r.y/nativeH,v1=Math.min(1,(r.y+r.h)/nativeH),column=Number(r.column)||0,row=Number(r.row)||0;
+          const corners=vertices=>({vertices:[point(vertices,u0,v0),point(vertices,u1,v0),point(vertices,u1,v1),point(vertices,u0,v1)]});count++;
+          return {...sl,id:sl.id+TARGET_SEPARATOR+'cabinets:'+column+':'+row,name:sl.name+' · Cabinet '+(column+1)+','+(row+1),parentId:sl.id,parentName:sl.name,unit:{column,row,columns:Number(linked.cols)||1,rows:Number(linked.rows)||1},input:corners(sl.input.vertices),output:corners(sl.output.vertices)};
+        });
+      }
+      const v=sl.output.vertices,width=Math.hypot(v[1].x-v[0].x,v[1].y-v[0].y),height=Math.hypot(v[3].x-v[0].x,v[3].y-v[0].y);
+      let columns,rows,cellW,cellH;
+      if(mode==='cabinets'){
+        cellW=Number(pixel.cabinetsBySlice?.[sl.id]?.pixelsW||spec.pixelsW||pixel.cabinetPixelsW);cellH=Number(pixel.cabinetsBySlice?.[sl.id]?.pixelsH||spec.pixelsH||pixel.cabinetPixelsH);
+        if(!(cellW>0&&cellH>0))throw Error('Enter cabinet width and height in pixels before choosing Individual cabinets.');
+        columns=Math.ceil(width/cellW);rows=Math.ceil(height/cellH);
+      }else{columns=integer(spec.columns,2,1,64);rows=integer(spec.rows,2,1,64);cellW=width/columns;cellH=height/rows;}
+      if(count+columns*rows>MAX_SLICES)throw Error('This chase would exceed 4096 targets. Use Sections or Whole display for larger walls.');
+      const units=[];
+      for(let row=0;row<rows;row++)for(let column=0;column<columns;column++){
+        const u0=column*cellW/width,u1=Math.min(1,(column+1)*cellW/width),v0=row*cellH/height,v1=Math.min(1,(row+1)*cellH/height);
+        const corners=vertices=>({vertices:[point(vertices,u0,v0),point(vertices,u1,v0),point(vertices,u1,v1),point(vertices,u0,v1)]});
+        units.push({...sl,id:sl.id+TARGET_SEPARATOR+mode+':'+column+':'+row,name:sl.name+' · '+(mode==='cabinets'?'Cabinet ':'Section ')+(column+1)+','+(row+1),parentId:sl.id,parentName:sl.name,unit:{column,row,columns,rows},input:corners(sl.input.vertices),output:corners(sl.output.vertices)});count++;
+      }
+      return units;
+    });});
+    return normaliseMap(out);
+  }
+  function regroupProject(value,specs){
+    const before=normaliseProject(value),source=normaliseMap(before.targetGrouping?.sourceMap||before.map),settings=clone(specs||{}),map=buildChaseMap(source,settings,before.pixelMap);
+    const nextIds=new Set(flatSlices(map).map(s=>s.id));
+    const remap=ids=>{const out=[];for(const id of ids||[]){if(nextIds.has(id)){out.push(id);continue;}const parent=flatSlices(source).find(s=>id===s.id||id.startsWith(s.id+TARGET_SEPARATOR));if(parent)out.push(...flatSlices(map).filter(s=>s.id===parent.id||s.parentId===parent.id).map(s=>s.id));}return unique(out);};
+    return normaliseProject({...clone(before),map,targetGrouping:{sourceMap:source,specs:settings},sequences:before.sequences.map(s=>({...clone(s),steps:s.steps.map(step=>({sliceIds:remap(step.sliceIds)}))})),views:before.views.map(v=>({...clone(v),visibleSliceIds:remap(v.visibleSliceIds)}))});
+  }
+
+  function reconcileMap(project, nextMap, grouped=false) {
+    if(!grouped && project?.targetGrouping?.sourceMap){
+      const source=normaliseMap(nextMap),expanded=buildChaseMap(source,project.targetGrouping.specs||{},project.pixelMap||{});
+      const result=reconcileMap(project,expanded,true);result.project.targetGrouping={sourceMap:source,specs:clone(project.targetGrouping.specs||{})};return result;
+    }
     const before = normaliseProject(project), map = normaliseMap(nextMap);
     const oldRecords = mapSliceRecords(before.map), newRecords = mapSliceRecords(map);
     if (!map.screens.length) {
@@ -991,6 +1054,55 @@
     ctx.closePath(); return true;
   }
 
+  /* Pixel Map's Outputs board is a preview coordinate space. Native map and
+     chase geometry never change; an immutable map/revision shares its cache. */
+  const OUTPUT_OVERVIEWS = new WeakMap();
+  function invalidateOutputOverview(map) {
+    if(map && typeof map === 'object') OUTPUT_OVERVIEWS.delete(map);
+  }
+  function outputOverviewMap(map, options) {
+    const opts=options||{},sourceIdentity=opts.sourceMap||map;
+    const aspect=clamp(Number(opts.aspect)||1.6,.15,8),revision=opts.revision==null?(Number(map?.updatedAt||map?.at)||0):opts.revision;
+    const key=Math.round(aspect*100)/100+':'+String(revision||0),cached=OUTPUT_OVERVIEWS.get(map);
+    if(cached&&cached.key===key&&cached.source===sourceIdentity)return cached.map;
+    const safe=normaliseMap(map),source=opts.sourceMap?normaliseMap(opts.sourceMap):safe;
+    const originals=new Map(flatSlices(source).map(slice=>[slice.id,slice])),groups=new Map();
+    for(const slice of flatSlices(safe)){
+      const id=slice.parentId||slice.id;
+      if(!groups.has(id))groups.set(id,{id,name:slice.parentName||slice.name,screenName:slice.screenName,slices:[]});
+      groups.get(id).slices.push(slice);
+    }
+    const displays=[...groups.values()];
+    if(!displays.length){
+      const empty=normaliseMap({...safe,screens:[]});empty.outputOverview={unit:1,gap:0,displays:[]};
+      if(map&&typeof map==='object')OUTPUT_OVERVIEWS.set(map,{key,source:sourceIdentity,map:empty});return empty;
+    }
+    for(const display of displays){
+      const parent=originals.get(display.id),vertices=parent?.output?.vertices||display.slices.flatMap(slice=>slice.output.vertices);
+      display.bounds=vertexBounds(vertices);display.width=display.bounds.w;display.height=display.bounds.h;
+      if(parent){display.name=parent.name;display.screenName=parent.screenName;}
+    }
+    const dimensions=displays.map(display=>Math.min(display.width,display.height)).sort((a,b)=>a-b);
+    const gap=clamp(dimensions[Math.floor(dimensions.length/2)]*.16,80,320);
+    let best=null;
+    for(let columns=1;columns<=Math.min(displays.length,128);columns++){
+      const rows=[];
+      for(let i=0;i<displays.length;i+=columns){const items=displays.slice(i,i+columns);rows.push({items,width:items.reduce((sum,item)=>sum+item.width,0)+gap*(items.length-1),height:Math.max(...items.map(item=>item.height))});}
+      const width=Math.max(...rows.map(row=>row.width))+gap*2,height=rows.reduce((sum,row)=>sum+row.height,0)+gap*(rows.length+1);
+      const fit=Math.min(aspect/width,1/height);
+      if(!best||fit>best.fit+1e-12)best={rows,width,height,fit};
+    }
+    let y=gap;const byId=new Map();
+    for(const row of best.rows){let x=gap+(best.width-gap*2-row.width)/2;for(const display of row.items){display.x=x;display.y=y+(row.height-display.height)/2;byId.set(display.id,display);x+=display.width+gap;}y+=row.height+gap;}
+    const unit=Math.min(1,32768/Math.max(best.width,best.height));
+    const preview=normaliseMap({...safe,composition:{width:Math.ceil(best.width*unit),height:Math.ceil(best.height*unit)},screens:safe.screens.map(screen=>({...screen,slices:screen.slices.map(slice=>{
+      const display=byId.get(slice.parentId||slice.id),vertices=slice.output.vertices.map(point=>({x:(display.x+point.x-display.bounds.x)*unit,y:(display.y+point.y-display.bounds.y)*unit}));
+      return {...slice,input:{vertices},output:{...slice.output,vertices:slice.output.vertices.map(point=>({...point}))}};
+    })}))});
+    preview.outputOverview={unit,gap:gap*unit,displays:displays.map(display=>({id:display.id,name:display.name,screenName:display.screenName,x:display.x*unit,y:display.y*unit,w:display.width*unit,h:display.height*unit,pixelsW:display.width,pixelsH:display.height}))};
+    if(map&&typeof map==='object')OUTPUT_OVERVIEWS.set(map,{key,source:sourceIdentity,map:preview});return preview;
+  }
+
   function layoutMap(map, width, height, padding, options) {
     const supplied = padding && typeof padding === 'object'
       ? padding : (options && typeof options === 'object' ? options : {});
@@ -1029,13 +1141,30 @@
        external objects pay that boundary cost. */
     const safe = project && NORMAL_PROJECTS.has(project) ? project : normaliseProject(project);
     const pixel = safe.pixelMap;
-    const layout = layoutMap(safe.map, width, height, {
+    const checkerSettings=global.ShowaveOutputChecker?.normalizeSettings?.(pixel.checkerSettings)||pixel.checkerSettings||{};
+    const mapMode = opts.mapMode == null ? safe.mode === 'pixelmap' : !!opts.mapMode;
+    const overview = !!opts.outputOverview && mapMode;
+    const previewDensity = Math.max(1, Number(opts.previewDensity) || 1);
+    // Chase targets are programming units. Pixel Map calibrates each complete
+    // authored display once, regardless of how its chase has been subdivided.
+    const parentPatternMap=mapMode&&pixel.reference!==false&&safe.targetGrouping?.sourceMap;
+    const patternMap=parentPatternMap||safe.map;
+    let patternVisibleIds=opts.visibleIds;
+    if(parentPatternMap&&opts.visibleIds!=null){
+      const requested=new Set(idsFromCollection(opts.visibleIds)),parents=new Set();
+      for(const item of flatSlices(safe.map))if(requested.has(item.id)||requested.has(item.parentId||item.id))parents.add(item.parentId||item.id);
+      patternVisibleIds=parents;
+    }
+    const previewMap = overview ? outputOverviewMap(patternMap, {sourceMap:parentPatternMap||undefined, aspect:width / height, revision:opts.overviewRevision}) : patternMap;
+    const layout = layoutMap(previewMap, width, height, {
       padding:opts.padding == null ? 0 : opts.padding,
       zoom:opts.zoom,
       panX:opts.panX,
       panY:opts.panY,
-      visibleIds:opts.visibleIds
+      visibleIds:patternVisibleIds
     });
+    const previewBadgeScale = overview ? Math.max(.55 * previewDensity, layout.scale) : layout.scale;
+    if(overview) layout.outputOverview = previewMap.outputOverview;
     const levels = opts.levels instanceof Map ? opts.levels : new Map(
       [...(opts.activeIds || [])].map(id => [id, 1]));
     const color1 = packedColor(opts.color1 == null ? pixel.color1 : opts.color1, DEFAULT_COLORS.color1);
@@ -1043,9 +1172,16 @@
     const inactive = packedColor(opts.inactive == null ? DEFAULT_COLORS.inactive : opts.inactive, DEFAULT_COLORS.inactive);
     const grid = packedColor(opts.gridColor == null ? pixel.gridColor : opts.gridColor, DEFAULT_COLORS.grid);
     const numX = integer(opts.numX, pixel.numX, 1, 128), numY = integer(opts.numY, pixel.numY, 1, 128);
-    const mapMode = opts.mapMode == null ? safe.mode === 'pixelmap' : !!opts.mapMode;
     const labels = opts.showLabels == null ? pixel.showLabels : !!opts.showLabels;
-    const sliceGuides = opts.showSliceGuides !== false;
+    const sliceGuides = opts.showSliceGuides !== false;let checkerInputOrigins=null;const checkerInputOrigin=ids=>{if(checkerSettings.coordinates?.sample!=='input')return {};if(!checkerInputOrigins){checkerInputOrigins=new Map();for(const item of flatSlices(patternMap)){const input=item.input||{},v=Array.isArray(input.vertices)?input.vertices:[];checkerInputOrigins.set(item.id,{x:Number.isFinite(Number(input.x))?Number(input.x):Math.min(...v.map(p=>Number(p.x)||0)),y:Number.isFinite(Number(input.y))?Number(input.y):Math.min(...v.map(p=>Number(p.y)||0))});}}const found=ids.map(id=>checkerInputOrigins.get(id)).filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y));return found.length?{inputX:Math.min(...found.map(p=>p.x)),inputY:Math.min(...found.map(p=>p.y))}:{};};
+    // Stable colours use the full authored map, including currently hidden displays.
+    const checkerParentIndices = new Map(), checkerStyles = new Map(), checkerGroups = new Map();
+    for(const item of flatSlices(safe.targetGrouping?.sourceMap || safe.map)){
+      const id=item.parentId||item.id;if(!checkerParentIndices.has(id))checkerParentIndices.set(id,checkerParentIndices.size);
+    }
+    if(sliceGuides&&labels)for(const item of layout.slices)if(item.parentId){
+      if(!checkerGroups.has(item.parentId))checkerGroups.set(item.parentId,[]);checkerGroups.get(item.parentId).push(item);
+    }
 
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1054,8 +1190,8 @@
       ctx.fillStyle = opts.background || '#030405'; ctx.fillRect(0, 0, width, height);
     } else ctx.clearRect(0, 0, width, height);
 
-    const checkerWidth = Math.max(1, safe.map.composition.width / numX * layout.scale);
-    const checkerHeight = Math.max(1, safe.map.composition.height / numY * layout.scale);
+    const checkerWidth = Math.max(1, previewMap.composition.width / numX * layout.scale);
+    const checkerHeight = Math.max(1, previewMap.composition.height / numY * layout.scale);
     /* Input slices may overlap (including exact duplicates routed to different
        Outputs). Painting in map order let a later inactive slice cover an
        earlier active one with black. Preserve layout order for interaction,
@@ -1064,11 +1200,28 @@
       slice, order, level:clamp(levels.get(slice.id) || 0, 0, 1)
     })).sort((a, b) => mapMode ? a.order - b.order
       : ((a.level > 0) - (b.level > 0)) || a.level - b.level || a.order - b.order);
-    paintSlices.forEach(({slice, level}) => {
+    paintSlices.forEach(({slice, level, order}) => {
       if (!makePath(ctx, slice.points)) return;
       ctx.save(); ctx.clip();
       ctx.globalAlpha = mapMode ? 1 : (level > 0 ? level : (opts.inactiveOpacity == null ? 0.28 : opts.inactiveOpacity));
-      if (mapMode || level > 0) {
+      const checker=global.ShowaveOutputChecker;
+      if ((mapMode || level > 0) && pixel.reference !== false && checker) {
+        const linkedCabinet=pixel.cabinetsBySlice?.[slice.parentId||slice.id];
+        const linked=pixel.patternMode==='pattern'&&checkerSettings.tile?.mode!=='cabinets'?null:linkedCabinet;
+        const output=slice.output || slice.input;
+        const panelSpec=checker.panelGrid(output.w,output.h,linked,{columns:slice.parentId&&slice.unit?1:numX,rows:slice.parentId&&slice.unit?1:numY,auto:!slice.parentId&&pixel.patternMode!=='pattern',settings:checkerSettings});
+        const parentId=slice.parentId||slice.id;
+        if(!checkerStyles.has(parentId))checkerStyles.set(parentId,pixel.autoScreenColors !== false
+          ? checker.screenStyle(parentId,checkerParentIndices.get(parentId)||0,{identity:checkerSettings.identity})
+          : {backgroundA:pixel.backgroundA,backgroundB:pixel.backgroundB});
+        const style=checkerStyles.get(parentId),p=slice.points;
+        const warped=p.length===4&&!(Math.abs(p[0].x-p[3].x)<1e-7&&Math.abs(p[1].x-p[2].x)<1e-7&&Math.abs(p[0].y-p[1].y)<1e-7&&Math.abs(p[2].y-p[3].y)<1e-7&&p[1].x>p[0].x&&p[3].y>p[0].y);
+        const sharedChecker={...style,screen:checker.screenOf?.(linkedCabinet)||null,settings:checkerSettings,screenIndex:checkerParentIndices.get(parentId)||0,nativeWidth:output.w,nativeHeight:output.h,outputX:output.x,outputY:output.y,points:warped?p:null,density:previewDensity,registration:!slice.parentId};
+        if(!slice.parentId&&Array.isArray(linked?.cabinetRects)){
+          const nativeW=linked.outputWidthPx||linked.cols*linked.pixelsW,nativeH=linked.outputHeightPx||linked.rows*linked.pixelsH;
+          checker.paint(ctx,slice.box,{...sharedChecker,color:pixel.checkerForeground,cabinetRects:linked.cabinetRects,columns:linked.cols,rows:linked.rows,maskWidth:nativeW,maskHeight:nativeH});
+        }else checker.paint(ctx,slice.box,{...sharedChecker,columns:panelSpec.columns,rows:panelSpec.rows,realCabinets:panelSpec.kind==='cabinets',color:pixel.checkerForeground||'#b3d520',parityOffset:(slice.unit?.column||0)+(slice.unit?.row||0)});
+      } else if (mapMode || level > 0) {
         /* Anchor parity in Composition space, never at a slice's left edge.
            Rendering both colors as independent cells also preserves per-color
            alpha instead of compositing translucent Color 2 over Color 1. */
@@ -1094,16 +1247,56 @@
         ctx.lineWidth = level > 0 && !mapMode ? Math.max(1.5, layout.scale * 2) : Math.max(1, layout.scale);
         ctx.stroke();
       }
-      if (sliceGuides && labels && slice.box.w >= 42 && slice.box.h >= 20) {
+      if (sliceGuides && labels && !slice.parentId && slice.box.w >= 42 && slice.box.h >= 20 && (!overview || (slice.box.w >= 150 * previewDensity && slice.box.h >= 80 * previewDensity))) {
         ctx.save(); ctx.globalAlpha = 1; ctx.fillStyle = level > 0 && !mapMode ? '#ffffff' : '#aeb6c3';
         ctx.font = `${clamp(Math.round(Math.min(slice.box.h * 0.18, slice.box.w / Math.max(5, slice.name.length * 0.65))), 8, 16)}px system-ui,sans-serif`;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.shadowColor = '#000'; ctx.shadowBlur = 3;
-        ctx.fillText(slice.name, slice.box.x + slice.box.w / 2, slice.box.y + slice.box.h / 2,
-          Math.max(20, slice.box.w - 8)); ctx.restore();
+        if (pixel.reference !== false && global.ShowaveOutputChecker) {
+          const output=slice.output || slice.input;
+          const lines=[slice.screenName || slice.name, slice.name, Math.round(output.w)+' × '+Math.round(output.h)+' px'];
+          const linked=pixel.cabinetsBySlice?.[slice.id];
+          const physical=global.ShowaveOutputChecker.metrics({widthMm:linked?.cabinetW,heightMm:linked?.cabinetH,pixelsW:linked?.pixelsW,pixelsH:linked?.pixelsH},output.w,output.h);
+          if(physical.configured&&linked?.cabinetW>0&&linked?.cabinetH>0) lines.push(physical.widthMetres.toFixed(3)+' × '+physical.heightMetres.toFixed(3)+' m');
+          global.ShowaveOutputChecker.badge(ctx,slice.box,lines.filter((v,i,arr)=>i===0||v!==arr[i-1]),{scale:previewBadgeScale,screen:global.ShowaveOutputChecker.screenOf?.(linked)||null,settings:checkerSettings,nativeWidth:output.w,nativeHeight:output.h,outputX:output.x,outputY:output.y,...checkerInputOrigin([slice.id]),points:slice.points,cabinetRects:linked?.cabinetRects,maskWidth:linked?.outputWidthPx||linked?.cols*linked?.pixelsW,maskHeight:linked?.outputHeightPx||linked?.rows*linked?.pixelsH});
+        } else ctx.fillText(slice.name, slice.box.x + slice.box.w / 2, slice.box.y + slice.box.h / 2,Math.max(20,slice.box.w-8));
+        ctx.restore();
       }
     });
+    if(sliceGuides && labels && global.ShowaveOutputChecker){
+      for(const [parentId,cells] of checkerGroups){
+        if(!mapMode&&!cells.some(s=>(levels.get(s.id)||0)>0))continue;
+        const x=Math.min(...cells.map(s=>s.box.x)),y=Math.min(...cells.map(s=>s.box.y));
+        const right=Math.max(...cells.map(s=>s.box.x+s.box.w)),bottom=Math.max(...cells.map(s=>s.box.y+s.box.h));
+        if(overview && (right-x < 150 * previewDensity || bottom-y < 80 * previewDensity))continue;
+        const points=cells.flatMap(s=>s.output.vertices),px=Math.max(...points.map(p=>p.x))-Math.min(...points.map(p=>p.x)),py=Math.max(...points.map(p=>p.y))-Math.min(...points.map(p=>p.y));
+        global.ShowaveOutputChecker.badge(ctx,{x,y,w:right-x,h:bottom-y},[cells[0].screenName,cells[0].parentName,Math.round(px)+' × '+Math.round(py)+' px'],{scale:previewBadgeScale,screen:global.ShowaveOutputChecker.screenOf?.(pixel.cabinetsBySlice?.[parentId])||null,settings:checkerSettings,nativeWidth:px,nativeHeight:py,outputX:Math.min(...points.map(p=>p.x)),outputY:Math.min(...points.map(p=>p.y)),...checkerInputOrigin(cells.map(s=>s.id))});
+      }
+    }
+    if(overview && sliceGuides && labels){
+      const parents=new Set(layout.slices.map(slice=>slice.parentId||slice.id));
+      ctx.save();ctx.globalAlpha=1;ctx.fillStyle='#c7d0da';ctx.textAlign='center';ctx.textBaseline='alphabetic';
+      ctx.font='500 '+(11*previewDensity)+'px system-ui,sans-serif';
+      for(const display of previewMap.outputOverview.displays){
+        if(!parents.has(display.id))continue;
+        const w=display.w*layout.scale,h=display.h*layout.scale;
+        if(w>=150*previewDensity&&h>=80*previewDensity)continue;
+        const suffix=Math.round(display.pixelsW)+' × '+Math.round(display.pixelsH)+' px';
+        let name=/^Slice(?:\s+\d+)?$/i.test(display.name)?display.screenName:display.name;
+        const max=Math.max(48*previewDensity,w);
+        if(ctx.measureText)while(name.length>2&&ctx.measureText(name+' · '+suffix).width>max)name=name.slice(0,-1);
+        const text=name+(name!==display.name&&name!==display.screenName?'…':'')+' · '+suffix;
+        ctx.fillText(text,layout.offsetX+(display.x+display.w/2)*layout.scale,layout.offsetY+(display.y+display.h)*layout.scale+14*previewDensity,max);
+      }
+      ctx.restore();
+    }
     ctx.restore();
+    if(parentPatternMap&&!overview){
+      const interactions=layoutMap(safe.map,width,height,{padding:opts.padding==null?0:opts.padding,
+        zoom:opts.zoom,panX:opts.panX,panY:opts.panY,visibleIds:opts.visibleIds});
+      interactions.patternLayout=layout;
+      return interactions;
+    }
     return layout;
   }
 
@@ -1225,6 +1418,7 @@
     normaliseMap,
     checkeredMap,
     flatSlices,
+    buildChaseMap,regroupProject,
     createProject,
     normaliseProject,
     shareableProject,
@@ -1242,6 +1436,8 @@
     sourceLevels,
     mapSignature,
     layoutMap,
+    outputOverviewMap,
+    invalidateOutputOverview,
     render,
     drawSource,
     get project() { return currentProject || setCurrentProject(null); },

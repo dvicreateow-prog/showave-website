@@ -1,0 +1,48 @@
+/* SHOWAVE Parameter Bank (pro-shells-2026-11-15)
+   Eight encoders on SHOWAVE's tokens, so every interface design and both modes restyle the bank. Name strips are dark
+   LCDs; the value arc uses the design's accent; latching keys light their LED. No :has(), no animation. */
+.pb{
+  --pb-panel:var(--panel,#151517); --pb-well:color-mix(in srgb,var(--panel,#151517) 72%,#000); --pb-line:var(--line2,#2e2e33);
+  --pb-ink:var(--txt,#cfd0d4); --pb-ink-hi:var(--txt-hi,#f2f3f5); --pb-ink-dim:var(--txt-dim,#8e9097);
+  --pb-accent:var(--color-accent,#0a84ff); --pb-cap:var(--btn,#2a2b30); --pb-r:var(--radius-sm,3px);
+  --pb-lcd:#060607; --pb-lcd-ink:#e9e3c9; --pb-led:#3a3b40; --pb-led-on:#ffb43a;
+  display:grid; grid-template-rows:auto minmax(0,1fr); width:100%; height:100%; min-height:0; overflow:hidden; position:relative;
+  background:var(--pb-panel); color:var(--pb-ink); font-size:12px; user-select:none;
+}
+html[data-color-scheme="light"] .pb{ --pb-well:color-mix(in srgb,var(--panel,#e9e9ec) 88%,#000); --pb-led:#b9bbc1; --pb-led-on:#d48a00; }
+.pb-plate{ display:flex; align-items:center; gap:10px; min-width:0; padding:5px 10px; border-bottom:1px solid var(--pb-line); }
+.pb-legend{ flex:0 0 auto; color:var(--pb-ink-dim); font-size:10px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; }
+.pb-targets{ display:flex; gap:2px; padding:2px; border-radius:var(--pb-r); background:var(--pb-well); }
+.pb-target,.pb-page{ height:22px; min-width:22px; padding:0 9px; border:0; border-radius:var(--pb-r); background:transparent; color:var(--pb-ink);
+  font:inherit; font-size:11px; font-weight:650; cursor:pointer; }
+.pb-target[aria-pressed="true"]{ background:var(--pb-cap); color:var(--pb-ink-hi); box-shadow:inset 0 -2px 0 var(--pb-accent); }
+.pb-target:disabled,.pb-page:disabled{ opacity:.4; cursor:default; }
+.pb-target:focus-visible,.pb-page:focus-visible,.pb-knob:focus-visible,.pb-latch:focus-visible{ outline:2px solid var(--pb-accent); outline-offset:2px; }
+.pb-object{ flex:1 1 auto; min-width:0; color:var(--pb-ink-hi); font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pb-nav{ display:flex; align-items:center; gap:4px; flex:0 0 auto; }
+.pb-page{ padding:0; width:24px; font-size:15px; background:var(--pb-well); }
+.pb-page-name{ min-width:120px; text-align:center; color:var(--pb-ink-dim); font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+
+.pb-bank{ display:grid; grid-template-columns:repeat(auto-fit,minmax(92px,1fr)); gap:8px; align-content:center; min-height:0; padding:10px; overflow:auto; }
+.pb-slot{ display:flex; flex-direction:column; align-items:center; gap:4px; min-width:0; padding:7px 6px 8px; border-radius:var(--pb-r);
+  background:var(--pb-well); box-shadow:inset 0 1px 3px rgba(0,0,0,.4); }
+.pb-slot-empty{ opacity:.35; }
+.pb-kicker{ height:12px; color:var(--pb-ink-dim); font-size:9px; font-weight:800; letter-spacing:.12em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+.pb-lcd{ align-self:stretch; height:20px; padding:0 6px; border-radius:2px; background:var(--pb-lcd); color:var(--pb-lcd-ink); line-height:20px; text-align:center;
+  font-family:"Cascadia Mono","Consolas",ui-monospace,monospace; font-size:10.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pb-knob{ width:64px; height:64px; border-radius:50%; cursor:ns-resize; touch-action:none; }
+.pb-knob svg{ display:block; width:64px; height:64px; overflow:visible; }
+.pb-track{ fill:none; stroke:color-mix(in srgb,var(--pb-ink-dim) 30%,transparent); stroke-width:4; stroke-linecap:round; }
+.pb-arc{ fill:none; stroke:var(--pb-accent); stroke-width:4; stroke-linecap:round; }
+.pb-cap{ fill:var(--pb-cap); stroke:color-mix(in srgb,#000 50%,var(--pb-line)); stroke-width:1; }
+.pb-knob.is-turning .pb-cap{ fill:color-mix(in srgb,var(--pb-cap) 85%,#fff); }
+.pb-pointer{ stroke:var(--pb-ink-hi); stroke-width:2.5; stroke-linecap:round; }
+.pb-value{ min-height:16px; color:var(--pb-ink-hi); font-size:12px; font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+.pb-latch{ display:flex; align-items:center; justify-content:center; gap:6px; width:64px; height:40px; margin-top:12px; border:1px solid color-mix(in srgb,#000 55%,var(--pb-line));
+  border-radius:var(--pb-r); background:linear-gradient(color-mix(in srgb,var(--pb-cap) 80%,#fff 8%),var(--pb-cap)); color:var(--pb-ink-hi);
+  font:inherit; font-size:11px; font-weight:800; letter-spacing:.08em; cursor:pointer; box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 1px 0 rgba(0,0,0,.5); }
+.pb-led{ width:8px; height:8px; border-radius:50%; background:var(--pb-led); }
+.pb-slot.is-on .pb-led{ background:var(--pb-led-on); box-shadow:0 0 6px color-mix(in srgb,var(--pb-led-on) 70%,transparent); }
+.pb-empty{ position:absolute; inset:0; display:grid; place-items:center; color:var(--pb-ink-dim); background:var(--pb-panel); }
+.pb-empty[hidden]{ display:none; }
+@media (forced-colors:active){ .pb-arc{ stroke:Highlight; } .pb-pointer{ stroke:CanvasText; } }

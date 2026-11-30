@@ -84,12 +84,62 @@
       && validFontFamily(value.family) && Number.isInteger(value.scale) && value.scale >= 75 && value.scale <= 150
       && FONT_WEIGHTS.has(value.weight) && typeof value.italic === 'boolean');
   }
+  /* INTERFACE DESIGNS (2026-11-12).
+     A design is how SHOWAVE draws every window: surfaces and their steps, edges,
+     corners, keys, fields and type. It is a second, independent choice next to
+     the palette: `state.design` selects it, the 16 palettes and Light/Dark keep
+     working with every design, and choosing a design in Preferences applies that
+     design's own signature colours through the Custom palette in the same step.
+
+     SHOWAVE Studio is the design SHOWAVE ships with and the factory default. With
+     it selected this file derives exactly the tokens it always derived, writes no
+     extra token and loads no extra stylesheet.
+
+     Order is part of the Preferences contract (the selector lists them in this
+     order). The colours are each design's signature pair per mode; Studio's are
+     the Custom defaults above. */
+  const DEFAULT_DESIGN = 'studio';
+  const freezeDesign = (id, name, description, darkAccent, darkBase, lightAccent, lightBase) =>
+    Object.freeze({
+      id, name, description,
+      colors: Object.freeze({
+        dark: Object.freeze({ accent: darkAccent, base: darkBase }),
+        light: Object.freeze({ accent: lightAccent, base: lightBase })
+      })
+    });
+  const INTERFACE_DESIGNS = Object.freeze([
+    freezeDesign('studio', 'SHOWAVE Studio', 'Black chassis, machined keys, blue accent',
+      CUSTOM_THEME.dark.accent, CUSTOM_THEME.dark.base, CUSTOM_THEME.light.accent, CUSTOM_THEME.light.base),
+    freezeDesign('tessera', 'Tessera', 'Tiled editors, soft grey panels',
+      '#2B6CD4', '#171718', '#2B62C4', '#D5D5D8'),
+    freezeDesign('cinder', 'Cinder', 'Finishing suite, graphite and ember',
+      '#E9733A', '#141517', '#B04A14', '#C2C3C8'),
+    freezeDesign('burnish', 'Burnish', 'Classic luxury, warm black and brass',
+      '#C8A15A', '#0B0A09', '#6A5020', '#D8D4CC'),
+    freezeDesign('lattice', 'Lattice', 'Performance grid, flat and dense',
+      '#0A84FF', '#18191A', '#0A6BD6', '#BDBEC1'),
+    freezeDesign('charter', 'Charter', 'Enterprise control room, calm and systematic',
+      '#1A66D9', '#141414', '#0F62FE', '#F4F4F4'),
+    freezeDesign('atelier', 'Atelier', 'Finishing suite, quiet graphite and rounded panes',
+      '#0A84FF', '#1C1C1E', '#007AFF', '#ECECEC'),
+    freezeDesign('gallery', 'Gallery', 'Production desk, faceplates and backlit keys',
+      '#4C9AFF', '#0E0F11', '#1F6FD6', '#C9CCD1'),
+    freezeDesign('conduit', 'Conduit', 'Viewport first, stepped graphite',
+      '#1F8FFF', '#151515', '#0064C8', '#D0D0D0')
+  ]);
+  const DESIGN_BY_ID = new Map(INTERFACE_DESIGNS.map(design => [design.id, design]));
+  /* An unknown or missing design is the fallback. Records saved before designs
+     existed carry none, so they read as Studio. */
+  const cleanDesign = (value, fallback) => DESIGN_BY_ID.has(String(value || ''))
+    ? String(value) : fallback;
+
   const DEFAULT_STATE = Object.freeze({
     version: VERSION,
     theme: 'custom',
     mode: 'dark',
     custom: DEFAULT_CUSTOM,
     typography: DEFAULT_TYPOGRAPHY,
+    design: DEFAULT_DESIGN,
     updatedAt: 0,
     revision: 'default'
   });
@@ -180,6 +230,7 @@
       version: VERSION,
       theme: value.theme,
       mode: value.mode,
+      design: cleanDesign(value.design, DEFAULT_DESIGN),
       fontScale: (value.typography || DEFAULT_TYPOGRAPHY).scale,
       custom: cloneCustom(value.custom),
       typography: Object.assign({}, value.typography || DEFAULT_TYPOGRAPHY),
@@ -207,6 +258,7 @@
       version: VERSION,
       theme: cleanTheme(value.theme === undefined ? value.themeId : value.theme, base.theme),
       mode: cleanMode(value.mode, base.mode),
+      design: cleanDesign(value.design, base.design || DEFAULT_DESIGN),
       custom: {
         dark: {
           accent: cleanHex(dark.accent, base.custom.dark.accent),
@@ -445,7 +497,7 @@
     };
   }
 
-  function deriveTokens(value) {
+  function deriveStudioTokens(value) {
     const pair = selectedPair(value);
     const accent = pair.accent, base = pair.base;
     const baseInk = bestInk(base);
@@ -892,10 +944,421 @@
     });
   }
 
+  /* INTERFACE DESIGNS: DERIVATION (2026-11-12).
+     Studio keeps the derivation above, untouched: deriveStudioTokens is the
+     function this file always had, under a new name, and the default design
+     returns its result as it is.
+
+     Every other design restates the SURFACES and the INK RAMP from the same two
+     palette colours, so all 16 palettes and both modes keep working, and adds a
+     few material and shape tokens. The stylesheet that belongs to the design
+     (openlive-interface-design-<id>.css) does the drawing.
+
+     HOW A DESIGN PLACES ITS SURFACES. Each recipe lists signed CIE L* steps from
+     the palette base, one per surface, for a dark room and for a light room. The
+     steps were measured on the design's own specification, so its signature base
+     lands on the specified greys. L* rather than a mix weight, because a design
+     has to keep its steps on a base it was not drawn on, and equal L* steps are
+     equal perceived steps on any base.
+
+     WHAT IS STILL SOLVED. The contrast guarantee is the same WCAG AA 4.5:1, but a
+     design's surfaces span far more than Studio's, so one reference surface is no
+     longer enough:
+       --txt-hi, --n200, --txt   against the least-contrasting surface of ALL of
+                                 them, raised keys and their hover face included;
+       --n400                    against the resting key face;
+       --txt-dim, --n600         against the least-contrasting panel, band or well
+                                 (the surfaces secondary text is written on; the
+                                 design sheets keep it off raised keys).
+     When a base is so light that a dark room's keys would leave no room for
+     readable ink, every upward step shrinks by one common factor instead of the
+     ink losing contrast. Both reports are measured on the emitted tokens, as in
+     Studio, and a shortfall is published, never rounded up.
+
+     COST. A few dozen bisections and three solves per applyTheme, never in a
+     frame. */
+  const DESIGN_RECIPES = Object.freeze({
+    /* Tiled editors: a ladder of neutral greys in which every control is lighter
+       than the tile it sits on, one accent for interface state. */
+    tessera: {
+      paper: '#FBFBFF', inks: { light: '#FFFFFF', dark: '#0B0C10' },
+      radius: ['4px', '5px', '6px'], focus: 'accent', lit: [0, 0], sel: 0.45, chromeInk: 3,
+      shadow: { dark: [0.42, 0.5], light: [0.16, 0.24] },
+      dark: { ceiling: 47, gutter: 0, chrome: 1, menu: 1, inset: 3.6, press: 5.5, strip: 7.9, panel: 11.2, head: 11.2,
+        panel2: 17.2, btn: 27.2, btnHi: 34.2, line: 0, line2: 17.2, edge: 17.2,
+        text: [1, 0.927, 0.892, 0.78, 0.634, 0.565], dis: 0.3 },
+      light: { ceiling: 98.5, gutter: -11, chrome: -7.5, menu: 8, inset: -5, press: -8, strip: -3, panel: 0, head: 0,
+        panel2: 4, btn: 8, btnHi: 10.8, line: -11, line2: -19, edge: -19,
+        text: [1, 0.93, 0.86, 0.74, 0.62, 0.55], dis: 0.34 }
+    },
+    /* Finishing suite: blue-tinted graphite, flush panels divided by near-black
+       lines, recessed wells, an ember accent. */
+    cinder: {
+      paper: '#E2D8FC', inks: { light: '#F6F7FA', dark: '#0B0C10' },
+      radius: ['3px', '4px', '6px'], focus: 'accent', lit: [0, 0], sel: 0, chromeInk: 4,
+      shadow: { dark: [0.5, 0.55], light: [0.18, 0.26] },
+      dark: { ceiling: 47, gutter: -2.4, chrome: 0, menu: 6.5, inset: 3.1, press: 1.7, strip: 6.8, panel: 8.6, head: 5.2,
+        panel2: 12.7, btn: 12.7, btnHi: 15.2, line: -2.4, line2: 10.5, edge: 13.5,
+        text: [1, 0.9, 0.831, 0.75, 0.68, 0.613], dis: 0.28 },
+      light: { ceiling: 98.5, gutter: -9, chrome: 0, menu: 14, inset: 3, press: 1.5, strip: 7, panel: 8.5, head: 4.5,
+        panel2: 12.5, btn: 12.5, btnHi: 15.5, line: -9, line2: -3, edge: -12,
+        text: [1, 0.93, 0.86, 0.74, 0.62, 0.55], dis: 0.34 }
+    },
+    /* Classic luxury: a warm-black chassis of machined modules, ivory ink, brass
+       for selection only. */
+    burnish: {
+      paper: '#FFE9CC', inks: { light: '#F6F1E7', dark: '#1E1C19' },
+      radius: ['3px', '4px', '8px'], focus: 'ink', lit: [0, 0], sel: 0.14, chromeInk: 4,
+      shadow: { dark: [0.55, 0.6], light: [0.18, 0.26] },
+      dark: { ceiling: 47, gutter: 1.2, chrome: -0.8, menu: 3.7, inset: 0.6, press: 0.9, strip: 2.4, panel: 3.7, head: 6.1,
+        panel2: 8, btn: 10.1, btnHi: 14.1, line: -1.4, line2: 12.7, edge: 12.7,
+        text: [1, 0.96, 0.92, 0.78, 0.647, 0.6], dis: 0.27 },
+      light: { ceiling: 98.5, gutter: -2.5, chrome: -4.5, menu: 8, inset: 1, press: -7, strip: 2.5, panel: 5, head: 2.5,
+        panel2: 0.5, btn: -3.5, btnHi: -0.5, line: -14, line2: -11.9, edge: -11.9,
+        text: [1, 0.96, 0.9, 0.78, 0.69, 0.62], dis: 0.36 }
+    },
+    /* Performance grid: flat graphite slabs on a darker gutter, a near-black
+       frame on every well, cell, field and key. */
+    lattice: {
+      paper: '#E8EEFF', inks: { light: '#F2F3F5', dark: '#0A0B0C' },
+      radius: ['2px', '4px', '4px'], focus: 'accent', lit: [0.33, 0], sel: 0.3, chromeInk: 3,
+      shadow: { dark: [0.5, 0.5], light: [0.18, 0.24] },
+      dark: { ceiling: 47, gutter: 0, chrome: 7, menu: 7, inset: -1, press: -3.3, strip: 9.8, panel: 7, head: 14.7,
+        panel2: 9.8, btn: 14.7, btnHi: 18.8, line: -4.4, line2: -4.4, edge: -4.4,
+        text: [0.97, 0.88, 0.79, 0.71, 0.642, 0.58], dis: 0.26 },
+      light: { ceiling: 98.5, gutter: 0, chrome: 8.5, menu: 13, inset: 3, press: -1.5, strip: 11.5, panel: 8.5, head: 15,
+        panel2: 11.5, btn: 15, btnHi: 18.5, line: -17, line2: -17, edge: -17,
+        text: [1, 0.93, 0.86, 0.76, 0.66, 0.58], dis: 0.34 }
+    },
+    /* Enterprise control room: a strict six-step grey ladder (frame, panel,
+       header, control, hover, rule), docked panels on a darker one-pixel gutter,
+       no shadow anywhere, one signal blue. Steps measured on #141414 and #F4F4F4. */
+    charter: {
+      paper: '#F4F4F4', inks: { light: '#F4F4F4', dark: '#161616' },
+      radius: ['2px', '2px', '4px'], focus: 'accent', lit: [0, 0], sel: 0.35, chromeInk: 3,
+      shadow: { dark: [0.3, 0.4], light: [0.12, 0.18] },
+      dark: { ceiling: 47, gutter: -3.9, chrome: 0, menu: -3.9, inset: -2, press: 14.6, strip: 4.6, panel: 4.6, head: 7.3,
+        panel2: 7.3, btn: 9.6, btnHi: 14.6, line: -3.9, line2: 19, edge: 19,
+        text: [1, 0.93, 0.89, 0.78, 0.64, 0.57], dis: 0.3 },
+      light: { ceiling: 100, gutter: -6.2, chrome: 0, menu: 3.9, inset: -3, press: -10, strip: 3.9, panel: 3.9, head: 0,
+        panel2: 0, btn: -6.2, btnHi: -9, line: -6.2, line2: -16.2, edge: -16.2,
+        text: [1, 0.93, 0.86, 0.74, 0.62, 0.55], dis: 0.34 }
+    },
+    /* Finishing suite: the graphite ladder of a professional editing studio
+       (#1C1C1E, #242426, #2C2C2E, #3A3A3C, #48484A), flush rounded panes, colour
+       only from pictures, tally and meters. */
+    atelier: {
+      paper: '#F5F5F7', inks: { light: '#F5F5F7', dark: '#1D1D1F' },
+      radius: ['5px', '6px', '10px'], focus: 'accent', lit: [0, 0], sel: 0.3, chromeInk: 3,
+      shadow: { dark: [0.5, 0.55], light: [0.14, 0.2] },
+      dark: { ceiling: 47, gutter: -4, chrome: 0, menu: 2, inset: -3, press: 9, strip: 3.3, panel: 3.3, head: 6.5,
+        panel2: 6.5, btn: 13.3, btnHi: 19.5, line: -4, line2: 13.3, edge: 13.3,
+        text: [1, 0.93, 0.89, 0.78, 0.64, 0.57], dis: 0.3 },
+      light: { ceiling: 100, gutter: -8, chrome: 0, menu: 3, inset: -4, press: -10, strip: 4, panel: 4, head: 0,
+        panel2: 0, btn: 6.5, btnHi: 3, line: -12, line2: -14, edge: -14,
+        text: [1, 0.93, 0.86, 0.74, 0.62, 0.55], dis: 0.34 }
+    },
+    /* Production desk: L0 chassis #0E0F11, faceplate #17191C, silkscreen band
+       #1F2226, inset well #0A0B0C, keycap #2A2E33 / hover #343940, bezel #2E3237. */
+    gallery: {
+      paper: '#E6E8EB', inks: { light: '#E6E8EB', dark: '#0E0F11' },
+      radius: ['3px', '3px', '4px'], focus: 'accent', lit: [0.3, 0], sel: 0.28, chromeInk: 3,
+      shadow: { dark: [0.6, 0.65], light: [0.18, 0.24] },
+      dark: { ceiling: 47, gutter: -1.4, chrome: 0, menu: -0.9, inset: -1.4, press: 8, strip: 4.2, panel: 4.2, head: 8.5,
+        panel2: 8.5, btn: 14.4, btnHi: 19.2, line: -1.4, line2: 16.3, edge: 16.3,
+        text: [1, 0.93, 0.89, 0.76, 0.64, 0.57], dis: 0.3 },
+      light: { ceiling: 99, gutter: -6, chrome: 0, menu: 4, inset: -4, press: -8, strip: 5, panel: 5, head: 2,
+        panel2: 2, btn: 9, btnHi: 12, line: -10, line2: -16, edge: -16,
+        text: [1, 0.93, 0.86, 0.74, 0.62, 0.55], dis: 0.34 }
+    },
+    /* Viewport first: window #151515, wells #0F0F0F, recessed #1A1A1A, panel
+       #242424, header #2F2F2F, control #383838; docked panels on 2px gutters. */
+    conduit: {
+      paper: '#F2F2F2', inks: { light: '#FFFFFF', dark: '#111111' },
+      radius: ['4px', '4px', '4px'], focus: 'accent', lit: [0, 0], sel: 0.35, chromeInk: 3,
+      shadow: { dark: [0.55, 0.6], light: [0.16, 0.22] },
+      dark: { ceiling: 47, gutter: 0, chrome: 0, menu: 0, inset: -2.4, press: 22, strip: 2.6, panel: 6.8, head: 12.2,
+        panel2: 12.2, btn: 16.3, btnHi: 29.9, line: 0, line2: 16.3, edge: 16.3,
+        text: [1, 0.93, 0.89, 0.78, 0.64, 0.57], dis: 0.3 },
+      light: { ceiling: 100, gutter: -6, chrome: 0, menu: 3, inset: -4, press: -12, strip: 3, panel: 6, head: 2,
+        panel2: 2, btn: 9, btnHi: 13, line: -6, line2: -18, edge: -18,
+        text: [1, 0.93, 0.86, 0.74, 0.62, 0.55], dis: 0.34 }
+    }
+  });
+
+  /* The colour at a given L*, reached by mixing toward `toward`. Bisection for
+     the same reason as matchLuminance: the emitted value is a rounded #RRGGBB.
+     Unlike matchLuminance it travels toward the colour it is given, so a warm
+     design lifts toward its own paper instead of the cool default ink, and a
+     surface can sink below DARK_INK. */
+  function toneAt(color, lightness, toward) {
+    const target = luminanceAt(Math.max(0, Math.min(100, lightness)));
+    const rising = target > luminance(color);
+    if ((luminance(toward) > luminance(color)) !== rising) return cleanHex(color, '#000000');
+    let low = 0, high = 1;
+    for (let step = 0; step < 20; step += 1) {
+      const mid = (low + high) / 2;
+      if ((luminance(mix(color, toward, mid)) < target) === rising) low = mid;
+      else high = mid;
+    }
+    return mix(color, toward, (low + high) / 2);
+  }
+  const floorWeight = solved => (solved === null ? 1 : solved);
+
+  function deriveDesignTokens(value, designId) {
+    const studio = deriveStudioTokens(value);
+    const recipe = DESIGN_RECIPES[designId];
+    const accent = studio.accent, base = studio.base;
+    const lightSurface = studio.scheme === 'light';
+    const steps = lightSurface ? recipe.light : recipe.dark;
+    const ink = lightSurface ? recipe.inks.dark : recipe.inks.light;
+    const lift = lightSurface ? '#FFFFFF' : recipe.paper;
+    const sink = lightSurface ? recipe.inks.dark : '#000000';
+    const baseLightness = lightnessOf(luminance(base));
+    const highest = Math.max(0.001, steps.chrome, steps.menu, steps.inset, steps.press, steps.strip,
+      steps.panel, steps.head, steps.panel2, steps.btn, steps.btnHi);
+    const gain = Math.max(0.2, Math.min(1, (steps.ceiling - baseLightness) / highest));
+    const tone = step => (step === 0 ? base
+      : toneAt(base, baseLightness + (step > 0 ? step * gain : step), step > 0 ? lift : sink));
+
+    const gutter = tone(steps.gutter), chrome = tone(steps.chrome), menu = tone(steps.menu);
+    const inset = tone(steps.inset), press = tone(steps.press), strip = tone(steps.strip);
+    const surface = tone(steps.panel), head = tone(steps.head), panel2 = tone(steps.panel2);
+    const button = tone(steps.btn), buttonHigh = tone(steps.btnHi);
+    const line = tone(steps.line), line2 = tone(steps.line2), edge = tone(steps.edge);
+
+    const hardest = list => list.reduce((worst, candidate) =>
+      (contrast(ink, candidate) < contrast(ink, worst) ? candidate : worst));
+    const loud = hardest([base, chrome, menu, inset, press, strip, surface, head, panel2, button, buttonHigh]);
+    const quiet = hardest([base, chrome, menu, inset, strip, surface, head, panel2]);
+    const floorFor = reference => floorWeight(solveWeight(base, ink, reference, AA_TARGET));
+    const weights = steps.text.slice();
+    weights[2] = Math.max(weights[2], floorFor(loud));
+    weights[3] = Math.max(weights[3], floorFor(button));
+    /* --txt-dim also labels keys (preset buttons, colour values, the run summary, Listen), and a design's keys can
+       be lighter than its panels: it clears AA on every surface, keys included (painted-pixel sweep, 2026-11-14). */
+    weights[4] = Math.max(weights[4], floorFor(loud));
+    weights[5] = Math.max(weights[5], floorFor(quiet));
+    for (let index = 4; index >= 0; index -= 1) {
+      weights[index] = Math.min(1, Math.max(weights[index], weights[index + 1]));
+    }
+    const neutral = weights.map(weight => mix(base, ink, weight));
+    /* The three chrome rungs keep their Studio meaning on a design's surfaces:
+       --n700 is greyed ink (deliberately below AA, see --menu-disabled above),
+       --n800 is the soft line and --n900 a quiet raised tone. */
+    neutral.push(mix(surface, ink, steps.dis), line2, panel2);
+
+    const chromeInk = neutral[recipe.chromeInk];
+    /* Accent words and LED inks sit on keys as well as panels (the lit Take key, the current Bank, a playing clip's
+       name), so the accent text clears AA against every surface, keys included, with a little room for the faint
+       accent washes some labels sit on. */
+    const accentTarget = AA_TARGET + 0.1;
+    const accentText = contrast(accent, loud) >= accentTarget ? accent
+      : mix(accent, ink, floorWeight(solveWeight(accent, ink, loud, accentTarget)));
+    const lit = mix(accent, ink, recipe.lit[lightSurface ? 1 : 0]);
+    let share = recipe.sel, selection = share ? mix(surface, accent, share) : press;
+    while (share > 0.04 && contrast(neutral[0], selection) < 7) {
+      share -= 0.02;
+      selection = mix(surface, accent, share);
+    }
+    /* A focus ring has to clear 3:1 against every surface it can land on (3.4 here,
+       so a rounded byte never lands it on the line). The
+       designs that draw focus in their accent get the accent moved toward the ink
+       only as far as that takes; when no step clears it, focus is the ink. */
+    let focus = ink;
+    if (recipe.focus === 'accent') {
+      const grounds = [gutter, base, chrome, menu, inset, strip, surface, head, panel2, button, buttonHigh];
+      for (let step = 0; step <= 32; step += 1) {
+        const candidate = mix(accent, ink, step / 32);
+        if (grounds.every(ground => contrast(candidate, ground) >= 3.4)) { focus = candidate; break; }
+      }
+    }
+    const shadows = lightSurface ? recipe.shadow.light : recipe.shadow.dark;
+    const clear = 'rgba(255, 255, 255, 0)';
+    const wash = alphaHex(ink, lightSurface ? 0.08 : 0.1);
+
+    const tokens = Object.assign({}, studio.tokens, {
+      '--appearance-material': 'solid',
+      '--theme-focus': focus,
+      '--color-surface': surface,
+      '--color-text': neutral[1],
+      '--showave-window-bg': surface,
+      '--showave-window-surface': panel2,
+      '--showave-window-field': inset,
+      '--showave-window-line': line,
+      '--showave-window-edge': edge,
+      '--showave-window-control-border': edge,
+      '--showave-window-text': neutral[2],
+      '--showave-window-muted': neutral[4],
+      '--showave-window-hover': buttonHigh,
+      '--showave-window-focus': focus,
+      '--n100': neutral[0], '--n200': neutral[1], '--n300': neutral[2],
+      '--n400': neutral[3], '--n500': neutral[4], '--n600': neutral[5],
+      '--n700': neutral[6], '--n800': neutral[7], '--n900': neutral[8],
+      '--panel': surface,
+      '--panel2': panel2,
+      '--strip': strip,
+      '--head': head,
+      '--inset': inset,
+      '--line': line,
+      '--line2': line2,
+      '--btn': button,
+      '--btn-hi': buttonHigh,
+      '--btn-line': edge,
+      '--txt': neutral[2],
+      '--txt-dim': neutral[4],
+      '--txt-hi': neutral[0],
+      '--layer-transition-track': inset,
+      '--layer-transition-border': line,
+      '--menu-bar': chrome,
+      '--menu-bg': menu,
+      '--menu-border': edge,
+      '--menu-text': neutral[2],
+      '--menu-disabled': neutral[6],
+      '--menu-header': neutral[5],
+      '--menu-key': neutral[5],
+      '--menu-arrow': neutral[4],
+      '--menu-none': panel2,
+      '--menu-swatch-border': line,
+      '--menu-shadow': alphaHex('#000000', shadows[0]),
+      '--layer-menu-surface': menu,
+      '--layer-menu-divider': line2,
+      '--deck-tab-bg': button,
+      '--deck-tab-text': neutral[1],
+      '--deck-tab-separator': line,
+      '--deck-tab-focus': focus,
+      '--audio-meter-bg': inset,
+      '--audio-meter-peak': neutral[0],
+      '--audio-meter-vu': line,
+      '--audio-meter-tick': neutral[4],
+      '--audio-meter-tick-minor': line2,
+      '--audio-mixer-surface': surface,
+      '--audio-mixer-row': strip,
+      '--audio-mixer-row-hover': mix(strip, accent, 0.08),
+      '--audio-mixer-divider': line2,
+      '--audio-mixer-muted': neutral[4],
+      '--audio-mixer-handle': neutral[2],
+      '--audio-mixer-handle-hover': neutral[0],
+      '--audio-mixer-handle-disabled': neutral[4],
+      '--audio-status-active-bg': mix(head, accent, 0.12),
+      '--audio-status-active-text': accentText,
+      '--audio-status-global-bg': mix(head, accent, 0.18),
+      '--audio-status-global-text': neutral[0],
+      '--audio-status-hidden-bg': panel2,
+      '--audio-status-hidden-text': neutral[4],
+      '--audio-status-inactive-bg': inset,
+      '--audio-status-inactive-text': neutral[4],
+      '--audio-status-preview-bg': mix(head, accent, 0.12),
+      '--audio-status-preview-text': accentText,
+      '--net-download': accentText,
+      '--net-ok': accentText,
+      '--net-info': accentText,
+      '--net-surface': surface,
+      '--net-inset': inset,
+      '--net-raise': panel2,
+      '--net-line': line2,
+      '--net-line-soft': mix(surface, line2, 0.62),
+      '--net-text': neutral[2],
+      '--net-text-hi': neutral[0],
+      '--net-text-dim': neutral[4],
+      '--net-text-mid': mix(neutral[4], neutral[2], 0.70),
+      '--net-text-faint': mix(neutral[5], neutral[4], 0.78),
+      '--check-a': mix(surface, ink, 0.06),
+      '--check-b': mix(surface, ink, 0.14),
+      /* No design but Studio draws glass. The material tokens stay defined,
+         because sheets that predate the designs still read them, but they
+         describe an opaque slab with no reflection, and the ambient mesh is
+         off. */
+      '--glass-bg': surface,
+      '--glass-border': line2,
+      '--glass-shadow': 'rgba(0, 0, 0, 0)',
+      '--glass-highlight': clear,
+      '--glass-caustic': clear,
+      '--reflection-start': clear,
+      '--reflection-end': clear,
+      '--glare-color': clear,
+      '--pill-bg': wash,
+      '--pill-shadow': '0 0 0 0 rgba(0, 0, 0, 0)',
+      '--icon-color': chromeInk,
+      '--icon-active': neutral[0],
+      '--divider': line2,
+      '--blob-1': base,
+      '--blob-2': base,
+      '--blob-3': base,
+      '--blob-opacity': '0',
+      '--glass-reflection-start': clear,
+      '--glass-reflection-end': clear,
+      '--glass-glare-color': clear,
+      '--glass-pill-bg': wash,
+      '--glass-pill-shadow': '0 0 0 0 rgba(0, 0, 0, 0)',
+      '--glass-icon-color': chromeInk,
+      '--glass-icon-active': neutral[0],
+      '--glass-divider': line2,
+      '--glass-blob-1': base,
+      '--glass-blob-2': base,
+      '--glass-blob-3': base,
+      '--glass-blob-opacity': '0',
+      '--shadow-sm': `0 0 0 1px ${line2}`,
+      '--shadow-md': `0 0 0 1px ${edge}, 0 6px 18px ${alphaHex('#000000', shadows[0])}`,
+      '--shadow-lg': `0 0 0 1px ${edge}, 0 16px 40px ${alphaHex('#000000', shadows[1])}`,
+      /* Shape. Sheets that predate the designs read these three radii and the
+         layer-control radius, so emitting them moves those consumers too. */
+      '--radius-sm': recipe.radius[0],
+      '--radius-md': recipe.radius[1],
+      '--radius-lg': recipe.radius[2],
+      '--lc-r': recipe.radius[0],
+      /* The design sheet's own colours. Literal hex like every other token. */
+      '--ifd-gutter': gutter,
+      '--ifd-chrome': chrome,
+      '--ifd-menu': menu,
+      '--ifd-press': press,
+      '--ifd-edge': edge,
+      '--ifd-wash': wash,
+      '--ifd-accent-text': accentText,
+      '--ifd-lit': lit,
+      '--ifd-lit-ink': bestInk(lit),
+      '--ifd-sel': selection,
+      '--ifd-sel-ink': neutral[0],
+      '--ifd-focus': focus
+    });
+
+    const rampAchieved = Math.min(contrast(neutral[2], loud), contrast(neutral[3], button),
+      contrast(neutral[4], loud), contrast(neutral[5], quiet));
+    const chromeAchieved = contrast(chromeInk, chrome);
+    return Object.freeze({
+      definition: studio.definition,
+      accent,
+      base,
+      scheme: studio.scheme,
+      onBase: studio.onBase,
+      onAccent: studio.onAccent,
+      design: designId,
+      contrast: Object.freeze({
+        target: AA_TARGET,
+        anchor: weights[5],
+        reachable: rampAchieved >= AA_TARGET,
+        achieved: rampAchieved,
+        design: designId,
+        chrome: Object.freeze({
+          weight: weights[recipe.chromeInk],
+          reachable: chromeAchieved >= AA_TARGET,
+          achieved: chromeAchieved
+        })
+      }),
+      tokens: Object.freeze(tokens)
+    });
+  }
+
+  function deriveTokens(value) {
+    const design = cleanDesign(value && value.design, DEFAULT_DESIGN);
+    return design === DEFAULT_DESIGN ? deriveStudioTokens(value) : deriveDesignTokens(value, design);
+  }
+
   function visualSignature(value) {
     return JSON.stringify({
       theme: value.theme,
       mode: value.mode,
+      design: cleanDesign(value.design, DEFAULT_DESIGN),
       custom: value.custom,
       typography: value.typography || DEFAULT_TYPOGRAPHY
     });
@@ -933,13 +1396,15 @@
   function getSaveStatus() {
     const saved = savedAppearance(), choice = saved || DEFAULT_STATE;
     return Object.freeze({ saved: !!saved && visualSignature(normaliseState(saved, DEFAULT_STATE)) === visualSignature(state),
-      isDefault: !saved && visualSignature(state) === visualSignature(DEFAULT_STATE), theme: choice.theme, mode: choice.mode });
+      isDefault: !saved && visualSignature(state) === visualSignature(DEFAULT_STATE), theme: choice.theme, mode: choice.mode,
+      design: cleanDesign(choice.design, DEFAULT_DESIGN) });
   }
 
   function saveAppearance() {
     const current=frozenState(state);
     try {
     const record = { version: 1, theme: state.theme, mode: state.mode, custom: cloneCustom(state.custom), typography: Object.assign({}, state.typography) };
+    if (state.design !== DEFAULT_DESIGN) record.design = state.design;
     const policy = global.OpenLiveSessionPolicy;
     if (policy) {
       if (typeof policy.saveAppearance !== 'function') throw new Error('Reopen Preferences to enable saving appearance.');
@@ -1005,16 +1470,240 @@
   let channel = null;
   const subscribers = new Set();
 
+  /* INTERFACE DESIGN SHEET (2026-11-12).
+     A design other than SHOWAVE Studio draws with one stylesheet,
+     openlive-interface-design-<id>.css, linked from <head> only while that design
+     is selected. Studio links nothing. The link is created while this script
+     runs, so on a page load it is in <head> before the parser reaches <body>,
+     and `blocking="render"` keeps the first frame from painting without it, the
+     way a parser-inserted sheet would. It sits right after this script, the
+     same place in every document; undocked areas and detached workspaces clone
+     it from their owner like every other sheet. Every rule in a design sheet is
+     guarded by html[data-interface-design="<id>"], so a sheet that is still
+     loading, or a clone that outlives a change, paints nothing by itself.
+     paintedTokenNames lets applyRoot take back the tokens only a design emits
+     when the choice returns to Studio. */
+  const DESIGN_SHEET_ID = 'showave-interface-design';
+  const DESIGN_SHEET_VERSION = '1';
+  const designScript = global.document && global.document.currentScript
+    ? global.document.currentScript : null;
+  let paintedTokenNames = null;
+
+  function designSheetHref(design) {
+    const file = 'openlive-interface-design-' + design + '.css?v=' + DESIGN_SHEET_VERSION;
+    try {
+      return designScript && designScript.src && typeof global.URL === 'function'
+        ? new global.URL(file, designScript.src).href : file;
+    } catch (_) { return file; }
+  }
+
+  /* SHOWAVE Live's design as shared tokens (design-system-20261130). showave-ui.css holds
+     Live's measured sizes, type, spacing, focus ring and bar material as
+     --ui-* tokens, the shared font family and the shared chrome rules, so
+     every app draws Live's values from one place. It is linked once per
+     document, right after this script and render-blocking like the design
+     sheet; undocked panels and workspace windows copy it with the owner's
+     other sheets. Removing the link restores the previous look. */
+  const UI_SHEET_ID = 'showave-ui';
+  const UI_SHEET_VERSION = '1';
+  function syncUiSheet(document) {
+    if (!document || typeof document.getElementById !== 'function' ||
+        typeof document.createElement !== 'function') return;
+    if (document.getElementById(UI_SHEET_ID)) return;
+    const head = document.head || document.documentElement;
+    if (!head) return;
+    const link = document.createElement('link');
+    link.id = UI_SHEET_ID;
+    link.rel = 'stylesheet';
+    link.setAttribute('blocking', 'render');
+    let href = 'showave-ui.css?v=' + UI_SHEET_VERSION;
+    try {
+      if (designScript && designScript.src && typeof global.URL === 'function') href = new global.URL(href, designScript.src).href;
+    } catch (_) { /* keep the relative address */ }
+    link.href = href;
+    if (designScript && designScript.parentNode === head && typeof designScript.after === 'function') designScript.after(link);
+    else head.appendChild(link);
+  }
+
+  function syncDesignSheet(document) {
+    if (!document || typeof document.getElementById !== 'function' ||
+        typeof document.createElement !== 'function') return;
+    const current = document.getElementById(DESIGN_SHEET_ID);
+    if (state.design === DEFAULT_DESIGN) {
+      if (current) current.remove();
+      return;
+    }
+    if (current && current.getAttribute('data-design') === state.design) return;
+    const head = document.head || document.documentElement;
+    if (!head) return;
+    const link = document.createElement('link');
+    link.id = DESIGN_SHEET_ID;
+    link.rel = 'stylesheet';
+    link.setAttribute('blocking', 'render');
+    link.setAttribute('data-design', state.design);
+    link.href = designSheetHref(state.design);
+    /* A design chosen while the window is open arrives a moment after its
+       tokens. Painters that read computed colours or sizes on the change event
+       are told again once the sheet is in. */
+    const late = document.readyState !== 'loading';
+    if (typeof link.addEventListener === 'function') link.addEventListener('load', () => {
+      if (global.OpenLiveInterfaceTypography) global.OpenLiveInterfaceTypography.refresh();
+      if (late && link.isConnected) notify('interface-design-sheet');
+    }, { once: true });
+    if (current) current.replaceWith(link);
+    else if (designScript && designScript.parentNode === head && typeof designScript.after === 'function') designScript.after(link);
+    else head.appendChild(link);
+  }
+  /* Interface layouts (2026-11-15). A design also arranges the Show page's areas:
+     each entry is an area tree ([axis, ratio, first, second] or a panel type id)
+     handed to the area manager's own restore(), which validates it. Layers always
+     sits directly beside Show Grid because each layer lines up with its clip row.
+     Panels a tree leaves out stay available from the area menus. The arrangement
+     the window had before the first design layout is kept and returns with
+     Studio. Applied only when the design changes (or on load), never on other
+     appearance changes, so the user's own splits and resizes are kept. */
+  const DESIGN_LAYOUTS = Object.freeze({
+    show: Object.freeze({
+      tessera: ['row', .74, ['column', .5, ['row', .5, 'preview', 'show-monitor'], ['row', .22, 'layers', 'show-grid']], ['column', .45, 'library', 'inspector']],
+      cinder: ['column', .5, ['row', .2, 'library', ['row', .76, ['row', .5, 'preview', 'show-monitor'], 'inspector']], ['row', .2, 'layers', 'show-grid']],
+      burnish: ['row', .25, ['column', .5, 'preview', 'show-monitor'], ['column', .56, ['row', .24, 'layers', 'show-grid'], ['row', .55, 'inspector', 'library']]],
+      lattice: ['row', .18, 'library', ['column', .64, ['row', .22, 'layers', 'show-grid'], ['row', .5, 'inspector', ['row', .5, 'preview', 'show-monitor']]]],
+      charter: ['row', .17, 'library', ['row', .77, ['column', .58, ['row', .24, 'layers', 'show-grid'], ['row', .333, 'preview', ['row', .5, 'show-monitor', 'layer-monitor']]], 'inspector']],
+      atelier: ['row', .78, ['column', .5, ['row', .27, 'library', ['row', .5, 'preview', 'show-monitor']], ['row', .22, 'layers', 'show-grid']], 'inspector'],
+      gallery: ['column', .36, ['row', .333, 'preview', ['row', .5, 'show-monitor', 'layer-monitor']], ['column', .62, ['row', .2, 'layers', 'show-grid'], ['row', .62, 'inspector', 'library']]],
+      conduit: ['row', .8, ['column', .62, 'show-monitor', ['row', .22, 'layers', 'show-grid']], ['column', .5, 'inspector', 'library']]
+    }),
+    /* Broadcast: Preview, T-fader and Programme stay together as one console, and
+       every layout keeps all nine panels, Production (streaming) included. */
+    broadcast: (() => {
+      const C = ['row', .43, 'preview', ['row', .24, 'crossfader', 'programme']];
+      const CT = ['column', .84, C, 'transitions'];
+      return Object.freeze({
+        charter: ['row', .16, 'scenes', ['row', .74, ['column', .66, CT, ['row', .5, 'sources', 'source-tools']], ['column', .5, 'layer-inspector', 'production']]],
+        atelier: ['row', .76, ['column', .6, ['row', .22, 'scenes', C], ['row', .34, 'transitions', ['row', .5, 'sources', 'source-tools']]], ['column', .55, 'layer-inspector', 'production']],
+        gallery: ['column', .58, ['row', .8, C, 'transitions'], ['row', .18, 'scenes', ['row', .3, 'sources', ['row', .3, 'source-tools', ['row', .5, 'layer-inspector', 'production']]]]],
+        lattice: ['row', .18, 'sources', ['column', .62, ['row', .22, 'scenes', CT], ['row', .33, 'source-tools', ['row', .5, 'layer-inspector', 'production']]]],
+        cinder: ['column', .6, ['row', .18, 'scenes', ['row', .76, CT, 'layer-inspector']], ['row', .4, 'sources', ['row', .5, 'source-tools', 'production']]],
+        tessera: ['row', .74, ['column', .62, CT, ['row', .3, 'scenes', ['row', .5, 'sources', 'source-tools']]], ['column', .5, 'layer-inspector', 'production']],
+        burnish: ['row', .2, ['column', .5, 'scenes', 'sources'], ['column', .62, CT, ['row', .33, 'source-tools', ['row', .5, 'layer-inspector', 'production']]]],
+        conduit: ['row', .2, ['column', .5, 'scenes', 'sources'], ['row', .74, ['column', .66, CT, 'source-tools'], ['column', .55, 'layer-inspector', 'production']]]
+      });
+    })(),
+    /* Sign, Design layout (Library, Document, Scene strip, Programme, Inspector; ids without 'signing-'). Sign's
+       Show layout is Broadcast's Studio with Sign's panels in its places, so in Show a design uses its Broadcast
+       tree through SIGN_SHOW_TYPES. */
+    signing: Object.freeze({
+      charter: ['row', .18, 'library', ['row', .74, ['column', .82, 'document', 'scenes'], ['column', .3, 'programme', 'inspector']]],
+      atelier: ['row', .76, ['column', .78, ['row', .24, 'library', 'document'], 'scenes'], ['column', .32, 'programme', 'inspector']],
+      gallery: ['column', .3, ['row', .4, 'programme', 'scenes'], ['row', .2, 'library', ['row', .72, 'document', 'inspector']]],
+      conduit: ['row', .76, ['column', .8, 'document', 'scenes'], ['column', .34, 'programme', ['column', .5, 'inspector', 'library']]],
+      tessera: ['row', .74, ['column', .8, 'document', 'scenes'], ['column', .4, 'library', ['column', .36, 'programme', 'inspector']]],
+      cinder: ['column', .8, ['row', .2, 'library', ['row', .74, 'document', ['column', .34, 'programme', 'inspector']]], 'scenes'],
+      burnish: ['row', .24, ['column', .32, 'programme', 'library'], ['row', .72, ['column', .8, 'document', 'scenes'], 'inspector']],
+      lattice: ['row', .18, 'library', ['column', .72, ['row', .74, 'document', 'programme'], ['row', .45, 'scenes', 'inspector']]]
+    })
+  });
+  const SIGN_SHOW_TYPES = Object.freeze({
+    scenes: 'signing-live-scenes', preview: 'signing-live-preview', crossfader: 'signing-live-take',
+    programme: 'signing-programme', transitions: 'signing-live-transitions', sources: 'signing-live-sources',
+    'source-tools': 'signing-library', 'layer-inspector': 'signing-inspector', production: 'signing-live-outputs'
+  });
+  /* Each (design, mode) arrangement is applied once per window; after that the
+     user's own changes in that mode are kept (Sign keeps one arrangement per
+     mode itself). `base` is the arrangement a mode had before its first design
+     layout, so Studio can bring it back. */
+  const layoutState = { applied: Object.create(null), base: Object.create(null), current: null, timer: 0, tries: 0, watching: false };
+  function layoutTree(node, ids) {
+    if (typeof node === 'string') return ids[node] ? { id: ids[node] } : null;
+    const a = layoutTree(node[2], ids), b = layoutTree(node[3], ids);
+    if (!a || !b) return a || b;
+    return { axis: node[0], ratio: node[1], children: [a, b] };
+  }
+  function signMode(document) {
+    const host = document.querySelector && document.querySelector('[data-sg-layout]');
+    return host && host.dataset.sgLayout === 'show' ? 'show' : 'design';
+  }
+  function watchSignMode(document) {
+    if (layoutState.watching || typeof global.MutationObserver !== 'function') return;
+    const host = document.querySelector && document.querySelector('[data-sg-layout]');
+    if (!host) return;
+    layoutState.watching = true;
+    /* Sign sets data-sg-layout before it restores the new mode's own arrangement; act after it. */
+    new global.MutationObserver(() => global.setTimeout(syncDesignLayout, 0)).observe(host, { attributes: true, attributeFilter: ['data-sg-layout'] });
+  }
+  function syncDesignLayout() {
+    const document = global.document;
+    if (!document) return;
+    const areas = global.OpenLiveAreas;
+    let managerId = null, manager = null;
+    if (areas && typeof areas.get === 'function') for (const id of Object.keys(DESIGN_LAYOUTS)) {
+      const found = areas.get(id);
+      if (found && found.id === id && typeof found.restore === 'function') { managerId = id; manager = found; break; }
+    }
+    if (!manager) {
+      /* The areas install after this script's first paint; wait for them on the Show, Broadcast and Sign pages only. */
+      const path = String((global.location && global.location.pathname) || '');
+      if (layoutState.current !== state.design && (document.getElementById('topArea') || /(broadcast|signing)\.html$/i.test(path) || document.readyState === 'loading')) {
+        if (!layoutState.timer && layoutState.tries < 60) layoutState.timer = global.setTimeout(() => {
+          layoutState.timer = 0; layoutState.tries += 1; syncDesignLayout();
+        }, 250);
+      }
+      return;
+    }
+    let mode = managerId, table = DESIGN_LAYOUTS[managerId], prefix = '', map = null;
+    if (managerId === 'signing') {
+      watchSignMode(document);
+      mode = 'signing-' + signMode(document);
+      if (mode === 'signing-show') { table = DESIGN_LAYOUTS.broadcast; map = SIGN_SHOW_TYPES; }
+      else prefix = 'signing-';
+    }
+    const previous = layoutState.applied[mode];
+    if (previous === state.design) { layoutState.current = state.design; return; }
+    const tree = table[state.design];
+    if (!tree) {
+      if (layoutState.base[mode] && previous) manager.restore(layoutState.base[mode]);
+      layoutState.applied[mode] = state.design;
+      layoutState.current = state.design;
+      return;
+    }
+    const byType = {};
+    manager.records.forEach(record => { if (!record.popup && !byType[record.type]) byType[record.type] = record.id; });
+    const ids = {};
+    collectNames(tree).forEach(name => {
+      const type = map ? map[name] : prefix + name;
+      if (type && byType[type]) ids[name] = byType[type];
+    });
+    if (Object.keys(ids).length < 2) return;
+    if (!layoutState.base[mode]) layoutState.base[mode] = manager.snapshot();
+    if (manager.restore({ tree: layoutTree(tree, ids), maximized: null })) {
+      layoutState.applied[mode] = state.design;
+      layoutState.current = state.design;
+    }
+  }
+  function collectNames(node, out) {
+    out = out || [];
+    if (typeof node === 'string') out.push(node);
+    else { collectNames(node[2], out); collectNames(node[3], out); }
+    return out;
+  }
   function applyRoot() {
     const document = global.document;
     const root = document && document.documentElement;
     if (!root || !root.style) return;
     Object.entries(resolved.tokens).forEach(([name, value]) => root.style.setProperty(name, value));
+    if (paintedTokenNames && typeof root.style.removeProperty === 'function') paintedTokenNames.forEach(name => {
+      if (!(name in resolved.tokens)) root.style.removeProperty(name);
+    });
+    paintedTokenNames = Object.keys(resolved.tokens);
     root.style.colorScheme = resolved.scheme;
     root.setAttribute('data-theme', state.theme);
     root.setAttribute('data-appearance-theme', state.theme);
     root.setAttribute('data-appearance-mode', state.mode);
     root.setAttribute('data-color-scheme', resolved.scheme);
+    root.setAttribute('data-interface-design', state.design);
+    syncUiSheet(document);
+    syncDesignSheet(document);
+    syncDesignLayout();
     // Compatibility metadata only: InterfaceTypography is the sole scaler.
     root.style.setProperty('--openlive-ui-font-scale', String(state.typography.scale / 100));
     root.setAttribute('data-appearance-font-scale', String(state.typography.scale));
@@ -1031,6 +1720,7 @@
       version: snapshot.version,
       theme: snapshot.theme,
       mode: snapshot.mode,
+      design: snapshot.design,
       fontScale: snapshot.fontScale,
       custom: snapshot.custom,
       typography: snapshot.typography,
@@ -1094,6 +1784,7 @@
       next.theme = patch.theme === undefined ? patch.themeId : patch.theme;
     }
     if (patch.mode !== undefined) next.mode = patch.mode;
+    if (patch.design !== undefined) next.design = patch.design;
     if (patch.fontScale !== undefined) next.typography.scale = cleanFontScale(patch.fontScale, next.typography.scale);
     if (patch.typography && typeof patch.typography === 'object' && !Array.isArray(patch.typography))
       next.typography = normaliseTypography(Object.assign({}, next.typography, patch.typography), next.typography);
@@ -1128,6 +1819,18 @@
     });
   }
 
+  /* Choosing a design applies it together with its own signature colours, as one
+     change that every window receives at once. The colours travel through the
+     Custom palette, so the 16 palettes and Light/Dark stay available on top of
+     any design. `keepColors` changes the design and leaves the palette alone. */
+  function commitDesign(design, options) {
+    const definition = DESIGN_BY_ID.get(String(design || ''));
+    if (!definition) return frozenState(state);
+    const settings = options || {};
+    return commit(settings.keepColors ? { design: definition.id }
+      : { design: definition.id, theme: CUSTOM_THEME.id, custom: cloneCustom(definition.colors) },
+    Object.assign({ source: 'interface-design' }, settings));
+  }
   function isNewer(candidate) {
     if (candidate.updatedAt !== state.updatedAt) return candidate.updatedAt > state.updatedAt;
     return candidate.revision !== state.revision && candidate.revision > state.revision;
@@ -1648,6 +2351,9 @@
     themes: THEMES,
     fixedThemes: FIXED_THEMES,
     materials: GLASS_MATERIALS,
+    designs: INTERFACE_DESIGNS,
+    getDesign: id => DESIGN_BY_ID.get(String(id || '')) || null,
+    setDesign: (design, options) => commitDesign(design, options),
     defaults: frozenState(DEFAULT_STATE),
     getState: () => frozenState(state),
     getSaveStatus,
@@ -1665,6 +2371,7 @@
     reset: options => commit({
       theme: DEFAULT_STATE.theme,
       mode: DEFAULT_STATE.mode,
+      design: DEFAULT_STATE.design,
       custom: cloneCustom(DEFAULT_CUSTOM),
       typography: Object.assign({}, DEFAULT_TYPOGRAPHY)
     }, Object.assign({ source: 'reset' }, options || {})),

@@ -743,6 +743,26 @@ body.showave-grid #gridCol.stage {
     var(--bg);
 }
 
+/* Grid Tool layout fixes (2026-11-10): showave-grid-phase-card-port-badges-2026-11-10.
+   The 3-Phase Balance Load card is a flex item of this column stage. Its overflow:hidden
+   (grid-tool.html .metric) drops its automatic minimum height to 0, so it shrank to the
+   34px .metric min-height and cut off the L1-L3 rows. It keeps its content height now. */
+body.showave-grid #gridCol > #phaseBalanceMetric { flex-shrink:0; }
+
+/* Light appearance only: the amp values and the Custom Cable port badges kept their
+   dark-mode colours (white or muted text on a dark fill). Dark mode is unchanged. */
+:root[data-color-scheme="light"] body.showave-grid #phaseBalanceMetric .phase-bar-row strong { color:var(--txt-hi); }
+:root[data-color-scheme="light"] body.showave-grid .port-badge {
+  border-color:var(--line2);
+  background:var(--inset);
+}
+:root[data-color-scheme="light"] body.showave-grid .port-badge:hover {
+  border-color:var(--port-color,var(--cyan));
+  background:rgba(0,216,255,.06);
+  color:var(--txt-hi);
+}
+:root[data-color-scheme="light"] body.showave-grid .port-badge.active { color:var(--txt-hi) !important; }
+
 body.showave-grid #gridCol::-webkit-scrollbar,
 body.showave-grid .readout::-webkit-scrollbar {
   display:block !important;
@@ -1506,4 +1526,1020 @@ body.showave-grid .ol-toast {
   body.showave-grid #menubar,
   body.showave-grid .openlive-glass-mesh,
   body.showave-grid .ol-linkdock { display:none !important; }
+}
+
+/* Shared display and cabinet controls use the existing operator palette. */
+body.showave-grid #gridDisplayPlanning {
+  margin-bottom:7px !important;
+  padding-bottom:0 !important;
+  border-bottom:0 !important;
+}
+body.showave-grid #gridDisplayPlanning .field:has(> #gridDisplaySelect) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:3px 4px;
+  align-items:end;
+}
+body.showave-grid #gridDisplayPlanning .field:has(> #gridDisplaySelect) > label {
+  grid-column:1 / -1;
+  margin-bottom:0;
+}
+body.showave-grid #gridDisplayAdd {
+  margin:0;
+  white-space:nowrap;
+}
+body.showave-grid :is(#gridDisplaySelect,#cabinetLibrarySelect) { min-width:0; }
+body.showave-grid :is(#gridDisplayName,#gridDisplayDescription)::placeholder {
+  color:var(--txt-dim);
+  opacity:.75;
+}
+body.showave-grid :is(#gridDisplayStatus,#cabinetLibraryInfo) {
+  margin:5px 0 0;
+  color:var(--txt-dim);
+  font-size:10px;
+  line-height:1.4;
+  letter-spacing:0;
+  overflow-wrap:anywhere;
+}
+
+/* Native file buttons need an explicit face in both light and dark modes. */
+body.showave-grid input[type="file"] {
+  display:block;
+  width:100%;
+  min-width:0;
+  min-height:22px;
+  margin:0;
+  padding:0;
+  border:0 !important;
+  border-radius:0;
+  background:transparent !important;
+  color:var(--txt-dim) !important;
+  box-shadow:none !important;
+  font-family:inherit;
+  font-size:10px;
+  line-height:22px;
+  cursor:pointer;
+}
+body.showave-grid input[type="file"]::file-selector-button {
+  min-height:22px;
+  margin:0 5px 0 0;
+  padding:2px 6px;
+  border:1px solid var(--ctl-edge,var(--line2));
+  border-radius:var(--radius-sm);
+  background:var(--ctl-face,var(--head));
+  color:var(--ctl-text,var(--txt));
+  box-shadow:none;
+  font:inherit;
+  font-weight:600;
+  line-height:16px;
+  letter-spacing:0;
+  cursor:inherit;
+}
+body.showave-grid input[type="file"]:not(:disabled):hover::file-selector-button {
+  border-color:var(--color-accent);
+  background:color-mix(in srgb,var(--color-accent) 7%,var(--head));
+  color:var(--txt-hi);
+}
+body.showave-grid input[type="file"]:focus-visible {
+  outline:2px solid var(--theme-focus,var(--color-accent));
+  outline-offset:1px;
+}
+body.showave-grid #gridSectionSetup :is(#gridDisplayPlanning input,#gridDisplayPlanning select,#gridDisplayAdd,#cabinetLibraryImport,#cabinetLibrarySelect,#cabinetLibraryApply,#cabinetLibraryTemplate,#cabinetLibraryExport):disabled {
+  border-color:var(--ctl-edge,var(--line2)) !important;
+  color:var(--txt-dim) !important;
+  box-shadow:none !important;
+  opacity:.5;
+  filter:none;
+  cursor:default;
+}
+body.showave-grid input[type="file"]:disabled::file-selector-button {
+  border-color:var(--ctl-edge,var(--line2));
+  background:var(--ctl-face,var(--head));
+  color:var(--txt-dim);
+}
+
+/* Named screen cards share the operator palette; the form remains in native disclosure controls. */
+body.showave-grid #gridSectionSetup #gridBaseCabinetFields,
+body.showave-grid #gridSectionSetup #gridLegacySplitFields,
+body.showave-grid #gridSectionSetup [hidden] { display:none !important; }
+body.showave-grid #mixedConfigPanel { margin-top:3px; }
+body.showave-grid #mixedZoneEditor { display:grid; gap:6px; overflow:visible; }
+body.showave-grid .section .mixed-screen-card {
+  position:relative; min-width:0; overflow:visible; border:1px solid var(--line2,var(--line));
+  border-radius:var(--radius-sm,3px); background:var(--surface,var(--bg)); box-shadow:none;
+}
+body.showave-grid .section .mixed-screen-card > summary {
+  display:flex; gap:6px; align-items:center; min-height:36px; padding:6px 7px;
+  margin:0; background:var(--head); border:0; color:var(--txt); cursor:pointer;
+  font-size:10px; line-height:1.3; letter-spacing:0; text-transform:none; list-style:none;
+}
+body.showave-grid .section .mixed-screen-card > summary::-webkit-details-marker { display:none; }
+body.showave-grid .mixed-screen-chevron { width:8px; color:var(--txt-dim); font-size:15px; transform:rotate(0); }
+body.showave-grid .mixed-screen-card[open] > summary .mixed-screen-chevron { transform:rotate(90deg); }
+body.showave-grid .mixed-screen-heading { display:grid; gap:2px; flex:1; min-width:0; }
+body.showave-grid .mixed-screen-heading strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; font-weight:700; color:var(--txt-hi); }
+body.showave-grid .mixed-screen-heading small { color:var(--txt-dim); font-size:9px; line-height:1.2; }
+body.showave-grid .mixed-screen-settings-button { flex:0 0 auto; width:24px; min-height:22px; padding:0 3px; font-size:17px; line-height:18px; }
+body.showave-grid .mixed-screen-fields,
+body.showave-grid .mixed-screen-settings { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 7px; padding:8px; }
+body.showave-grid .mixed-screen-fields { border-top:1px solid var(--line); }
+body.showave-grid .mixed-screen-wide,
+body.showave-grid .mixed-screen-settings .mixed-screen-include,
+body.showave-grid .mixed-screen-settings label:has(>[data-zone-field="description"]),
+body.showave-grid .mixed-screen-menu-actions { grid-column:1 / -1; }
+body.showave-grid .mixed-screen-fields label,
+body.showave-grid .mixed-screen-settings label { display:grid; gap:3px; margin:0; min-width:0; color:var(--txt-dim); font-size:9px; line-height:1.2; text-transform:none; letter-spacing:0; }
+body.showave-grid .mixed-screen-fields :is(input,select),
+body.showave-grid .mixed-screen-settings :is(input,select) { width:100%; min-width:0; margin:0; min-height:23px; font-size:10px; }
+body.showave-grid .mixed-screen-settings { position:absolute; z-index:30; top:34px; right:5px; width:min(270px,calc(100% - 10px)); border:1px solid var(--line2); border-radius:var(--radius-sm); background:var(--panel,var(--surface)); box-shadow:0 5px 16px #0007; }
+body.showave-grid .mixed-screen-settings label.mixed-screen-include { display:flex; align-items:center; gap:5px; }
+body.showave-grid .mixed-screen-settings .mixed-screen-include input { width:13px; min-height:13px; margin:0; }
+body.showave-grid .mixed-screen-menu-actions { display:flex; justify-content:space-between; gap:7px; padding-top:4px; border-top:1px solid var(--line); }
+body.showave-grid .mixed-screen-card :is(summary,button,input,select):focus-visible { outline:2px solid var(--theme-focus,var(--color-accent)); outline-offset:1px; }
+body.showave-grid .grid-cabinet-library { margin-bottom:5px; }
+body.showave-grid .section .grid-cabinet-library > summary,
+body.showave-grid .section .grid-mixed-text > summary { padding:5px 6px; background:var(--head); font-size:10px; line-height:1.3; color:var(--txt-dim); text-transform:none; letter-spacing:0; }
+body.showave-grid .grid-cabinet-library > .field { padding:7px; }
+body.showave-grid #addMixedZone { display:flex; align-items:center; justify-content:center; gap:5px; width:100%; min-height:25px; }
+body.showave-grid #gridLegacySplitNotice { margin:4px 0; }
+
+/* Grid screen setup follows Mapper's compact tree and property-row treatment. */
+body.showave-grid #gridSectionSetup #mixedConfigPanel {
+  margin-top:3px;
+  padding:0;
+  border:0 !important;
+  border-radius:0;
+  background:transparent !important;
+  box-shadow:none !important;
+}
+body.showave-grid #gridSectionSetup #mixedZoneEditor { gap:1px; }
+body.showave-grid #gridSectionSetup .mixed-screen-card {
+  border:0;
+  border-bottom:1px solid var(--line);
+  border-radius:0;
+  background:var(--panel);
+  box-shadow:none;
+  font-family:inherit;
+}
+body.showave-grid #gridSectionSetup .mixed-screen-card > summary {
+  position:relative;
+  top:auto;
+  z-index:auto;
+  min-height:32px;
+  height:auto;
+  gap:5px;
+  padding:3px 6px;
+  border-radius:0;
+  background:var(--head) !important;
+  color:var(--txt) !important;
+  font-family:inherit;
+}
+body.showave-grid #gridSectionSetup .mixed-screen-card > summary:hover {
+  background:color-mix(in srgb,var(--color-accent) 10%,var(--head)) !important;
+}
+body.showave-grid #gridSectionSetup .mixed-screen-card:focus-within > summary {
+  background:color-mix(in srgb,var(--color-accent) 14%,var(--head)) !important;
+  box-shadow:inset 3px 0 0 var(--color-accent);
+}
+body.showave-grid #gridSectionSetup .mixed-screen-heading { gap:1px; line-height:1.2; }
+body.showave-grid #gridSectionSetup .mixed-screen-heading strong { font-size:11px; font-weight:700; }
+body.showave-grid #gridSectionSetup .mixed-screen-heading small { font-size:9px; }
+body.showave-grid #gridSectionSetup .mixed-screen-chevron { flex:0 0 8px; font-size:12px; }
+body.showave-grid #gridSectionSetup .mixed-screen-settings-button {
+  appearance:none;
+  display:grid;
+  place-items:center;
+  flex:0 0 24px;
+  width:24px;
+  min-height:24px;
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:var(--radius-sm);
+  background:transparent;
+  color:var(--txt-dim);
+  box-shadow:none;
+  font-family:inherit;
+  font-size:14px;
+  line-height:1;
+  cursor:pointer;
+}
+body.showave-grid #gridSectionSetup .mixed-screen-settings-button:is(:hover,[aria-expanded="true"]) {
+  background:color-mix(in srgb,var(--color-accent) 10%,var(--head));
+  color:var(--txt-hi);
+}
+body.showave-grid #gridSectionSetup :is(.mixed-screen-fields,.mixed-screen-settings) {
+  grid-template-columns:minmax(0,1fr);
+  gap:3px;
+  padding:6px;
+  border-top:1px solid var(--line);
+  background:var(--panel);
+}
+body.showave-grid #gridSectionSetup :is(.mixed-screen-fields,.mixed-screen-settings) > label {
+  display:grid;
+  grid-template-columns:88px minmax(0,1fr);
+  align-items:center;
+  gap:5px;
+  min-width:0;
+  min-height:22px;
+  margin:0;
+  color:var(--txt-dim);
+  font-family:inherit;
+  font-size:9px;
+  line-height:1.2;
+  text-align:right;
+}
+body.showave-grid #gridSectionSetup :is(.mixed-screen-fields,.mixed-screen-settings) :is(input,select) {
+  width:100%;
+  min-width:0;
+  height:22px;
+  min-height:22px;
+  margin:0;
+  padding:0 5px;
+  border-color:var(--ctl-edge,var(--line2)) !important;
+  border-radius:var(--radius-sm);
+  background:var(--ctl-face,var(--inset)) !important;
+  color:var(--ctl-text,var(--txt)) !important;
+  box-shadow:none !important;
+  font-family:inherit;
+  font-size:10px;
+  text-align:left;
+}
+body.showave-grid #gridSectionSetup :is(.mixed-screen-fields,.mixed-screen-settings) input[type="number"] {
+  font-variant-numeric:tabular-nums;
+  text-align:right;
+}
+/* Settings expand in the screen's own flow, leaving Add screen and siblings reachable. */
+body.showave-grid #gridSectionSetup .mixed-screen-settings {
+  position:static;
+  inset:auto;
+  z-index:auto;
+  width:auto;
+  max-width:none;
+  border:0;
+  border-top:1px solid var(--line);
+  border-radius:0;
+  background:var(--panel);
+  box-shadow:none;
+}
+body.showave-grid #gridSectionSetup .mixed-screen-settings label.mixed-screen-include {
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:5px;
+  text-align:left;
+}
+body.showave-grid #gridSectionSetup .mixed-screen-settings .mixed-screen-include input {
+  flex:0 0 13px;
+  width:13px;
+  height:13px;
+  min-height:13px;
+  padding:0;
+  accent-color:var(--color-accent);
+}
+body.showave-grid #gridSectionSetup .mixed-screen-menu-actions {
+  justify-content:flex-end;
+  gap:4px;
+  padding-top:4px;
+  border-top:1px solid var(--line);
+}
+body.showave-grid #gridSectionSetup .mixed-screen-menu-actions .button { min-height:24px; }
+body.showave-grid #gridSectionSetup .mixed-screen-card :is(summary,button,input,select):focus-visible {
+  outline:2px solid var(--theme-focus,var(--color-accent));
+  outline-offset:-2px;
+}
+body.showave-grid #gridSectionSetup .mixed-screen-card :is(button,input,select):disabled {
+  color:var(--txt-dim) !important;
+  opacity:.5;
+  cursor:default;
+}
+body.showave-grid #gridSectionSetup :is(.grid-cabinet-library,.grid-mixed-text) > summary {
+  position:relative;
+  top:auto;
+  z-index:auto;
+  min-height:24px;
+  height:auto;
+  padding:4px 6px;
+  border-radius:0;
+  font-family:inherit;
+}
+body.showave-grid #gridSectionSetup #addMixedZone {
+  min-height:24px;
+  margin-top:4px;
+  border-radius:var(--radius-sm);
+}
+
+/* Screen actions share the existing compact cabinet tree styling. */
+body.showave-grid #gridSectionSetup .grid-screen-clipboard-actions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; grid-column:1 / -1; padding-bottom:7px; border-bottom:1px solid var(--line); }
+body.showave-grid #gridSectionSetup .grid-screen-clipboard-actions .button { min-width:0; min-height:23px; padding:3px 5px; font:inherit; font-size:10px; }
+
+/* Screens canvases and viewport (2026-11-15): grid-screens-canvases-2026-11-15, grid viewport.
+   One Blender-style viewport holds the three canvases: Pixel map, Stage and Wiring. The canvas switch, zoom controls,
+   status and actions float inside it over the Wiring dot grid. Every colour comes from the SHOWAVE system theme
+   (panel, line, text, accent, amber, red), so the canvases follow the user's theme, accent and light or dark mode. */
+body.showave-grid .stage-actions { display:flex; align-items:center; gap:8px; }
+body.showave-grid #gridCol {
+  --gs-screen-line:var(--color-accent);
+  --gs-screen-fill:color-mix(in srgb,var(--color-accent) 16%,var(--inset));
+  --gs-section-line:color-mix(in srgb,var(--color-accent) 45%,transparent);
+  --gs-main-line:var(--amber);
+  --gs-main-fill:color-mix(in srgb,var(--amber) 20%,var(--inset));
+  --gs-bad-line:var(--red);
+  --gs-bad-fill:color-mix(in srgb,var(--red) 20%,var(--inset));
+  --gs-canvas:color-mix(in srgb,var(--inset) 78%,transparent);
+  --gs-canvas-line:var(--line2);
+  --gs-text:var(--txt-hi);
+  --gs-text-dim:var(--txt-dim);
+  --gs-focus:var(--txt-hi);
+  --gs-amber:var(--amber);
+  --gs-bad:var(--red);
+}
+body.showave-grid .grid-viewport { position:relative; display:flex; flex:1 1 auto; flex-direction:column; min-height:0; }
+body.showave-grid .grid-viewport > .canvas-wrap .canvas-viewport-meta,
+body.showave-grid .grid-viewport > .canvas-wrap .nm-hint { display:none !important; }
+body.showave-grid[data-grid-canvas-view="map"] #canvasWrap,
+body.showave-grid[data-grid-canvas-view="stage"] #canvasWrap,
+body.showave-grid .grid-screens-canvas[hidden],
+body.showave-grid #gridScreensView[hidden] { display:none !important; }
+body.showave-grid .grid-screens-canvas {
+  position:relative;
+  flex:1 1 auto;
+  min-height:520px;
+  overflow:hidden;
+  outline:0;
+  background-color:color-mix(in srgb,var(--color-bg) 58%,transparent);
+  background-image:radial-gradient(var(--n900) 1px,transparent 1px);
+  background-size:22px 22px;
+  cursor:grab;
+  touch-action:none;
+}
+body.showave-grid .grid-screens-canvas.gs-panning { cursor:grabbing; }
+body.showave-grid .grid-screens-canvas:focus-visible { box-shadow:inset 0 0 0 1px var(--color-accent); }
+body.showave-grid .grid-screens-canvas > svg { position:absolute; top:58px; left:24px; width:calc(100% - 48px); height:calc(100% - 116px); overflow:visible; }
+body.showave-grid .grid-screens-canvas > .gs-empty { position:absolute; inset:0; display:grid; place-items:center; margin:0; color:var(--txt-dim); }
+body.showave-grid .grid-viewport-switch,
+body.showave-grid .grid-viewport-nav,
+body.showave-grid .grid-viewport-stats,
+body.showave-grid .grid-viewport-actions {
+  position:absolute;
+  z-index:8;
+  border:1px solid var(--glass-border,var(--line2));
+  border-radius:var(--radius-md,8px);
+  background:color-mix(in srgb,var(--panel) 86%,transparent);
+  box-shadow:0 8px 22px rgba(0,0,0,.28);
+  -webkit-backdrop-filter:blur(10px);
+  backdrop-filter:blur(10px);
+}
+body.showave-grid .grid-viewport-switch { top:10px; left:10px; display:flex; gap:2px; padding:3px; }
+body.showave-grid .grid-canvas-tab {
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  height:28px;
+  padding:0 8px 0 10px;
+  border:1px solid transparent;
+  border-radius:calc(var(--radius-md,8px) - 2px);
+  background:transparent;
+  color:var(--txt-dim);
+  font-family:inherit;
+  font-size:11.5px;
+  font-weight:600;
+  line-height:1;
+  white-space:nowrap;
+  cursor:pointer;
+  transition:background-color .12s ease,color .12s ease,border-color .12s ease;
+}
+body.showave-grid .grid-canvas-tab svg { flex:0 0 auto; width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; }
+body.showave-grid .grid-canvas-tab kbd {
+  display:inline-grid;
+  place-items:center;
+  min-width:15px;
+  height:15px;
+  padding:0 3px;
+  border:1px solid var(--line2);
+  border-radius:3px;
+  color:var(--txt-dim);
+  font:600 9px/1 var(--display-font);
+}
+body.showave-grid .grid-canvas-tab:hover { background:color-mix(in srgb,var(--txt-hi) 7%,transparent); color:var(--txt-hi); }
+body.showave-grid .grid-canvas-tab[aria-selected="true"] {
+  border-color:color-mix(in srgb,var(--color-accent) 60%,transparent);
+  background:color-mix(in srgb,var(--color-accent) 20%,transparent);
+  color:var(--txt-hi);
+}
+body.showave-grid .grid-canvas-tab[aria-selected="true"] svg { color:var(--color-accent); }
+body.showave-grid .grid-canvas-tab[aria-selected="true"] kbd { border-color:color-mix(in srgb,var(--color-accent) 50%,var(--line2)); color:var(--txt-hi); }
+body.showave-grid .grid-canvas-tab:focus-visible { outline:2px solid var(--color-accent); outline-offset:1px; }
+body.showave-grid .grid-viewport-nav { inset:10px 10px auto auto; display:flex; flex-direction:row; align-items:center; gap:2px; padding:3px; pointer-events:auto; }
+body.showave-grid .grid-viewport-nav > * { pointer-events:auto; }
+body.showave-grid .grid-screens-zoom-readout,
+body.showave-grid[data-grid-canvas-view="map"] #canvasZoomReadout,
+body.showave-grid[data-grid-canvas-view="stage"] #canvasZoomReadout { display:none !important; }
+body.showave-grid[data-grid-canvas-view="map"] .grid-screens-zoom-readout,
+body.showave-grid[data-grid-canvas-view="stage"] .grid-screens-zoom-readout { display:inline-grid !important; }
+body.showave-grid .grid-viewport-nav .zoom-btn { width:auto; min-width:28px; height:28px; padding:0 8px; }
+body.showave-grid .grid-viewport-nav .zoom-btn:disabled { opacity:.4; cursor:default; }
+body.showave-grid .grid-viewport-nav .canvas-zoom-readout { min-width:46px; color:var(--txt); font-size:11px; font-variant-numeric:tabular-nums; text-align:center; }
+body.showave-grid .grid-viewport-stats {
+  left:10px;
+  bottom:10px;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  max-width:calc(100% - 220px);
+  padding:6px 10px;
+  color:var(--txt-dim);
+  font-size:11px;
+  line-height:1.35;
+  pointer-events:none;
+}
+body.showave-grid .grid-viewport-stats:empty,
+body.showave-grid .grid-viewport-actions:empty { display:none; }
+body.showave-grid .grid-viewport-stats b { color:var(--txt-hi); font-weight:650; }
+body.showave-grid .grid-viewport-stats em { font-style:normal; }
+body.showave-grid .grid-viewport-stats small { color:var(--txt-dim); font-size:10px; opacity:.85; }
+body.showave-grid .grid-viewport-actions { right:10px; bottom:10px; display:flex; gap:4px; padding:3px; }
+body.showave-grid .gs-chip {
+  height:26px;
+  padding:0 10px;
+  border:1px solid transparent;
+  border-radius:calc(var(--radius-md,8px) - 2px);
+  background:transparent;
+  color:var(--txt-hi);
+  font-family:inherit;
+  font-size:11px;
+  font-weight:600;
+  cursor:pointer;
+}
+body.showave-grid .gs-chip:hover,
+body.showave-grid .gs-chip:focus-visible { border-color:color-mix(in srgb,var(--color-accent) 50%,transparent); background:color-mix(in srgb,var(--color-accent) 18%,transparent); outline:0; }
+body.showave-grid .gs-msg-bad { color:var(--gs-bad); }
+body.showave-grid .gs-svg { font-family:inherit; }
+body.showave-grid .gs-svg .gs-canvas { fill:var(--gs-canvas); stroke:var(--gs-canvas-line); }
+body.showave-grid .gs-svg g.gs-mv { cursor:grab; touch-action:none; outline:none; }
+body.showave-grid .gs-svg g.gs-mv.gs-drag { cursor:grabbing; opacity:.85; }
+body.showave-grid .gs-svg text { pointer-events:none; user-select:none; }
+body.showave-grid .gs-svg .gs-t1 { fill:var(--gs-text); }
+body.showave-grid .gs-svg .gs-t2 { fill:var(--gs-text-dim); }
+body.showave-grid .gs-svg g.gs-mv { --gs-c:var(--sc,var(--gs-screen-line)); }
+body.showave-grid .gs-svg g.gs-mv.gs-look-bad { --gs-c:var(--gs-bad-line); }
+body.showave-grid .gs-svg .gs-section { fill:none; stroke:color-mix(in srgb,var(--gs-c) 55%,transparent); }
+body.showave-grid .gs-svg g.gs-mv .gs-r { fill:color-mix(in srgb,var(--gs-c) 20%,var(--inset)); stroke:var(--gs-c); filter:drop-shadow(0 0 6px color-mix(in srgb,var(--gs-c) 40%,transparent)); }
+body.showave-grid .gs-svg g.gs-mv.gs-look-main .gs-r { fill:color-mix(in srgb,var(--gs-c) 28%,var(--inset)); filter:drop-shadow(0 0 10px color-mix(in srgb,var(--gs-c) 55%,transparent)); }
+body.showave-grid .gs-svg g.gs-mv.gs-look-bad .gs-r { fill:var(--gs-bad-fill); }
+body.showave-grid .gs-svg g.gs-mv:hover .gs-r { filter:drop-shadow(0 0 13px color-mix(in srgb,var(--gs-c) 65%,transparent)); }
+body.showave-grid .gs-svg .gs-badge rect { fill:var(--gs-c); }
+body.showave-grid .gs-svg .gs-badge text { fill:var(--sc-ink,#fff); font-weight:700; letter-spacing:.08em; pointer-events:none; }body.showave-grid .gs-svg g.gs-mv:focus-visible .gs-r { stroke:var(--gs-focus); }
+body.showave-grid #gridScreensView { display:block; padding:10px 4px 4px; color:var(--txt); font-size:12px; line-height:1.45; }
+body.showave-grid #gridScreensView .gs-card {
+  padding:12px;
+  border:1px solid var(--line2);
+  border-radius:8px;
+  background:var(--panel);
+}
+body.showave-grid #gridScreensView .gs-head { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; }
+body.showave-grid #gridScreensView .gs-head strong { color:var(--txt-hi); font-size:13px; font-weight:650; }
+body.showave-grid #gridScreensView .gs-head span { color:var(--txt-dim); }
+body.showave-grid #gridScreensView .gs-how {
+  margin:6px 0 10px;
+  padding:7px 10px;
+  border-left:3px solid var(--gs-amber);
+  border-radius:0 6px 6px 0;
+  background:var(--inset);
+  color:var(--txt);
+}
+body.showave-grid #gridScreensView .gs-tablewrap { overflow-x:auto; }
+body.showave-grid #gridScreensView table.gs-table { width:100%; margin:4px 0 6px; border-collapse:collapse; }
+body.showave-grid #gridScreensView .gs-table th { padding:2px 4px; color:var(--txt-dim); font-size:11.5px; font-weight:400; text-align:left; white-space:nowrap; }
+body.showave-grid #gridScreensView .gs-table td { padding:2px 4px; vertical-align:top; }
+body.showave-grid #gridScreensView .gs-table td:first-child { min-width:170px; }
+body.showave-grid #gridScreensView .gs-table :is(input[type="text"],input[type="number"],select) { box-sizing:border-box; width:100%; height:30px; font-size:12px; }
+body.showave-grid #gridScreensView .gs-table input.gs-num { width:88px; }
+body.showave-grid #gridScreensView .gs-table .gs-cab { min-width:210px; }
+body.showave-grid #gridScreensView .gs-table .gs-cab small { display:block; margin:2px 2px 0; color:var(--txt-dim); font-size:10.5px; white-space:nowrap; }
+body.showave-grid #gridScreensView .gs-table .gs-c { text-align:center; }
+body.showave-grid #gridScreensView .gs-table input[type="radio"] { width:16px; height:16px; margin:7px 0 0; accent-color:var(--gs-amber); cursor:pointer; }
+body.showave-grid #gridScreensView .gs-table tr.gs-off td > :not(.gs-x):not(.gs-tag) { opacity:.55; }
+body.showave-grid #gridScreensView .gs-tag {
+  display:inline-block;
+  margin:3px 0 0;
+  padding:0 6px;
+  border:1px solid var(--line2);
+  border-radius:9px;
+  color:var(--txt-dim);
+  font-size:10px;
+}
+body.showave-grid #gridScreensView .gs-x {
+  height:30px;
+  padding:0 10px;
+  border:1px solid var(--line2);
+  border-radius:6px;
+  background:var(--inset);
+  color:var(--gs-bad);
+  font:inherit;
+  font-size:14px;
+  line-height:1;
+  cursor:pointer;
+}
+body.showave-grid #gridScreensView .gs-x:hover,
+body.showave-grid #gridScreensView .gs-x:focus-visible { border-color:var(--gs-bad); }
+body.showave-grid #gridScreensView .gs-foot { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; }
+body.showave-grid #gridScreensView .gs-hint { margin:0; color:var(--txt-dim); font-size:11.5px; }
+body.showave-grid #gridScreensView .gs-status { margin:8px 0 0; color:var(--txt-dim); }
+body.showave-grid #gridScreensView .gs-status:empty { display:none; }
+body.showave-grid #gridScreensView .gs-status.gs-msg-bad { color:var(--gs-bad); }
+body.showave-grid #gridScreensView .gs-lnk {
+  padding:0;
+  border:0;
+  background:none;
+  color:var(--gs-amber);
+  font:inherit;
+  text-decoration:underline;
+  cursor:pointer;
+}
+body.showave-grid #gridScreensView .gs-table td.gs-namecell { display:flex; align-items:flex-start; flex-wrap:wrap; gap:4px 7px; padding-left:9px; box-shadow:inset 3px 0 0 var(--sc,transparent); }
+body.showave-grid #gridScreensView .gs-table td.gs-namecell > input { flex:1 1 120px; width:auto; }
+body.showave-grid #gridScreensView .gs-dot {
+  flex:0 0 auto;
+  width:18px;
+  height:18px;
+  margin-top:6px;
+  padding:0;
+  border:2px solid color-mix(in srgb,var(--sc) 55%,var(--txt-hi));
+  border-radius:50%;
+  background:var(--sc);
+  box-shadow:0 0 0 1px var(--line2),0 0 8px color-mix(in srgb,var(--sc) 45%,transparent);
+  cursor:pointer;
+}
+body.showave-grid #gridScreensView .gs-dot:hover,
+body.showave-grid #gridScreensView .gs-dot:focus-visible { outline:2px solid var(--sc); outline-offset:2px; }
+body.showave-grid .gs-palette {
+  position:fixed;
+  z-index:1000;
+  padding:8px;
+  border:1px solid var(--glass-border,var(--line2));
+  border-radius:var(--radius-md,8px);
+  background:color-mix(in srgb,var(--panel) 94%,transparent);
+  box-shadow:0 12px 30px rgba(0,0,0,.4);
+  -webkit-backdrop-filter:blur(12px);
+  backdrop-filter:blur(12px);
+}
+body.showave-grid .gs-palette-grid { display:grid; grid-template-columns:repeat(6,22px); gap:6px; }
+body.showave-grid .gs-sw { width:22px; height:22px; padding:0; border:2px solid transparent; border-radius:50%; background:var(--sc); box-shadow:inset 0 0 0 1px rgba(0,0,0,.25); cursor:pointer; }
+body.showave-grid .gs-sw:hover,
+body.showave-grid .gs-sw:focus-visible { outline:2px solid var(--sc); outline-offset:2px; }
+body.showave-grid .gs-sw.is-on { border-color:var(--txt-hi); }
+body.showave-grid .gs-palette-name { min-height:14px; margin:7px 2px 0; color:var(--txt); font-size:11px; }
+body.showave-grid #gridSectionSetup #mixedZoneEditor .mixed-screen-card > summary { box-shadow:inset 3px 0 0 var(--screen-colour,transparent); }
+body.showave-grid #gridSectionSetup #mixedZoneEditor .mixed-screen-card .grid-screen-type-icon { color:var(--screen-colour,var(--color-accent)); }
+body.showave-grid #gridSectionSetup #mixedZoneEditor .mixed-screen-card[open],
+body.showave-grid #gridSectionSetup #mixedZoneEditor .mixed-screen-card:focus-within {
+  outline:1px solid var(--screen-colour,var(--color-accent));
+  outline-offset:-1px;
+  box-shadow:0 0 14px color-mix(in srgb,var(--screen-colour,var(--color-accent)) 26%,transparent);
+}
+body.showave-grid #gridSectionSetup #mixedZoneEditor .mixed-screen-card[open] > summary,
+body.showave-grid #gridSectionSetup #mixedZoneEditor .mixed-screen-card:focus-within > summary,
+body.showave-grid #gridSectionSetup #mixedZoneEditor .mixed-screen-card > summary:hover {
+  background:color-mix(in srgb,var(--screen-colour,var(--color-accent)) 15%,var(--head)) !important;
+  box-shadow:inset 3px 0 0 var(--screen-colour,var(--color-accent));
+}body.showave-grid .grid-tool-toggle svg { display:block; width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; }
+body.showave-grid .grid-tool-toggle[aria-pressed="true"] { border-color:color-mix(in srgb,var(--color-accent) 60%,transparent) !important; background:color-mix(in srgb,var(--color-accent) 20%,transparent) !important; color:var(--txt-hi) !important; }
+body.showave-grid[data-grid-canvas-view="wiring"] .grid-tool-toggle,
+body.showave-grid[data-grid-canvas-view="map"] #gridSymmetry { display:none !important; }
+body.showave-grid .gs-svg .gs-axis { stroke:var(--color-accent); opacity:.75; pointer-events:none; }
+body.showave-grid .gs-svg .gs-rotnote { fill:var(--gs-text-dim); font-weight:600; pointer-events:none; }
+body.showave-grid .gs-sel { position:absolute; inset:0; z-index:9; pointer-events:none; }
+body.showave-grid .gs-sel[hidden] { display:none !important; }
+body.showave-grid .gs-sel-frame { position:absolute; box-sizing:border-box; outline:1.5px dashed var(--sel); outline-offset:3px; box-shadow:0 0 0 1px color-mix(in srgb,var(--sel) 30%,transparent); transform-origin:50% 50%; pointer-events:none; }
+body.showave-grid .gs-sel button { pointer-events:auto; }
+body.showave-grid .gs-sel button[hidden],
+body.showave-grid .gs-sel label[hidden] { display:none !important; }
+body.showave-grid .gs-sel-rot,
+body.showave-grid .gs-sel-add {
+  position:absolute;
+  display:grid;
+  place-items:center;
+  width:24px;
+  height:24px;
+  padding:0;
+  border:1px solid color-mix(in srgb,var(--sel) 70%,var(--line2));
+  border-radius:50%;
+  background:color-mix(in srgb,var(--panel) 90%,transparent);
+  color:var(--txt-hi);
+  font:700 15px/1 var(--display-font);
+  box-shadow:0 4px 12px rgba(0,0,0,.35);
+  cursor:pointer;
+}
+body.showave-grid .gs-sel-rot { top:-34px; right:-34px; cursor:grab; }
+body.showave-grid .gs-sel-rot:active { cursor:grabbing; }
+body.showave-grid .gs-sel-rot svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+body.showave-grid .gs-sel-above { top:-34px; left:calc(50% - 12px); }
+body.showave-grid .gs-sel-below { bottom:-34px; left:calc(50% - 12px); }
+body.showave-grid .gs-sel-left { left:-34px; top:calc(50% - 12px); }
+body.showave-grid .gs-sel-right { right:-34px; top:calc(50% - 12px); }
+body.showave-grid .gs-sel-rot:hover,
+body.showave-grid .gs-sel-add:hover,
+body.showave-grid .gs-sel-rot:focus-visible,
+body.showave-grid .gs-sel-add:focus-visible { background:var(--sel); color:var(--sel-ink,#fff); outline:0; }
+body.showave-grid .gs-sel-bar {
+  position:absolute;
+  display:flex;
+  align-items:center;
+  gap:4px;
+  padding:3px 4px 3px 9px;
+  border:1px solid var(--glass-border,var(--line2));
+  border-radius:var(--radius-md,8px);
+  background:color-mix(in srgb,var(--panel) 92%,transparent);
+  box-shadow:0 8px 20px rgba(0,0,0,.32);
+  transform:translateX(-50%);
+  -webkit-backdrop-filter:blur(10px);
+  backdrop-filter:blur(10px);
+  white-space:nowrap;
+  pointer-events:auto;
+}
+body.showave-grid .gs-sel-name { max-width:160px; overflow:hidden; color:var(--txt-hi); font-size:11px; font-weight:650; text-overflow:ellipsis; box-shadow:inset 3px 0 0 var(--sel); padding-left:7px; }
+body.showave-grid .gs-sel-angle { display:inline-flex; align-items:center; gap:3px; color:var(--txt-dim); font-size:11px; }
+body.showave-grid .gs-sel-angle input { width:58px; height:24px; font-size:11px; }
+body.showave-grid .gs-sel-bar button {
+  height:24px;
+  padding:0 8px;
+  border:1px solid transparent;
+  border-radius:calc(var(--radius-md,8px) - 2px);
+  background:transparent;
+  color:var(--txt);
+  font-family:inherit;
+  font-size:11px;
+  font-weight:600;
+  cursor:pointer;
+}
+body.showave-grid .gs-sel-bar button:hover,
+body.showave-grid .gs-sel-bar button:focus-visible { border-color:color-mix(in srgb,var(--sel) 55%,transparent); background:color-mix(in srgb,var(--sel) 18%,transparent); outline:0; }
+body.showave-grid .gs-sel-bar [data-sel="delete"]:hover { border-color:var(--gs-bad); color:var(--gs-bad); background:transparent; }
+body.showave-grid .gs-svg .gs-canvas,
+body.showave-grid .gs-svg .gs-section,
+body.showave-grid .gs-svg .gs-axis,
+body.showave-grid .gs-svg .gs-edge,
+body.showave-grid .gs-svg .gs-seams { vector-effect:non-scaling-stroke; }
+body.showave-grid .gs-svg .gs-canvas,
+body.showave-grid .gs-svg .gs-section,
+body.showave-grid .gs-svg .gs-axis,
+body.showave-grid .gs-svg .gs-seams { stroke-width:1px; }
+body.showave-grid .gs-svg g.gs-mv .gs-r { stroke:none; }
+body.showave-grid .gs-svg .gs-edge { fill:none; stroke:var(--gs-c); stroke-width:1.5px; }
+body.showave-grid .gs-svg g.gs-mv.gs-look-main .gs-edge { stroke-width:2.5px; }
+body.showave-grid .gs-svg g.gs-mv:focus-visible .gs-edge { stroke:var(--gs-focus); }
+body.showave-grid .gs-sel-frame { outline:1px dashed var(--sel); outline-offset:2px; box-shadow:none; }
+body.showave-grid .gs-svg .gs-fill,
+body.showave-grid .gs-svg .gs-seams { pointer-events:none; }
+body.showave-grid .gs-svg .gs-pa { fill:color-mix(in srgb,var(--gs-c) 24%,transparent); }
+body.showave-grid .gs-svg .gs-pd { fill:color-mix(in srgb,var(--gs-c) 80%,var(--gs-text)); }
+body.showave-grid .gs-svg.gs-fill-mask g.gs-mv .gs-r { fill:color-mix(in srgb,var(--gs-c) 7%,var(--inset)); }
+body.showave-grid .gs-svg .gs-seams { fill:none; stroke:color-mix(in srgb,var(--gs-c) 65%,transparent); }
+body.showave-grid .gs-svg .gs-cell { fill:color-mix(in srgb,var(--gs-c) 30%,var(--inset)); }
+body.showave-grid .gs-svg .gs-cell-b { fill:color-mix(in srgb,var(--gs-c) 15%,var(--inset)); }
+body.showave-grid .gs-svg .gs-cellnum { fill:color-mix(in srgb,var(--gs-text) 62%,transparent); font-weight:600; pointer-events:none; }
+body.showave-grid .gs-svg:not(.gs-detail) .gs-cellnum { display:none; }
+body.showave-grid .gs-svg .gs-seal { display:none; pointer-events:none; font-family:Montserrat,'Segoe UI',Arial,sans-serif; }
+body.showave-grid .gs-svg g.gs-mv.gs-sealed .gs-seal { display:inline; }
+body.showave-grid .gs-svg g.gs-mv.gs-sealed .gs-t1,
+body.showave-grid .gs-svg g.gs-mv.gs-sealed .gs-t2 { display:none; }
+body.showave-grid .gs-svg .gs-seal text { font-weight:700; }
+body.showave-grid .gs-svg .gs-seal .gs-seal-ringtext,
+body.showave-grid .gs-svg .gs-seal .gs-seal-ribtext { font-weight:600; }
+body.showave-grid .gs-svg .gs-seal-disc { fill:var(--gs-c); }
+body.showave-grid .gs-svg .gs-seal-label,
+body.showave-grid .gs-svg .gs-seal-res,
+body.showave-grid .gs-svg .gs-seal-code { fill:var(--sc-ink,#fff); }
+body.showave-grid .gs-svg g.gs-mv .gs-t1,
+body.showave-grid .gs-svg g.gs-mv .gs-t2 { paint-order:stroke; stroke:color-mix(in srgb,var(--gs-c) 18%,var(--inset)); stroke-width:.3em; stroke-linejoin:round; }
+body.showave-grid .grid-checker { display:inline-flex; align-items:center; gap:1px; margin-right:3px; padding-right:4px; border-right:1px solid var(--line2); }
+body.showave-grid .grid-checker .zoom-btn { min-width:26px; padding:0 5px; }
+body.showave-grid[data-grid-canvas-view="wiring"] .grid-checker { display:none !important; }body.showave-grid #leftCol #mixedConfigPanel > .button-grid.button-grid { gap:4px !important; }
+body.showave-grid #leftCol #mixedConfigPanel > .button-grid.button-grid > .button.button { border:1px solid color-mix(in srgb,var(--color-accent) 45%,var(--line2)) !important; }
+body.showave-grid #leftCol #mixedConfigPanel > .button-grid.button-grid > .button.button:hover:not(:disabled),
+body.showave-grid #leftCol #mixedConfigPanel > .button-grid.button-grid > .button.button:focus-visible { border-color:var(--color-accent) !important; color:var(--txt-hi) !important; }
+body.showave-grid #leftCol #mixedConfigPanel > .button-grid.button-grid > #addMixedZone.button { background:#008a38 !important; border-color:#00a843 !important; color:#ffffff !important; font-weight:650; }
+body.showave-grid #leftCol #mixedConfigPanel > .button-grid.button-grid > #addMixedZone.button:hover,
+body.showave-grid #leftCol #mixedConfigPanel > .button-grid.button-grid > #addMixedZone.button:focus-visible { background:#00a843 !important; border-color:#3ddc84 !important; color:#ffffff !important; }body.showave-grid .grid-canvas-export { display:grid; gap:5px; margin:6px 0; }
+body.showave-grid .grid-canvas-export-label { color:var(--txt-dim); font-size:10.5px; }
+body.showave-grid .grid-canvas-export-chips { display:flex; flex-wrap:wrap; gap:4px; }
+body.showave-grid .grid-canvas-export-chip { height:24px; padding:0 8px; border:1px solid color-mix(in srgb,var(--color-accent) 35%,var(--line2)); border-radius:var(--radius-sm,4px); background:transparent; color:var(--txt); font:inherit; font-size:10.5px; cursor:pointer; }
+body.showave-grid .grid-canvas-export-chip[aria-pressed="true"] { border-color:var(--color-accent); background:color-mix(in srgb,var(--color-accent) 22%,transparent); color:var(--txt-hi); }
+body.showave-grid .grid-canvas-export-chip.is-main { cursor:default; }
+body.showave-grid .grid-canvas-export-chip.is-main::after { content:" · main"; color:var(--amber); font-weight:650; }
+body.showave-grid .grid-canvas-export-chip:focus-visible { outline:2px solid var(--color-accent); outline-offset:1px; }body.showave-grid #gridSectionSetup #mixedZoneEditor .mixed-screen-card { outline:1px solid color-mix(in srgb,var(--screen-colour,transparent) 80%,transparent); outline-offset:-1px; }body.showave-grid .grid-wiring-layers { display:inline-flex; align-items:center; gap:1px; margin-right:3px; padding-right:4px; border-right:1px solid var(--line2); }
+body.showave-grid:not([data-grid-canvas-view="wiring"]) .grid-wiring-layers { display:none !important; }
+body.showave-grid .grid-wiring-layers .zoom-btn { min-width:0; padding:0 9px; font-size:11px; font-weight:600; }
+body.showave-grid .grid-wiring-toggle[aria-pressed="true"] { border-color:color-mix(in srgb,var(--color-accent) 60%,transparent) !important; background:color-mix(in srgb,var(--color-accent) 20%,transparent) !important; color:var(--txt-hi) !important; }
+body.showave-grid .grid-wiring-legend { position:absolute; left:10px; top:52px; z-index:6; width:max-content; max-width:min(320px,calc(100% - 20px)); max-height:calc(100% - 130px); overflow:auto; padding:8px 10px; border:1px solid var(--glass-border,var(--line2)); border-radius:var(--radius-md,8px); background:color-mix(in srgb,var(--panel) 90%,transparent); box-shadow:0 8px 20px rgba(0,0,0,.3); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); color:var(--txt); font-size:11px; }
+body.showave-grid .grid-wiring-legend[hidden],
+body.showave-grid:not([data-grid-canvas-view="wiring"]) .grid-wiring-legend { display:none !important; }
+body.showave-grid .gw-legend-title { margin-bottom:5px; color:var(--txt-dim); font-size:10px; font-weight:650; letter-spacing:.06em; text-transform:uppercase; }
+body.showave-grid .gw-row { display:grid; grid-template-columns:10px auto minmax(60px,1fr) 56px 32px; align-items:center; gap:6px; padding:2px 0; }
+body.showave-grid .gw-row i { width:10px; height:10px; border-radius:3px; }
+body.showave-grid .gw-row b { color:var(--txt-hi); font-weight:650; white-space:nowrap; }
+body.showave-grid .gw-row span { overflow:hidden; color:var(--txt-dim); text-overflow:ellipsis; white-space:nowrap; }
+body.showave-grid .gw-row em { height:5px; overflow:hidden; border-radius:3px; background:color-mix(in srgb,var(--txt-dim) 22%,transparent); }
+body.showave-grid .gw-row em s { display:block; height:100%; border-radius:3px; }
+body.showave-grid .gw-row small { color:var(--txt-dim); font-variant-numeric:tabular-nums; text-align:right; }
+body.showave-grid .gw-row.is-bad b,
+body.showave-grid .gw-row.is-bad small { color:#e5484d; }body.showave-grid .grid-wiring-tip { position:absolute; z-index:8; min-width:170px; padding:7px 10px; border:1px solid var(--glass-border,var(--line2)); border-radius:var(--radius-md,8px); background:color-mix(in srgb,var(--panel) 94%,transparent); box-shadow:0 10px 24px rgba(0,0,0,.4); color:var(--txt); font-size:11px; line-height:1.5; pointer-events:none; }
+body.showave-grid .grid-wiring-tip[hidden],
+body.showave-grid:not([data-grid-canvas-view="wiring"]) .grid-wiring-tip { display:none !important; }
+body.showave-grid .grid-wiring-tip b { display:block; margin-bottom:2px; color:var(--txt-hi); font-weight:650; }
+body.showave-grid .grid-wiring-tip div { display:flex; align-items:center; gap:6px; white-space:nowrap; }
+body.showave-grid .grid-wiring-tip i { flex:0 0 auto; width:9px; height:9px; border-radius:3px; }
+body.showave-grid .grid-wiring-tip span { color:var(--txt-dim); }
+body.showave-grid .grid-wiring-tip em { color:#e5484d; font-style:normal; }/* Send to SHOWAVE (2026-11-15): Send button, status chip and panel in the canvas toolbar */ body.showave-grid .grid-send { display:inline-flex; align-items:center; gap:2px; margin-left:4px; padding-left:5px; border-left:1px solid var(--glass-border,var(--line2)); } body.showave-grid .grid-send-button { position:relative; display:inline-flex; align-items:center; gap:5px; width:auto; min-width:0; padding:0 10px; border:1px solid #2f7fff; background:#1f6fe5; color:#fff; font-weight:650; } body.showave-grid .grid-send-button:hover { background:#2f7fff; } body.showave-grid .grid-send-button:disabled { opacity:.45; cursor:not-allowed; } body.showave-grid .grid-send-button svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linejoin:round; stroke-linecap:round; } body.showave-grid .grid-send-button[data-unsent="true"]::after { content:''; position:absolute; top:-3px; right:-3px; width:9px; height:9px; border-radius:50%; background:#ffb020; box-shadow:0 0 0 2px var(--panel); } body.showave-grid .grid-send-state { width:auto; min-width:0; padding:0 8px; font-size:11px; white-space:nowrap; color:var(--txt-dim); } body.showave-grid .grid-send-state[data-state="ok"] { color:#3ecf8e; } body.showave-grid .grid-send-state[data-state="unsent"] { color:#ffb020; } body.showave-grid .grid-send-state[data-state="wait"] { color:var(--txt); } body.showave-grid .grid-send-state[data-state="error"] { color:#e5484d; } body.showave-grid .grid-send-panel { position:absolute; right:10px; top:52px; z-index:9; width:min(360px,calc(100% - 20px)); max-height:calc(100% - 70px); overflow:auto; box-sizing:border-box; padding:10px 12px 12px; border:1px solid var(--glass-border,var(--line2)); border-radius:var(--radius-md,8px); background:color-mix(in srgb,var(--panel) 96%,transparent); box-shadow:0 12px 28px rgba(0,0,0,.45); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); color:var(--txt); font-size:12px; line-height:1.45; pointer-events:auto; } body.showave-grid .grid-send-panel[hidden] { display:none !important; } body.showave-grid .grid-send-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:8px; } body.showave-grid .grid-send-head strong { display:block; color:var(--txt-hi); font-size:13px; font-weight:650; overflow-wrap:anywhere; } body.showave-grid .grid-send-head span { display:block; color:var(--txt-dim); font-size:11px; } body.showave-grid .grid-send-x { flex:0 0 auto; width:24px; height:24px; padding:0; border:0; border-radius:6px; background:transparent; color:var(--txt-dim); font-size:16px; line-height:1; cursor:pointer; } body.showave-grid .grid-send-x:hover { background:rgba(255,255,255,.08); color:var(--txt-hi); } body.showave-grid .grid-send-field { display:grid; gap:4px; margin:0 0 6px; } body.showave-grid .grid-send-field span { color:var(--txt-dim); font-size:11px; } body.showave-grid .grid-send-field input { width:100%; box-sizing:border-box; } body.showave-grid .grid-send-meta, body.showave-grid .grid-send-help, body.showave-grid .grid-send-changes, body.showave-grid .grid-send-warn { margin:0 0 8px; } body.showave-grid .grid-send-meta, body.showave-grid .grid-send-help { color:var(--txt-dim); font-size:11px; } body.showave-grid .grid-send-help[data-state="error"], body.showave-grid .grid-send-warn { color:#e5484d; font-size:11px; } body.showave-grid .grid-send-changes[data-state="unsent"] { color:#ffb020; font-weight:600; } body.showave-grid .grid-send-rows { list-style:none; margin:0 0 8px; padding:6px 0 0; border-top:1px solid var(--glass-border,var(--line2)); } body.showave-grid .grid-send-rows li { display:grid; grid-template-columns:112px 1fr; gap:8px; padding:3px 0; font-size:11px; } body.showave-grid .grid-send-rows li span { color:var(--txt-dim); } body.showave-grid .grid-send-rows li b { font-weight:500; color:var(--txt); } body.showave-grid .grid-send-rows li[data-state="ok"] b { color:#3ecf8e; } body.showave-grid .grid-send-rows li[data-state="ok"] b::before { content:'✓ '; } body.showave-grid .grid-send-rows li[data-state="error"] b { color:#e5484d; } body.showave-grid .grid-send-rows li[data-state="off"] b, body.showave-grid .grid-send-rows li[data-state="info"] b { color:var(--txt-dim); } body.showave-grid .grid-send-rows li .grid-send-row-action { grid-column:2; justify-self:start; margin-top:3px; padding:2px 9px; min-height:0; height:auto; font-size:11px; } body.showave-grid .grid-send-screens { margin:0 0 10px; padding:6px 0 0; border-top:1px solid var(--glass-border,var(--line2)); } body.showave-grid .grid-send-sub { margin:0 0 4px; color:var(--txt-dim); font-size:11px; } body.showave-grid .grid-send-screen { display:grid; grid-template-columns:minmax(0,1fr) 92px 128px; gap:4px; align-items:center; padding:2px 0; font-size:11px; } body.showave-grid .grid-send-screen span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--txt); } body.showave-grid .grid-send-screen select { width:100%; min-width:0; height:24px; font-size:11px; } body.showave-grid .grid-send-to { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; margin-top:6px; font-size:11px; color:var(--txt-dim); } body.showave-grid .grid-send-to label { display:inline-flex; align-items:center; gap:4px; color:var(--txt); cursor:pointer; } /* Export panel (2026-11-15): every download in one place */ body.showave-grid .grid-export-panel { position:fixed; top:64px; right:16px; z-index:70; width:min(440px,calc(100vw - 32px)); max-height:calc(100vh - 96px); overflow:auto; box-sizing:border-box; padding:12px 14px 14px; border:1px solid var(--glass-border,var(--line2)); border-radius:var(--radius-md,8px); background:color-mix(in srgb,var(--panel) 97%,transparent); box-shadow:0 16px 36px rgba(0,0,0,.5); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); color:var(--txt); font-size:12px; line-height:1.45; } body.showave-grid .grid-export-panel[hidden] { display:none !important; } body.showave-grid .grid-export-head { display:flex; align-items:center; gap:8px; margin-bottom:8px; } body.showave-grid .grid-export-head strong { color:var(--txt-hi); font-size:14px; font-weight:650; } body.showave-grid .grid-export-head span { flex:1; color:var(--txt-dim); font-size:11px; } body.showave-grid .grid-export-x { width:26px; height:26px; padding:0; border:0; border-radius:6px; background:transparent; color:var(--txt-dim); font-size:17px; line-height:1; cursor:pointer; } body.showave-grid .grid-export-x:hover { background:rgba(255,255,255,.08); color:var(--txt-hi); } body.showave-grid .grid-export-group { margin:0 0 10px; padding:8px 0 0; border-top:1px solid var(--glass-border,var(--line2)); } body.showave-grid .grid-export-group h3 { margin:0 0 6px; color:var(--txt-hi); font-size:12px; font-weight:650; letter-spacing:0; text-transform:none; } body.showave-grid .grid-export-group h3 small { margin-left:6px; color:var(--txt-dim); font-size:11px; font-weight:400; } body.showave-grid .grid-export-item { display:flex; align-items:flex-start; gap:8px; margin:6px 0 0; font-size:12px; cursor:pointer; } body.showave-grid .grid-export-item input { margin-top:2px; } body.showave-grid .grid-export-item b { color:var(--txt-hi); font-weight:600; } body.showave-grid .grid-export-opts { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; margin:6px 0 0 24px; color:var(--txt-dim); font-size:11px; } body.showave-grid .grid-export-opts label { display:inline-flex; align-items:center; gap:5px; color:var(--txt); } body.showave-grid .grid-export-opts select { height:24px; font-size:11px; } body.showave-grid .grid-export-panel .grid-canvas-export { margin:0; padding:0; border:0; background:none; } body.showave-grid .grid-export-actions { display:flex; gap:8px; margin-top:10px; } body.showave-grid .grid-export-actions .button { flex:1 1 auto; } body.showave-grid #gridExportDownload { flex:2 1 auto; } @media (max-width:760px) { body.showave-grid .grid-export-panel { top:auto; bottom:12px; right:12px; left:12px; width:auto; max-height:70vh; } } body.showave-grid .grid-send-check { display:flex; align-items:center; gap:6px; margin:0 0 10px; font-size:11px; cursor:pointer; } body.showave-grid .grid-send-actions { display:flex; flex-wrap:wrap; gap:6px; } body.showave-grid .grid-send-actions .button { flex:1 1 auto; } @media (max-width:1100px) { body.showave-grid .grid-send-button span { display:none; } body.showave-grid .grid-send-button { padding:0 7px; } }@media (max-width:760px) {
+  body.showave-grid .grid-canvas-tab kbd { display:none; }
+  body.showave-grid .grid-viewport-stats small { display:none; }
+}
+/* Canvas selection (2026-11-16): the screen clicked on the canvas is the lit card in Screens & Cabinets, in its own colour. */
+body.showave-grid #gridSectionSetup #mixedZoneEditor .mixed-screen-card.is-canvas-selected {
+  outline:2px solid var(--screen-colour,var(--color-accent));
+  outline-offset:-1px;
+}
+body.showave-grid #gridSectionSetup #mixedZoneEditor .mixed-screen-card.is-canvas-selected > summary {
+  background:color-mix(in srgb,var(--screen-colour,var(--color-accent)) 30%,var(--head)) !important;
+}
+body.showave-grid #gridSectionSetup #mixedZoneEditor .mixed-screen-card.is-canvas-selected > summary strong { color:var(--txt-hi); }
+/* Screens table as a pull-up panel (2026-11-17): a bar under the canvas opens the table over the canvas, with its own scrolling. */
+body.showave-grid .stage-panel { position:relative; }
+body.showave-grid .gs-drawer-bar { display:flex; flex:0 0 auto; align-items:center; gap:10px; min-height:30px; padding:4px 2px 0; }
+body.showave-grid .gs-drawer-bar[hidden] { display:none !important; }
+body.showave-grid .gs-drawer-toggle { display:inline-flex; flex:0 0 auto; align-items:center; gap:7px; height:26px; padding:0 10px; border:1px solid var(--line2); border-radius:6px; background:var(--panel); color:var(--txt-hi); font:inherit; font-size:11.5px; font-weight:650; cursor:pointer; }
+body.showave-grid .gs-drawer-toggle:hover,
+body.showave-grid .gs-drawer-toggle:focus-visible,
+body.showave-grid .gs-drawer-toggle[aria-expanded="true"] { border-color:color-mix(in srgb,var(--color-accent) 60%,var(--line2)); background:color-mix(in srgb,var(--color-accent) 16%,var(--panel)); outline:0; }
+body.showave-grid .gs-drawer-toggle:focus-visible { outline:2px solid var(--theme-focus,var(--color-accent)); outline-offset:1px; }
+body.showave-grid .gs-drawer-toggle svg { width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+body.showave-grid .gs-drawer-toggle[aria-expanded="true"] svg { transform:rotate(180deg); }
+body.showave-grid .gs-drawer-toggle small { color:var(--txt-dim); font-size:10.5px; font-weight:500; }
+body.showave-grid .gs-drawer-note { min-width:0; overflow:hidden; color:var(--txt-dim); font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+body.showave-grid .gs-drawer-note.gs-msg-bad { color:var(--gs-bad); }
+body.showave-grid .gs-drawer-note:empty { display:none; }
+body.showave-grid #gridScreensView { position:absolute; left:6px; right:6px; bottom:42px; z-index:11; max-height:min(58%,560px); overflow:auto; box-sizing:border-box; padding:0; border:1px solid color-mix(in srgb,var(--color-accent) 45%,var(--line2)); border-radius:10px; background:var(--panel); box-shadow:0 -14px 34px rgba(0,0,0,.45); }
+body.showave-grid[data-grid-screens-table="closed"] #gridScreensView { display:none; }
+body.showave-grid #gridScreensView .gs-card { border:0; border-radius:0; }
+/* Project in the Export panel (2026-11-17): page title and notes, stacked. */
+body.showave-grid .grid-export-project .field { display:flex; flex-direction:column; gap:3px; margin:0 0 8px; }
+body.showave-grid .grid-export-project .field label { color:var(--txt-dim); font-size:11px; }
+body.showave-grid .grid-export-project .field :is(input,textarea) { width:100%; box-sizing:border-box; }
+body.showave-grid .grid-export-project .field textarea { min-height:54px; resize:vertical; }
+/* Primary buttons in the Export and Send panels (2026-11-17): the label was near-black on the dark button face, so it could not be read. */
+body.showave-grid :is(.grid-export-panel,.grid-send-panel) .button.primary:not(:disabled) { color:var(--txt-hi,#fff) !important; }
+/* Setup drop-down on the selected screen bar (2026-11-17): the screen's own settings on the canvas, under its bar. */
+body.showave-grid .gs-sel-setup { position:absolute; z-index:2; display:grid; gap:7px; width:316px; box-sizing:border-box; padding:10px 12px; border:1px solid var(--glass-border,var(--line2)); border-radius:var(--radius-md,8px); background:color-mix(in srgb,var(--panel) 96%,transparent); box-shadow:0 12px 28px rgba(0,0,0,.42); transform:translateX(-50%); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); color:var(--txt); font-size:11.5px; pointer-events:auto; }
+body.showave-grid .gs-sel-setup[hidden] { display:none !important; }
+body.showave-grid .gs-setup-row { display:grid; grid-template-columns:58px minmax(0,1fr); align-items:center; gap:8px; }
+body.showave-grid .gs-setup-row > :first-child { color:var(--txt-dim); }
+body.showave-grid .gs-setup-row :is(input[type="text"],select) { width:100%; min-width:0; height:26px; box-sizing:border-box; font-size:11.5px; }
+body.showave-grid .gs-setup-pair { display:inline-flex; align-items:center; gap:7px; min-width:0; color:var(--txt-dim); }
+body.showave-grid .gs-setup-pair input[type="number"] { width:58px; height:26px; box-sizing:border-box; font-size:11.5px; }
+body.showave-grid .gs-setup-read { color:var(--txt-hi); font-variant-numeric:tabular-nums; }
+body.showave-grid .gs-sel-setup .gs-dot { flex:0 0 auto; width:18px; height:18px; padding:0; border:1px solid color-mix(in srgb,var(--txt-hi) 45%,transparent); border-radius:50%; background:var(--sc,var(--color-accent)); cursor:pointer; }
+body.showave-grid .gs-sel-setup .gs-dot:hover,
+body.showave-grid .gs-sel-setup .gs-dot:focus-visible { outline:2px solid var(--sc,var(--color-accent)); outline-offset:2px; }
+body.showave-grid .gs-setup-main { display:inline-flex; align-items:center; gap:6px; margin-left:10px; color:var(--txt); }
+body.showave-grid .gs-setup-note { margin:0; color:var(--txt-dim); font-size:10.5px; }
+body.showave-grid .gs-sel-bar [data-sel="setup"][aria-expanded="true"] { border-color:color-mix(in srgb,var(--sel) 55%,transparent); background:color-mix(in srgb,var(--sel) 18%,transparent); }
+/* Inspection as a pull-up panel (2026-11-17): opened from the bar under the canvas, over the canvas, with its own scrolling. */
+body.showave-grid #gridCol { position:relative; }
+body.showave-grid #gridInspection { position:absolute; left:12px; right:12px; bottom:48px; z-index:12; width:auto; max-height:min(62%,640px); overflow:auto; box-sizing:border-box; margin:0; border:1px solid color-mix(in srgb,var(--color-accent) 45%,var(--line2)); border-radius:10px; background:var(--panel); box-shadow:0 -14px 34px rgba(0,0,0,.45); }
+body.showave-grid:not([data-grid-inspection="open"]) #gridInspection { display:none; }
+/* Canvas-only mode (2026-11-17): grid-tool.html?embed=canvas, hosted in another SHOWAVE workspace. The canvas, its toolbar and its pull-up panels alone. */
+html[data-grid-embed="canvas"] body.showave-grid #app > :not(#topArea),
+html[data-grid-embed="canvas"] body.showave-grid :is(#leftCol,#controlPanelResizer) { display:none !important; }
+html[data-grid-embed="canvas"] body.showave-grid #topArea { display:block !important; height:100vh; }
+html[data-grid-embed="canvas"] body.showave-grid #gridCol { height:100vh; box-sizing:border-box; overflow:hidden; }
+html[data-grid-embed="canvas"] body.showave-grid .stage-panel { min-height:100%; height:100%; box-sizing:border-box; }
+/* Book face (2026-11-17): a screen showing its Book Studio content carries no centred name over it. */
+body.showave-grid .gs-svg .gs-booked :is(.gs-t1,.gs-t2) { display:none; }
+/* The selected screen bar can be dragged (2026-11-17). */
+body.showave-grid .gs-sel-bar { cursor:grab; touch-action:none; }
+body.showave-grid .gs-sel-bar.is-dragging { cursor:grabbing; }
+body.showave-grid .gs-sel-name { user-select:none; -webkit-user-select:none; }
+/* The bar's grip and icons (2026-11-17): six dots on the left to drag by, an icon with each label. */
+body.showave-grid .gs-sel-bar button { display:inline-flex; align-items:center; gap:5px; }
+body.showave-grid .gs-sel-bar .gs-sel-grip { width:18px; padding:0; justify-content:center; color:var(--txt-dim); cursor:grab; }
+body.showave-grid .gs-sel-bar.is-dragging .gs-sel-grip { cursor:grabbing; }
+body.showave-grid .gs-sel-grip svg { width:10px; height:14px; fill:currentColor; }
+body.showave-grid .gs-sel-bar .gs-sel-grip:hover,
+body.showave-grid .gs-sel-bar .gs-sel-grip:focus-visible { color:var(--txt-hi); }
+body.showave-grid .gs-sel-ico { flex:0 0 auto; width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+/* Blank panels (2026-11-26): the switch on the canvas bar, the note under it, and screens drawn in their real shape.
+   A screen with panels out is drawn as a path (.gs-r, .gs-edge) with its face clipped to it; .gs-blank is the faint
+   outline of its blank cells. That outline is drawn on the canvas only: a picture that is downloaded or sent is made
+   outside #gridScreensCanvas, so it shows the gaps clean. */
+body.showave-grid .grid-blank-toggle svg { display:block; width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; }
+body.showave-grid .grid-blank-toggle .grid-blank-in { fill:currentColor; fill-opacity:.4; }
+body.showave-grid .grid-blank-toggle .grid-blank-gap { stroke-width:1.1; stroke-dasharray:1.5 1.4; }
+body.showave-grid .grid-blank-toggle[aria-pressed="true"] { border-color:color-mix(in srgb,var(--color-accent) 60%,transparent) !important; background:color-mix(in srgb,var(--color-accent) 20%,transparent) !important; color:var(--txt-hi) !important; }
+body.showave-grid .grid-blank-hint { position:absolute; z-index:8; top:50px; left:10px; right:10px; display:flex; align-items:center; gap:8px; width:fit-content; max-width:calc(100% - 20px); margin-inline:auto; box-sizing:border-box; padding:3px 3px 3px 11px; border:1px solid color-mix(in srgb,var(--color-accent) 55%,var(--line2)); border-radius:var(--radius-md,8px); background:color-mix(in srgb,var(--panel) 92%,transparent); box-shadow:0 8px 22px rgba(0,0,0,.28); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); color:var(--txt); font-size:11.5px; line-height:1.3; }
+body.showave-grid .grid-blank-hint[hidden] { display:none !important; }
+body.showave-grid .grid-blank-hint b { flex:0 0 auto; color:var(--txt-hi); font-weight:650; }
+body.showave-grid .grid-blank-hint-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+body.showave-grid .grid-blank-count { flex:0 0 auto; color:var(--txt-hi); font-variant-numeric:tabular-nums; font-weight:600; }
+body.showave-grid .grid-blank-count:empty { display:none; }
+body.showave-grid .grid-blank-hint .gs-chip { flex:0 0 auto; border-color:var(--line2); white-space:nowrap; }
+body.showave-grid .grid-blank-hint .gs-chip[hidden] { display:none !important; }
+body.showave-grid .grid-blank-hint .gs-chip:focus-visible { outline:2px solid var(--theme-focus,var(--color-accent)); outline-offset:1px; }
+body.showave-grid[data-grid-blank="on"] #gridViewport:not([data-setup-dock="on"]) #gridScreensSel { display:none !important; }
+body.showave-grid[data-grid-blank="on"] #gridViewport[data-setup-dock="on"] #gridScreensSel .gs-sel-frame { display:none !important; }
+body.showave-grid[data-grid-blank="on"] #gridScreensCanvas .gs-svg g.gs-mv { cursor:crosshair; }
+body.showave-grid .gs-svg .gs-blank { display:none; }
+body.showave-grid #gridScreensCanvas .gs-svg .gs-blank { display:inline; fill:none; pointer-events:all; stroke:color-mix(in srgb,var(--gs-c) 50%,transparent); stroke-width:1px; stroke-dasharray:4 4; vector-effect:non-scaling-stroke; }
+body.showave-grid[data-grid-blank="on"] #gridScreensCanvas .gs-svg .gs-blank { fill:color-mix(in srgb,var(--gs-c) 7%,transparent); stroke:color-mix(in srgb,var(--gs-c) 85%,transparent); }
+body.showave-grid .gs-svg .gs-blank-hover,
+body.showave-grid .gs-svg .gs-blank-mark,
+body.showave-grid .gs-svg .gs-blank-cursor { pointer-events:none; vector-effect:non-scaling-stroke; }
+body.showave-grid .gs-svg .gs-blank-hover { fill:color-mix(in srgb,var(--gs-text) 16%,transparent); stroke:var(--gs-text); stroke-width:1.5px; }
+body.showave-grid .gs-svg .gs-blank-mark { stroke-width:1.5px; }
+body.showave-grid .gs-svg .gs-blank-mark[data-to="out"] { fill:color-mix(in srgb,var(--color-bg) 72%,transparent); stroke:var(--gs-text); stroke-dasharray:4 3; }
+body.showave-grid .gs-svg .gs-blank-mark[data-to="in"] { fill:color-mix(in srgb,var(--gs-c) 45%,transparent); stroke:var(--gs-c); }
+body.showave-grid .gs-svg .gs-blank-cursor { fill:none; stroke:var(--gs-focus); stroke-width:2.5px; }
+@media (max-width:980px) { body.showave-grid .grid-blank-hint-text { display:none; } }
+/* Panel map in the selected screen's Setup: a small map of the screen's own panels, in its colour, to click or drag over. */
+body.showave-grid .gs-sel-setup { max-height:calc(100% - 16px); overflow-y:auto; }
+body.showave-grid .gs-setup-blank { display:grid; gap:6px; min-width:0; padding-top:8px; border-top:1px solid var(--glass-border,var(--line2)); }
+body.showave-grid .gs-setup-blank-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; color:var(--txt-dim); }
+body.showave-grid .gs-setup-blank-head b { color:var(--txt-hi); font-variant-numeric:tabular-nums; font-weight:600; }
+body.showave-grid .gs-pmap { display:block; justify-self:center; max-width:100%; overflow:visible; cursor:cell; touch-action:none; outline:0; }
+body.showave-grid .gs-pmap:focus-visible { outline:2px solid var(--theme-focus,var(--color-accent)); outline-offset:4px; border-radius:2px; }
+body.showave-grid .gs-pmap-in { fill:color-mix(in srgb,var(--sc) 66%,var(--inset)); }
+body.showave-grid .gs-pmap-out { fill:color-mix(in srgb,var(--sc) 6%,transparent); stroke:color-mix(in srgb,var(--sc) 55%,var(--txt-dim)); stroke-width:1px; stroke-dasharray:2 2; }
+body.showave-grid .gs-pmap-mark,
+body.showave-grid .gs-pmap-cursor { pointer-events:none; }
+body.showave-grid .gs-pmap-mark[data-to="out"] { fill:var(--panel); stroke:var(--txt-hi); stroke-width:1px; stroke-dasharray:2 2; }
+body.showave-grid .gs-pmap-mark[data-to="in"] { fill:var(--sc); stroke:var(--txt-hi); stroke-width:1px; }
+body.showave-grid .gs-pmap-cursor { display:none; fill:none; stroke:var(--txt-hi); stroke-width:2px; }
+body.showave-grid .gs-pmap:focus-visible .gs-pmap-cursor { display:inline; }
+body.showave-grid .gs-pmap-say { min-height:14px; margin:0; color:var(--txt-dim); font-size:10.5px; line-height:1.3; }
+body.showave-grid .gs-setup-blank-keys { display:flex; flex-wrap:wrap; gap:4px; }
+body.showave-grid .gs-setup-blank-keys .gs-chip { height:22px; padding:0 8px; border-color:var(--line2); font-size:10.5px; }
+body.showave-grid .gs-setup-blank-keys .gs-chip:disabled { opacity:.4; cursor:default; }
+body.showave-grid .gs-setup-blank-keys .gs-chip:focus-visible { outline:2px solid var(--theme-focus,var(--color-accent)); outline-offset:1px; }
+body.showave-grid .gs-sel-bar .grid-blank-in { fill:currentColor; fill-opacity:.4; }
+body.showave-grid .gs-sel-bar .grid-blank-gap { stroke-width:1.1; stroke-dasharray:1.5 1.4; }
+/* The bar keeps clear of the canvas tabs (gridBarFit sets data-bar-fit 1 to 3 only when they would meet): the tabs' key
+   hints go first, then Send's word, then the names of the tabs not in use. */
+body.showave-grid #gridViewport[data-bar-fit] .grid-canvas-tab kbd { display:none; }
+body.showave-grid #gridViewport[data-bar-fit] .grid-canvas-tab { padding-right:10px; }
+body.showave-grid #gridViewport:is([data-bar-fit="2"],[data-bar-fit="3"]) .grid-send-button span { display:none; }
+body.showave-grid #gridViewport:is([data-bar-fit="2"],[data-bar-fit="3"]) .grid-send-button { padding:0 7px; }
+body.showave-grid #gridViewport[data-bar-fit="3"] .grid-canvas-tab:not([aria-selected="true"]) > span { display:none; }
+body.showave-grid #gridViewport[data-bar-fit="3"] .grid-canvas-tab:not([aria-selected="true"]) { padding:0 8px; }
+/* Wiring look, phase 3 (2026-11-26): the Wiring canvas is drawn straight on the dotted canvas, like Pixel map and Stage.
+   The frame round the drawing goes while it shows the Technical Map look (data-grid-wiring-look, set as it draws). */
+body.showave-grid[data-grid-wiring-look="on"] #mapCanvas { border-color:transparent; background:transparent; box-shadow:none; }
+body.showave-grid .grid-wiring-numbers { display:inline-flex; align-items:center; gap:3px; margin-right:3px; padding:0 4px 0 2px; border-right:1px solid var(--line2); color:var(--txt-dim); font-size:11px; }
+body.showave-grid:not([data-grid-canvas-view="wiring"]) .grid-wiring-numbers { display:none !important; }
+body.showave-grid .grid-wiring-numbers b { font-weight:650; color:var(--txt-dim); }
+body.showave-grid .grid-wiring-numbers select { height:28px; padding:0 4px; border:1px solid transparent; border-radius:calc(var(--radius-md,8px) - 2px); background:transparent; color:var(--txt-hi); font:inherit; font-size:11px; font-weight:600; cursor:pointer; }
+body.showave-grid .grid-wiring-numbers select:hover { border-color:color-mix(in srgb,var(--color-accent) 45%,transparent); }
+body.showave-grid .grid-wiring-numbers select:focus-visible { outline:2px solid var(--theme-focus,var(--color-accent)); outline-offset:1px; }
+body.showave-grid .grid-wiring-numbers option { background:var(--panel); color:var(--txt); }
+/* Setup docked at the canvas's right edge (2026-11-28, grid-setup-board-20261128): the selected screen's bar is the
+   panel's top row and its settings follow in groups. The canvas narrows so the drawing refits beside the panel and no
+   panel of a screen is ever under it. Selected and pressed states are a soft accent fill, never an edge strip. */
+body.showave-grid #gridViewport { --gs-dock-w:292px; }
+body.showave-grid #gridViewport[data-setup-dock="on"] .grid-screens-canvas { margin-right:calc(var(--gs-dock-w) + 16px); }
+body.showave-grid .gs-sel-dock { position:absolute; z-index:3; top:52px; right:8px; bottom:8px; width:var(--gs-dock-w); display:flex; flex-direction:column; min-height:0; box-sizing:border-box; border:1px solid var(--glass-border,var(--line2)); border-radius:var(--radius-md,8px); background:color-mix(in srgb,var(--panel) 97%,transparent); box-shadow:0 10px 26px rgba(0,0,0,.36); pointer-events:auto; overflow:hidden; }
+body.showave-grid .gs-sel-dock[hidden] { display:none !important; }
+body.showave-grid .gs-dock-head { position:relative; flex:0 0 auto; padding:10px 36px 10px 12px; border-bottom:1px solid var(--glass-border,var(--line2)); }
+body.showave-grid .gs-dock-close { position:absolute; top:7px; right:7px; width:26px; height:26px; padding:0; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--txt-dim); font:inherit; font-size:17px; line-height:1; cursor:pointer; }
+body.showave-grid .gs-dock-close:hover { color:var(--txt-hi); background:color-mix(in srgb,var(--txt-hi) 10%,transparent); }
+body.showave-grid .gs-dock-close:focus-visible { color:var(--txt-hi); outline:2px solid var(--theme-focus,var(--color-accent)); outline-offset:1px; }
+/* the bar, docked: it no longer floats, has no grip and no Setup key (the × closes); its tools wrap under the name */
+body.showave-grid .gs-sel-dock .gs-sel-bar { position:static; transform:none; flex-wrap:wrap; gap:5px; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; white-space:normal; cursor:default; }
+body.showave-grid .gs-sel-dock .gs-sel-bar :is(.gs-sel-grip,[data-sel="setup"]) { display:none !important; }
+body.showave-grid .gs-sel-dock .gs-sel-name { display:flex; align-items:center; gap:7px; flex:1 0 100%; max-width:none; margin-bottom:3px; padding-left:0; box-shadow:none; font-size:12.5px; }
+body.showave-grid .gs-sel-dock .gs-sel-name::before { content:''; flex:0 0 auto; width:10px; height:10px; border-radius:50%; background:var(--sel); }
+body.showave-grid .gs-sel-dock .gs-sel-bar button { border-color:var(--line2); }
+body.showave-grid .gs-sel-dock .gs-sel-angle input { width:52px; }
+/* Blank on the bar: the same canvas tool as B and the canvas bar's switch, lit with a soft accent fill while it is on */
+body.showave-grid .gs-sel-bar [data-sel="blank"][aria-pressed="true"] { border-color:transparent !important; background:color-mix(in srgb,var(--color-accent) 28%,transparent) !important; color:var(--txt-hi) !important; }
+body.showave-grid .gs-sel-kbd { margin-left:2px; padding:0 4px; border:1px solid var(--line2); border-radius:4px; color:var(--txt-dim); font:inherit; font-size:9.5px; font-weight:600; line-height:14px; }
+/* the settings under the bar: grouped, and scrolling inside the panel */
+body.showave-grid .gs-sel-dock .gs-sel-setup { position:static; flex:1 1 auto; width:auto; min-height:0; max-height:none !important; margin:0; padding:0 12px 10px; overflow-y:auto; border:0; border-radius:0; background:transparent; box-shadow:none; transform:none; }
+body.showave-grid .gs-setup-group { display:grid; gap:7px; min-width:0; padding:10px 0; border-bottom:1px solid var(--glass-border,var(--line2)); }
+body.showave-grid .gs-setup-group:last-of-type { border-bottom:0; }
+body.showave-grid .gs-setup-h,
+body.showave-grid .gs-setup-group .gs-setup-blank-head > span { margin:0; color:var(--txt-dim); font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+body.showave-grid .gs-setup-group .gs-setup-blank { padding-top:0; border-top:0; }
+body.showave-grid .gs-setup-group .gs-setup-main { margin-left:0; }
+body.showave-grid .gs-setup-group .gs-setup-pair { flex-wrap:wrap; }
+body.showave-grid .gs-sel-dock .gs-setup-pair { gap:5px; }
+body.showave-grid .gs-sel-dock .gs-setup-pair input[type="number"] { width:48px; }
+/* the canvas's own lines keep to the canvas beside the panel */
+body.showave-grid #gridViewport[data-setup-dock="on"] .grid-viewport-actions { right:calc(var(--gs-dock-w) + 18px); }
+body.showave-grid #gridViewport[data-setup-dock="on"] .grid-viewport-stats { max-width:calc(100% - var(--gs-dock-w) - 44px); }
+body.showave-grid #gridViewport[data-setup-dock="on"] .grid-blank-hint { right:calc(var(--gs-dock-w) + 18px); max-width:calc(100% - var(--gs-dock-w) - 38px); }
+/* while a screen moves its outline waits; the docked panel stays */
+body.showave-grid #gridScreensSel[data-moving] .gs-sel-frame { display:none; }
+/* Blank on: the line at the top of the canvas keeps its own room above the drawing */
+body.showave-grid[data-grid-blank="on"] .grid-screens-canvas > svg { top:96px; height:calc(100% - 154px); }
+body.showave-grid .grid-blank-hint > span:not(:empty)::before { content:'·'; margin-right:8px; color:var(--txt-dim); }
+body.showave-grid .grid-blank-esc { flex:0 0 auto; color:var(--txt-dim); white-space:nowrap; }
+body.showave-grid .grid-blank-esc kbd { padding:0 4px; border:1px solid var(--line2); border-radius:4px; color:var(--txt-hi); font:inherit; font-size:10px; font-weight:600; }
+
+/* ---- SHOWAVE Live's values (design-system-20261130, step 4: Grid Tool) -----
+   Grid Tool's chrome at the sizes, type and paint SHOWAVE Live draws (measured
+   30 Nov 2026): Live's bar, panel tabs, keys, panel caps, fields and status bar.
+   Tokens come from showave-ui.css and each var() falls back to Live's value.
+   The canvas, the seals, the screens and the panels' content keep their look.
+   An id's weight (:not(#_)) puts these over the rules above, which they
+   replace; plain selectors keep them in Blink's indexed rule buckets. */
+
+/* The section bar = Live's bar: 28 px, rail material, seam, no reflection. */
+html body.showave-grid #menubar.topbar:not(#_){
+  height:var(--ui-bar-h,28px) !important; min-height:var(--ui-bar-h,28px) !important; flex:0 0 var(--ui-bar-h,28px) !important;
+  padding-top:2px !important; padding-bottom:2px !important;
+  background-color:var(--head) !important; background-image:var(--sw3-chassis-rail) !important;
+  box-shadow:var(--sw3-chassis-rail-edge) !important; border-bottom:1px solid var(--ui-seam-color,var(--line)) !important;
+}
+html body.showave-grid #menubar.topbar:not(#_)::before,
+html body.showave-grid #menubar.topbar:not(#_)::after{ display:none !important; }  /* Grid's glass layer: Live's bar has none */
+
+/* Setup, Routing, Signal... = Live's panel tabs: 20 px, 11 px, soft accent fill when on. */
+html body.showave-grid .grid-section-link:not(#_){
+  height:var(--ui-tab-h,20px); padding:0 var(--ui-pad-tab,8px); border-radius:var(--ui-radius-tab,3px);
+  font:400 var(--ui-fs-tab,11px)/var(--ui-tab-h,20px) var(--ui-font,inherit);
+  color:var(--txt-dim); background:transparent; box-shadow:none;
+}
+html body.showave-grid .grid-section-link:not(#_):hover{ color:var(--txt); background:var(--ui-tab-hover); }
+html body.showave-grid .grid-section-link.is-active:not(#_){
+  color:var(--txt-hi) !important; background:var(--ui-tab-on-fill) !important; box-shadow:none !important;
+}
+html body.showave-grid .grid-section-link:not(#_):focus-visible{
+  outline:var(--ui-focus-width,2px) solid var(--ui-focus-color,#f6f7fa) !important; outline-offset:-2px;
+}
+
+/* Side, Bottom, Save Setup, Reset, PNG = Live's 20 px keys (pressed and PNG keep their colour). */
+html body.showave-grid #menubar .top-actions .button:not(#_){
+  box-sizing:border-box; height:var(--ui-key-h,20px) !important; min-height:0 !important; padding:0 var(--ui-pad-key,8px) !important;
+  border-radius:var(--ui-radius-key,4px) !important; font:400 var(--ui-fs-key,11px)/1 var(--ui-font,inherit) !important;
+}
+html body.showave-grid #menubar .top-actions .button:not(#_) .button-label{ font:inherit; }
+html body.showave-grid #menubar .top-actions .button:not(.primary):not([aria-pressed="true"]):not(#_){
+  border:1px solid var(--inset) !important; background-color:var(--sw-key-lo) !important;
+  background-image:var(--sw-key-face) !important; box-shadow:var(--sw-key-bevel) !important; color:var(--txt) !important;
+}
+html body.showave-grid #menubar .top-actions .button:not(.primary):not([aria-pressed="true"]):not(#_):hover{
+  background:var(--ui-key-hover) !important;
+}
+
+/* The side panel's head = Live's panel cap. */
+html body.showave-grid #gridPanelHead:not(#_){
+  background:var(--sw3-chassis-cap) !important; box-shadow:var(--sw3-chassis-cap-edge) !important;
+  border-bottom:1px solid var(--ui-seam-color,var(--line)) !important;
+}
+
+/* Pixel map, Stage, Wiring, Lights = Live's panel tabs in a well. */
+html body.showave-grid .grid-canvas-switch:not(#_){
+  padding:2px !important; gap:1px !important; border:0 !important; border-radius:var(--ui-radius-key,4px) !important;
+  background:var(--inset) !important; box-shadow:none !important;
+}
+html body.showave-grid .grid-canvas-tab:not(#_){
+  box-sizing:border-box; height:var(--ui-tab-h,20px) !important; padding:0 var(--ui-pad-tab,8px) !important; border:0 !important;
+  border-radius:var(--ui-radius-tab,3px) !important; font:400 var(--ui-fs-tab,11px)/1 var(--ui-font,inherit) !important;
+  color:var(--txt-dim) !important; background:transparent !important; box-shadow:none !important;
+}
+html body.showave-grid .grid-canvas-tab:not(#_):hover{ color:var(--txt) !important; background:var(--ui-tab-hover) !important; }
+html body.showave-grid .grid-canvas-tab[aria-selected="true"]:not(#_){ color:var(--txt-hi) !important; background:var(--ui-tab-on-fill) !important; }
+
+/* The canvas tool keys (modules, fit, zoom, send, 3D) = Live's 20 px keys in a well. */
+html body.showave-grid .grid-viewport-nav:not(#_){ padding:2px; gap:2px; border-radius:var(--ui-radius-key,4px); }
+html body.showave-grid .grid-viewport-nav .zoom-btn:not(#_){
+  box-sizing:border-box; height:var(--ui-key-h,20px) !important; min-width:var(--ui-icon-btn,20px) !important; padding:0 5px !important;
+  border-radius:var(--ui-radius-key,4px) !important; font:400 var(--ui-fs-key,11px)/1 var(--ui-font,inherit) !important;
+}
+html body.showave-grid .grid-viewport-nav .zoom-btn:not([aria-pressed="true"]):not(#_){
+  border:1px solid var(--inset) !important; background-color:var(--sw-key-lo) !important;
+  background-image:var(--sw-key-face) !important; box-shadow:var(--sw-key-bevel) !important; color:var(--txt) !important;
+}
+html body.showave-grid .grid-viewport-nav .zoom-btn:not([aria-pressed="true"]):not(:disabled):not(#_):hover{ background:var(--ui-key-hover) !important; }
+
+/* Side-panel fields = Live's fields: 20 px, 11.5 px, the field well, bright values. */
+html body.showave-grid #leftCol input[type="text"]:not(#_),
+html body.showave-grid #leftCol input[type="number"]:not(#_),
+html body.showave-grid #leftCol input:not([type]):not(#_){
+  box-sizing:border-box; height:var(--ui-search-h,20px) !important; min-height:0 !important; padding:0 6px !important;
+  border-radius:var(--ui-radius-field,3px) !important; border-color:var(--inset) !important; background:var(--inset) !important;
+  color:var(--txt-hi) !important; font-size:var(--ui-fs-field,11.5px) !important;
+}
+html body.showave-grid #leftCol textarea:not(#_){
+  border-radius:var(--ui-radius-field,3px) !important; border-color:var(--inset) !important; background:var(--inset) !important;
+  color:var(--txt-hi) !important; font-size:var(--ui-fs-field,11.5px) !important;
+}
+html body.showave-grid #leftCol select:not(#_){
+  box-sizing:border-box; height:var(--ui-search-h,20px) !important; min-height:0 !important;
+  border-radius:var(--ui-radius-field,3px) !important; color:var(--txt) !important; font-size:var(--ui-fs-field,11.5px) !important;
+}
+
+/* The status bar = Live's status bar material. */
+html body.showave-grid #status.footer:not(#_){
+  background-color:var(--head) !important; background-image:var(--sw3-chassis-rail) !important;
+  box-shadow:var(--sw3-chassis-rail-edge) !important; border-top:1px solid var(--ui-seam-color,var(--line)) !important;
 }

@@ -37,26 +37,48 @@
     notice.appendChild(noticeText);notice.appendChild(retryButton);
     document.body.prepend(notice);
   }
+  const indicator=document.getElementById('broadcast-load-progress');
+  function progress(finished){
+    if(!indicator || !sources)return;
+    const percent=finished?100:Math.floor(cursor*100/(sources.length+1));
+    indicator.setAttribute('aria-valuenow',String(percent));
+    indicator.setAttribute('aria-valuetext',(100-percent)+'% remaining');
+    const mark=indicator.querySelector('.sw-load-mark');
+    mark.removeAttribute('data-pending');mark.style.setProperty('--load-progress',percent+'%');
+    indicator.querySelector('.sw-load-value').textContent=(100-percent)+'% remaining';
+  }
   async function start(){
     if(closed||running)return;
     running=true;
+    if(indicator)document.documentElement.setAttribute('data-broadcast-pending','');
     if(retryButton)retryButton.disabled=true;
     if(noticeText)noticeText.textContent='Retrying Studio startup…';
     try{
       if(!hydrated){await window.OpenLiveSessionPolicy?.ready;hydrated=true;}
       if(closed)return;
       if(!sources)sources=Array.from(document.querySelectorAll('script[type="text/openlive-session"]'));
+      progress(false);
+      // Discover later scripts before restored live sources start persistent connections.
+      // Execution remains ordered and retry continues from the last completed step.
+      if(!cursor)for(const source of sources){
+        if(!source.src)continue;
+        const link=document.createElement('link');link.rel='preload';link.as='script';link.href=source.src;
+        document.head.appendChild(link);
+      }
       while(cursor<sources.length){
         if(closed)return;
         const source=sources[cursor];
         if(source.src)await loadWithRetry(source);
         else{const script=document.createElement('script');script.textContent=source.textContent;source.after(script);}
+        if(source.hasAttribute('data-playlist-draft-recovery'))await window.OpenLiveVideoPlaylistDraftRecovery?.restore?.();
+        if(source.hasAttribute('data-playlist-recovery'))await window.OpenLiveStudio?.restorePlaylists?.();
         if(closed)return;
-        cursor++;
+        cursor++;progress(false);
       }
+      progress(true);
       notice?.remove();notice=noticeText=retryButton=null;
     }catch(error){showFailure(error);}
-    finally{running=false;}
+    finally{running=false;document.documentElement.removeAttribute('data-broadcast-pending');}
   }
   start();
 })();

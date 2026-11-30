@@ -2009,6 +2009,48 @@
     return Object.assign({position:descriptor.effects.length,effectId:effect.id},descriptor);
   }
 
+  /* Effects made in the Show's Lighting Clip panel (kit lighting-panel, step 3). A stack item has to refer to a show
+     effect, and the Show window had no way to make one: the only route was GSL5 > FX with fixtures selected, then a
+     drag across two windows. Every setting of a panel-made effect lives on the Clip's own stack item (its
+     parameters), so tuning one Clip never changes another. The items only share one small show effect to refer to.
+     It has no fixtures of its own and never starts by itself, so it does nothing outside a Clip. One call may add
+     up to four effects (Rainbow is red, green and blue); they are one undo step. */
+  const SHOWAVE_CLIP_EFFECT_ID='showave:clip-effect';
+  function createShowaveLightingClipEffect(clipId,rawParameters) {
+    if (!requireDisarmed('editing a SHOWAVE Lighting Clip effect stack'))
+      throw new Error('Disarm physical output before editing Lighting Effects.');
+    const current=requireShowaveLightingClip(clipId), profile=profileById(current.descriptor.profileId);
+    const list=(Array.isArray(rawParameters)?rawParameters:[rawParameters])
+      .filter(item=>item&&typeof item==='object'&&!Array.isArray(item)).slice(0,4).map(clone);
+    if(!list.length) throw new RangeError('No Lighting Effect settings were given.');
+    /* The same rule as GSL5 > FX: an effect is only made for an attribute the fixture's mode declares. */
+    list.forEach(parameters=>{
+      const attribute=String(parameters.attribute||'dimmer');
+      if(!Engine.channelsFor(profile,attribute).length)
+        throw new RangeError(`${profile.name} has no ${attribute} channel in this mode.`);
+    });
+    const before=showaveEffectStack(current.clip).length;
+    if(before+list.length>255) throw new RangeError('This Clip already holds as many Lighting Effects as it can.');
+    let updated=null, reason='';
+    mutate('Add SHOWAVE Lighting Effect',()=>{
+      try {
+        const anchor=effectById(SHOWAVE_CLIP_EFFECT_ID)||Engine.addEffect(show,{id:SHOWAVE_CLIP_EFFECT_ID,name:'Clip effect',
+          fixtureIds:[],attribute:'dimmer',waveform:'sine',mode:'absolute',base:.5,size:.5,offset:0,speedBpm:60,
+          phase:0,spread:0,enabled:true,autostart:false,startedAt:0});
+        /* Stopping this shared effect in GSL5 > FX silences every panel-made effect. Adding one asks for it to run. */
+        anchor.enabled=true;
+        const stack=showaveEffectStack(current.clip);
+        list.forEach(parameters=>stack.push({effectId:anchor.id,enabled:true,bypassed:false,parameters}));
+        updated=Engine.setComposerClipEffectStack(show,current.clip.id,stack); return updated;
+      } catch (error) { reason=error&&error.message||''; throw error; }
+    });
+    if (!updated) throw new Error(reason||'GSL5 could not add that Lighting Effect.');
+    saveNow('Add SHOWAVE Lighting Effect');
+    const descriptor=showaveLightingClipDescriptor(updated);
+    return Object.assign({position:descriptor.effects.length,effectId:SHOWAVE_CLIP_EFFECT_ID,
+      added:descriptor.effects.slice(before).map(entry=>entry.id)},descriptor);
+  }
+
   function updateShowaveLightingClipEffect(clipId,itemId,changes) {
     if (!requireDisarmed('editing a SHOWAVE Lighting Clip effect'))
       throw new Error('Disarm physical output before editing Lighting Effects.');
@@ -2045,6 +2087,101 @@
     saveNow('Remove SHOWAVE Lighting Effect'); return showaveLightingClipDescriptor(updated);
   }
 
+  /* A SHOWAVE Show carries its lighting show (kit lighting-panel, 2026-11-26). SHOWAVE keeps window storage in
+     memory only, so after a reload the lights, the patch and every Lighting Clip were gone, and a saved Show held
+     Lighting Clips that pointed at a lighting show that no longer existed. The Show now saves this document with
+     itself and hands it back when it is opened.
+     - showaveLightingShowDocument(): the document as GSL5 keeps it. Also the way back if an Open fails later.
+     - replaceShowaveLightingShow(document, {check}): reads it the way Open GSL5 show does. With check it changes
+       nothing and only says whether it could. Refused while output is armed. Playback and effects come back
+       stopped. GSL5's own undo history is cleared: it belonged to the show that was replaced. */
+  function showaveLightingShowDocument() { return shareable(); }
+  function replaceShowaveLightingShow(rawShow,rawOptions) {
+    const options=rawOptions&&typeof rawOptions==='object'?rawOptions:{};
+    if (!requireDisarmed('opening the lighting of a SHOWAVE Show'))
+      throw new Error('Disarm physical output before opening a Show that has its own lighting.');
+    if (!rawShow||typeof rawShow!=='object'||Array.isArray(rawShow))
+      throw new TypeError('This Show holds no lighting show that GSL5 can read.');
+    const next=Engine.importShowFile(clone(rawShow));
+    const summary={showId:next.id,name:next.name,fixtures:next.fixtures.length,profiles:next.profiles.length,
+      clips:next.composer.clips.length,effects:next.effects.length};
+    if (options.check===true) return summary;
+    const previous={show,history,future,activeSequenceId,selectedPlaybackId,selectedCueId};
+    fileLoadToken++; documentRevision++;        // a show file still being read must not land on top of this one
+    show=next; history=[]; future=[]; selectedCueId='';
+    activeSequenceId=next.metadata&&next.metadata.activeSequenceId||'';
+    selectedPlaybackId=next.metadata&&next.metadata.selectedPlaybackId||'';
+    ensureActiveObjects(); syncFixtureEditorProfiles();
+    if (!saveNow(String(options.reason||'Open SHOWAVE Show lighting').slice(0,120))) {
+      /* It could not be kept, so the other windows would never see it: stay with the show that was there. */
+      const problem=saveError||'storage unavailable';
+      ({show,history,future,activeSequenceId,selectedPlaybackId,selectedCueId}=previous);
+      ensureActiveObjects(); saveNow('Keep the lighting show'); renderAll();
+      throw new Error(`GSL5 could not keep this Show's lighting: ${problem}`);
+    }
+    renderAll();
+    status(`Lighting of the Show opened: ${show.fixtures.length} light${show.fixtures.length===1?'':'s'}. Playback and effects are stopped.`,'success');
+    return Object.assign(summary,{updatedAt:show.updatedAt});
+  }
+
+  /* Colour and strobe of a SHOWAVE Lighting Clip (kit lighting-panel, step 4). Like Intensity and Fade these are
+     performance controls and stay live while output is armed: a colour that cannot change during a show is not a
+     colour control. What a light can take is Engine.describeSourceSettings; the values are
+     Engine.sourceSettingsLook, laid over the Source for Full Beam and Open White only. */
+  function showaveLightingClipLook(clipId) {
+    const current=requireShowaveLightingClip(clipId), profile=profileById(current.descriptor.profileId);
+    const source=(current.clip.items||[]).find(item=>item.kind==='source')||{};
+    return {color:source.color?clone(source.color):null,strobe:source.strobe?clone(source.strobe):null,
+      preset:source.preset||'full',settings:Engine.describeSourceSettings(profile),
+      values:Engine.sourceSettingsLook(profile,source.preset,source)};
+  }
+  function setShowaveLightingClipLook(clipId,rawChanges) {
+    const current=requireShowaveLightingClip(clipId), changes=rawChanges&&typeof rawChanges==='object'?rawChanges:{};
+    let updated=null, reason='';
+    mutate('Set SHOWAVE Lighting Clip colour and strobe',()=>{
+      try { updated=Engine.setComposerClipSourceSettings(show,current.clip.id,changes); return updated; }
+      catch (error) { reason=error&&error.message||''; throw error; }
+    });
+    if (!updated) throw new Error(reason||'GSL5 could not change the Lighting Clip colour or strobe.');
+    saveNow('Set SHOWAVE Lighting Clip colour and strobe');
+    return Object.assign(showaveLightingClipDescriptor(updated),showaveLightingClipLook(updated.id));
+  }
+
+  /* The lighting view (2026-11-28): one Lighting Clip alone, as GSL5 plays it, for the Show's 3D preview. The engine's
+     own evaluate() runs on a copy of the show's top level with a runtime of its own: only this Clip on its layer, every
+     other layer, playback, direct source and autostart effect quiet, the programmer withheld as Blind does, the grand
+     master at full. Nothing is stored and nothing reaches the output. The values are the 0..1 attribute numbers the
+     Stage link streams; rigKey changes when lights are added, removed, re-patched or moved. */
+  function showaveLightingClipFrame(clipId,startedAt) {
+    const current=requireShowaveLightingClip(clipId), clip=current.clip, composer=show.composer||{};
+    const layers=Array.isArray(composer.layers)?composer.layers:[];
+    if (!layers.some(layer=>layer.id===clip.layerId)) throw new RangeError('That SHOWAVE Lighting Clip has no layer.');
+    const now=Date.now(), began=Number.isFinite(Number(startedAt))?Number(startedAt):now, quiet={};
+    (show.effects||[]).forEach(effect=>{ quiet[effect.id]={active:false}; });
+    const view=Object.assign({},show,{
+      master:1,
+      programmer:Object.assign({},show.programmer,{blind:true}),
+      composer:Object.assign({},composer,{
+        layers:layers.map(layer=>Object.assign({},layer,layer.id===clip.layerId?{muted:false,solo:false,level:1}:{muted:true,solo:false})),
+        clips:(composer.clips||[]).map(item=>item.id===clip.id?Object.assign({},item,{enabled:true}):item)
+      })
+    });
+    /* The copy is triggered by GSL5's own trigger, on a runtime of its own (never show.runtime), so its fade and
+       levels are exactly the ones pressing the Clip would give. */
+    const runtime={playbacks:{},effects:quiet,sources:{},composer:{activeByLayer:{},activeColumnId:''},order:0};
+    view.runtime=runtime;
+    Engine.triggerComposerClip(view,runtime,clip.id,began);
+    const evaluated=Engine.evaluate(view,runtime,now);
+    return {clipId:clip.id,at:now,values:evaluated.fixtureValues,rigKey:showaveLightingRigKey()};
+  }
+  /* A short key of the patched lights: which, how they are patched and where they hang. */
+  function showaveLightingRigKey() {
+    let hash=2166136261;
+    const text=show.fixtures.map(f=>[f.id,f.profileId,f.mode||'',f.universe,f.address,f.enabled===false?0:1,
+      f.position?[f.position.x,f.position.y,f.position.z].join(','):''].join(':')).join('|');
+    for (let i=0;i<text.length;i++) { hash^=text.charCodeAt(i); hash=Math.imul(hash,16777619)>>>0; }
+    return show.fixtures.length+':'+hash.toString(36);
+  }
   function assignComposerLayerTarget(asset,layerId) {
     if (!asset || !['group','fixture'].includes(asset.kind) || !requireDisarmed('assigning a Lighting Composer layer')) return;
     const layer = composerLayer(layerId); if (!layer||isPrivateComposerLayer(layer)) return;
@@ -3301,6 +3438,65 @@
   bind(); renderAll(); requestAnimationFrame(loop);
   setInterval(()=>{const clock=byId('gslClock');if(clock)clock.textContent=new Date().toLocaleTimeString([],{hour12:false});},500);
 
+  /* Stage workspace (showave-stage-preview-2026-11-15). The 3D Stage moves and patches lights through the same
+     guards as the Mapper and Patch: output disarmed, one undo step, saved and shared. */
+  const STAGE_LIMITS = {x:[-10,10],y:[-6,6],z:[-20,20]};
+  function stagePlaceFixtures(positions, reason) {
+    const rows = (Array.isArray(positions) ? positions : []).slice(0, 512).filter(item => item && fixtureById(String(item.id || '')));
+    if (!rows.length) return {ok:false, message:'These lights are not in the current GSL5 show.'};
+    if (!requireDisarmed('moving lights from the Stage')) return {ok:false, message:'Disarm physical lighting output in GSL5 before moving lights.'};
+    const moved = mutate(String(reason || 'Stage: move lights').slice(0, 120), () => {
+      rows.forEach(item => {
+        const fixture = fixtureById(String(item.id));
+        ['x','y','z'].forEach(axis => {
+          const value = Number(item[axis]);
+          if (Number.isFinite(value)) fixture.position[axis] = clamp(value, STAGE_LIMITS[axis][0], STAGE_LIMITS[axis][1]);
+        });
+      });
+      return rows.length;
+    });
+    return moved ? {ok:true, count:moved} : {ok:false, message:'GSL5 could not move these lights.'};
+  }
+  function stagePatchFixtures(spec) {
+    const input = spec && typeof spec === 'object' ? spec : {};
+    if (!requireDisarmed('patching lights from the Stage')) return {ok:false, message:'Disarm physical lighting output in GSL5 before patching lights.'};
+    const wanted = String(input.profileId || ''), samples = global.ShowaveGSL5Samples;
+    const known = profileById(wanted) || (Engine.profiles && Engine.profiles[wanted]) || null;
+    const sample = known ? null : samples && typeof samples.getProfile === 'function' ? samples.getProfile(wanted) : null;
+    if (!known && !sample) return {ok:false, message:'Choose a light type that GSL5 knows.'};
+    const normal = known || Engine.normaliseProfile(JSON.parse(JSON.stringify(sample)), sample.id);
+    const footprint = Math.max(1, Number(normal.footprint) || 1);
+    const positions = Array.isArray(input.positions) ? input.positions.slice(0, 512) : [];
+    const quantity = Math.round(clamp(input.quantity || positions.length || 1, 1, 512));
+    const firstFid = show.fixtures.reduce((top, fixture) => Math.max(top, fixtureNumber(fixture) || 0), 0) + 1;
+    let universe = 1, address = 1;
+    show.fixtures.forEach(fixture => {
+      const profile = profileById(fixture.profileId) || (Engine.profiles && Engine.profiles[fixture.profileId]);
+      const next = fixture.address + Math.max(1, Number(profile && profile.footprint) || 1);
+      if (fixture.universe > universe || (fixture.universe === universe && next > address)) { universe = fixture.universe; address = next; }
+    });
+    const baseName = String(input.name || normal.name || 'Light').slice(0, 80);
+    const conflictsBefore = (Engine.validatePatch(show).errors || []).length;
+    let targetGroup = show.groups.find(group => group.name === normal.name) || null;
+    const added = mutate('Stage: hang lights', () => {
+      const rows = [];
+      for (let index = 0; index < quantity; index++) {
+        if (address + footprint - 1 > 512) { universe++; address = 1; }
+        const point = positions[index] || {};
+        const result = Engine.addFixtures(show, {profileId:normal.id, profile:known ? undefined : sample, quantity:1, id:`fixture:${firstFid + index}`,
+          name:quantity > 1 ? `${baseName} ${index + 1}` : baseName, universe, address,
+          position:{x:clamp(point.x, -10, 10), y:clamp(point.y, -6, 6), z:clamp(point.z, -20, 20)},
+          groupId:targetGroup && targetGroup.id, groupName:normal.name, gridX:index, gridY:0});
+        if (!targetGroup) targetGroup = show.groups.find(group => result.some(fixture => group.fixtureIds.includes(fixture.id))) || null;
+        rows.push(...result); address += footprint;
+      }
+      const check = Engine.validatePatch(show), errors = check.errors || [];
+      if (errors.length > conflictsBefore) throw new Error(`The Stage patch would add a DMX conflict: ${errors[errors.length - 1].message || 'address overlap'}`);
+      Engine.selectFixtures(show, rows.map(fixture => fixture.id));
+      return rows;
+    });
+    return added && added.length ? {ok:true, count:added.length, fixtureIds:added.map(fixture => fixture.id)} : {ok:false, message:'GSL5 could not patch these lights.'};
+  }
   global.ShowaveGSL5UI = Object.freeze({
     get show(){return show;}, get evaluated(){return evaluated;},
     setWorkspace, render:renderAll, save:saveNow,
@@ -3308,9 +3504,11 @@
     createShowaveLightingClip, setShowaveLightingClipQuantity, setShowaveLightingClipSourcePreset,
     setShowaveLightingClipLevel, setShowaveLightingClipFade,
     cloneShowaveLightingClip, discardShowaveLightingClip,
-    addShowaveLightingClipEffect, updateShowaveLightingClipEffect,
+    addShowaveLightingClipEffect, createShowaveLightingClipEffect, updateShowaveLightingClipEffect,
     moveShowaveLightingClipEffect, removeShowaveLightingClipEffect,
+    showaveLightingShowDocument, replaceShowaveLightingShow, setShowaveLightingClipLook, showaveLightingClipLook, showaveLightingClipFrame,
     command:handleLightingCommand,
+    stage:Object.freeze({place:stagePlaceFixtures, patch:stagePatchFixtures}),
     status:()=>({workspace,activeSequenceId,selectedPlaybackId,bridge:clone(bridgeState)})
   });
 })(window);

@@ -10,7 +10,8 @@
     { id: 'timeline', title: 'Timeline', route: 'timeline.html' },
     { id: 'forge', title: 'Forge', route: 'wire.html', preview: true },
     { id: 'map', title: 'Map', route: 'advanced-output.html' },
-    { id: 'encode', title: 'Encode', route: 'alley.html' }
+    { id: 'encode', title: 'Encode', route: 'alley.html' },
+    { id: 'signing', title: 'Sign', route: 'signing.html' }
   ];
   const byId = new Map(routes.map(route => [route.id, route]));
   let busy = false;
@@ -66,7 +67,7 @@
   panels.id = 'showave-panels-button';
   panels.type = 'button';
   panels.className = 'showave-panels-button';
-  panels.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="2" width="12" height="12" rx="1"/><path d="M7 2v12M7 7h7"/></svg>';
+  panels.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.5 2H7v12H3.5A1.5 1.5 0 0 1 2 12.5v-9A1.5 1.5 0 0 1 3.5 2Z" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><rect x="2" y="2" width="12" height="12" rx="1.5"/><path d="M7 2v12M7 7.25h7"/></svg>';
   panels.title = 'Add, hide, undock or dock workspace panels';
   panels.setAttribute('aria-label', 'Manage workspace panels');
   panels.setAttribute('aria-haspopup', 'dialog');
@@ -83,24 +84,25 @@
   updatePanels();
 
   const icons = {
-    new: '<path d="M3 5h7v9H3zM5 5V2h5v3M12 3v5M9.5 5.5h5"/>',
-    broadcast: '<rect x="1.5" y="2.5" width="13" height="9" rx="1"/><path d="M5 14h6M8 11.5V14M6.5 5l4 2-4 2z"/>',
-    timeline: '<rect x="1.5" y="2.5" width="13" height="11" rx="1"/><path d="M1.5 6h13M5 2.5V6M11 2.5V6M4 9h3M9 11h3"/>',
-    forge: '<rect x="1.5" y="2" width="4" height="4" rx=".5"/><rect x="10.5" y="10" width="4" height="4" rx=".5"/><path d="M3.5 6v6h7M5.5 4h7v6"/>',
-    map: '<path d="M2 3l4-1 4 2 4-1v10l-4 1-4-2-4 1zM6 2v10M10 4v10"/>',
-    encode: '<path d="M3 1.5h6.5L13 5v9.5H3zM9.5 1.5V5H13M5 9h6M8.5 6.5L11 9l-2.5 2.5"/>',
-    grid: '<rect x="2" y="2" width="12" height="12" rx="1"/><path d="M6 2v12M10 2v12M2 6h12M2 10h12"/>',
-    chaser: '<path d="M2 4h4v8H2zM6 8h4M10 3h4v4h-4zM10 10h4v4h-4z"/>',
-    lighting: '<path d="M5 2h6l2 6-5 4-5-4zM6 12l-2 2M8 12v3M10 12l2 2M5 5h6"/>',
-    expand: '<path d="M4 6l4 4 4-4"/>',
-    open: '<path d="M2 5h5l2 2h5v7H2zM2 5V3h5l2 2"/>',
-    recover: '<path d="M3 6a6 6 0 1 1-1 5M1 3v4h4M8 4v5l3 2"/>',
-    recent: '<path d="M4 2h6l3 3v9H4zM10 2v4h3M1 8h6M3 6l-2 2 2 2"/>',
-    more: '<circle cx="6.5" cy="6.5" r="4.5"/><path d="M10 10l4 4"/>',
-    news: '<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c4 4 4 8 0 12M8 2c-4 4-4 8 0 12"/>',
-    image: '<rect x="1.5" y="2" width="13" height="12" rx="1"/><circle cx="5" cy="5.5" r="1"/><path d="M2 12l4-4 3 3 2-2 3 3"/>',
-    mirror: '<rect x="1" y="2" width="10" height="8" rx="1"/><path d="M4 13h4M6 10v3"/><rect x="11" y="6" width="4" height="8" rx=".7"/>',
-    reset: '<path d="M3 5a5.5 5.5 0 1 1-1 6M1 2v4h4"/>'
+    new: '<rect x="1.75" y="4.5" width="9" height="9.25" rx="1.25" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><rect x="1.75" y="4.5" width="9" height="9.25" rx="1.25"/><path d="M4 4.5V3.25a1 1 0 0 1 1-1h3.5M12.75 1.75v5M10.25 4.25h5"/>',
+    broadcast: '<rect x="1.5" y="2.25" width="13" height="9" rx="1.25" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><rect x="1.5" y="2.25" width="13" height="9" rx="1.25"/><path d="M5.25 13.75h5.5M8 11.25v2.5"/><path d="M6.75 5v4.25l3.4-2.1Z" fill="currentColor"/>',
+    timeline: '<rect x="3.75" y="7.5" width="5.25" height="2" rx="1" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><rect x="6.5" y="10.5" width="5.75" height="1.5" rx=".75" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><rect x="1.5" y="2.25" width="13" height="11.5" rx="1.25"/><path d="M1.5 5.5h13M5.25 2.25V5.5M10.75 2.25V5.5M3.75 8.5h5.25M6.5 11.25h5.75"/>',
+    forge: '<rect x="1.5" y="1.75" width="4.25" height="4.25" rx=".9" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><rect x="10.25" y="10" width="4.25" height="4.25" rx=".9" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><rect x="1.5" y="1.75" width="4.25" height="4.25" rx=".9"/><rect x="10.25" y="10" width="4.25" height="4.25" rx=".9"/><path d="M3.6 6v4.25a1.75 1.75 0 0 0 1.75 1.75h4.9M5.75 3.9h4.9a1.75 1.75 0 0 1 1.75 1.75V10"/>',
+    map: '<path d="M6 2.25 10 3.5v10.25L6 12.5Z" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><path d="m2 3.25 4-1 4 1.25 4-1.25v10.5l-4 1L6 12.5l-4 1ZM6 2.25V12.5M10 3.5v10.25"/>',
+    encode: '<path d="M9.5 1.5H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V5Z" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><path d="M9.5 1.5H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V5ZM9.5 1.5V5H13M6.75 7.75 5.25 9.5l1.5 1.75M9.25 7.75l1.5 1.75-1.5 1.75"/>',
+    signing: '<rect x="1.75" y="2" width="12.5" height="9.25" rx="1.25" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><rect x="1.75" y="2" width="12.5" height="9.25" rx="1.25"/><path d="M4.25 8.1c.85-1.85 1.55-2.35 1.85-1.45.3.9-.55 2.05.2 1.85.75-.2 1.15-1.6 1.95-1.35.6.2.2 1.15.85 1.05.5-.1.8-.55 1.15-.85M4.25 13.75h7.5M11.5 4.5h.75"/>',
+    grid: '<rect x="6" y="6" width="4" height="4" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><rect x="2" y="2" width="12" height="12" rx="1.5"/><path d="M6 2v12M10 2v12M2 6h12M2 10h12"/>',
+    chaser: '<rect x="1.75" y="4" width="4.25" height="8" rx=".9" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><rect x="1.75" y="4" width="4.25" height="8" rx=".9"/><rect x="10" y="2.25" width="4.25" height="4.25" rx=".9"/><rect x="10" y="9.5" width="4.25" height="4.25" rx=".9"/><path d="M6 8h1.75M7.75 4.4V11.6M7.75 4.4H10M7.75 11.6H10"/>',
+    lighting: '<path d="M5 2h6l2 5.5-5 4-5-4Z" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><path d="M5 2h6l2 5.5-5 4-5-4ZM6 11.75l-1.75 2M8 12v2.5M10 11.75l1.75 2M4.5 5h7"/>',
+    expand: '<path d="m4 6 4 4 4-4"/>',
+    open: '<path d="M2 12.5 4.1 7.7a1 1 0 0 1 .92-.6h9.03a.6.6 0 0 1 .55.84L12.6 12.4a1 1 0 0 1-.92.6H2.5a.5.5 0 0 1-.5-.5Z" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><path d="M2 12.5V4a1 1 0 0 1 1-1h3.25l1.5 1.5H12a1 1 0 0 1 1 1V7M2 12.5 4.1 7.7a1 1 0 0 1 .92-.6h9.03a.6.6 0 0 1 .55.84L12.6 12.4a1 1 0 0 1-.92.6H2.5a.5.5 0 0 1-.5-.5Z"/>',
+    recover: '<circle cx="8.5" cy="8" r="5.5" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><path d="M3.2 6.25A5.5 5.5 0 1 1 3.4 10"/><path d="M2.5 2.75v3.75h3.75M8.5 5.25V8l2 1.5"/>',
+    recent: '<path d="M10 2H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V5Z" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><path d="M10 2H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V5ZM10 2v3h3M1.25 8.5H7.5M3 6.75 1.25 8.5 3 10.25"/>',
+    more: '<circle cx="6.75" cy="6.75" r="4.5" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><circle cx="6.75" cy="6.75" r="4.5"/><path d="m10.1 10.1 4 4"/>',
+    news: '<circle cx="8" cy="8" r="6.25" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><circle cx="8" cy="8" r="6.25"/><path d="M1.75 8h12.5M8 1.75c1.7 1.75 2.55 3.85 2.55 6.25S9.7 12.5 8 14.25C6.3 12.5 5.45 10.4 5.45 8S6.3 3.5 8 1.75Z"/>',
+    image: '<path d="m2 12 3.75-3.75L8.75 11 11 8.75 14 12v.75A1.25 1.25 0 0 1 12.75 14h-9.5A1.25 1.25 0 0 1 2 12.75Z" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><rect x="2" y="2" width="12" height="12" rx="1.25"/><circle cx="5.5" cy="5.5" r="1.1"/><path d="m2 12 3.75-3.75L8.75 11 11 8.75 14 12"/>',
+    mirror: '<rect x="1.25" y="2.5" width="9.75" height="7.75" rx="1" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><rect x="1.25" y="2.5" width="9.75" height="7.75" rx="1"/><path d="M4 13.25h3.5M5.75 10.25v3"/><rect x="11" y="6.25" width="3.75" height="8" rx=".8"/>',
+    reset: '<path d="M2.9 6.25A5.25 5.25 0 1 1 3.55 10.7"/><path d="M2.6 2.75v3.75h3.75"/>'
   };
   const icon = name => '<svg class="showave-start-icon" viewBox="0 0 16 16" aria-hidden="true">' + icons[name] + '</svg>';
   const workspaceRows = routes.filter(route => route.id !== 'show').map(route =>
@@ -114,11 +116,11 @@
     <div id="showave-start-panel" aria-labelledby="showave-start-title">
       <header class="showave-start-hero">
         <div class="showave-cover-frames" aria-hidden="true"><img class="showave-cover-frame" alt="" src="assets/brand/showave-splash-default-1.jpg"><img class="showave-cover-frame" alt="" src="assets/brand/showave-splash-default-2.jpg"></div>
-        <div class="showave-start-brand"><span class="showave-start-mark" aria-hidden="true"></span><span>SHOWAVE</span></div>
+        <div class="showave-start-brand"><span class="showave-start-mark" aria-hidden="true"></span><span id="showave-start-tool-name">SHOWAVE</span></div>
         <h1 id="showave-start-title" class="showave-start-sr-only">SHOWAVE startup</h1>
         <span id="showave-start-version" class="showave-start-version"></span>
-        <button id="showave-start-close" type="button" aria-label="Close Home" title="Close Home"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
-        <div class="showave-start-credit"><span class="showave-start-credit-label">Founded by</span><strong id="showave-start-founder">Godrick Shankofa</strong><span id="showave-start-organization">Afro Unity Ground</span></div>
+        <button id="showave-start-close" type="button" aria-label="Close Home" title="Close Home"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.25 4.25 7.5 7.5m0-7.5-7.5 7.5"/></svg></button>
+        <div class="showave-start-credit"><span class="showave-start-credit-label">Founded by</span><strong id="showave-start-founder">Godrick Shankofa</strong><span id="showave-start-organization">Afro Unity Group</span></div>
         <div class="showave-start-cover-controls" aria-label="Startup cover">
           <button id="showave-start-cover-pause" type="button" aria-label="Pause animated cover" title="Pause animated cover" aria-pressed="false" hidden>Ⅱ</button>
           <button id="showave-start-cover-change" type="button" aria-label="Change cover" title="Change cover">${icon('image')}</button>
@@ -131,6 +133,8 @@
         <section class="showave-start-actions" aria-labelledby="showave-start-actions-title">
           <h2 id="showave-start-actions-title">New / Workspaces</h2>
           <div class="showave-start-workspace-list">
+          <button id="showave-start-enter" type="button" hidden><span></span></button>
+          <button id="showave-start-stage-templates" type="button" hidden>${icon('grid')}<span>Stage templates…</span></button>
           <button id="showave-start-new" type="button" data-start-action="new" title="Create a new Show">${icon('new')}<span>Live Show</span></button>
           ${workspaceRows}
           <div id="showave-start-extra-workspaces" class="showave-start-extra-workspaces" hidden>
@@ -152,7 +156,8 @@
         <div><button id="showave-start-open" type="button" data-start-action="open" title="Choose a .openlive.json Show file">${icon('open')}<span>Open…</span></button>
           <button id="showave-start-recover" type="button" data-start-action="recover" disabled>${icon('recover')}<span>Recover Last Session</span></button></div>
         <div><a id="showave-start-news" href="https://showave.afrounity.club/downloads/#beta" target="_blank" rel="noopener noreferrer" title="See current SHOWAVE releases and updates">${icon('news')}<span>What's New</span></a>
-          <a id="showave-start-donate" href="https://showave.afrounity.club/fund" target="_blank" rel="noopener noreferrer" aria-label="Donate" title="Support SHOWAVE development"><img class="showave-start-donate-logo" src="assets/brand/showave-donate-animated.svg" alt="" width="112" height="23"></a></div>
+          <a id="showave-start-donate" href="https://showave.afrounity.club/fund" target="_blank" rel="noopener noreferrer" aria-label="Donate" title="Support SHOWAVE development"><img class="showave-start-donate-logo" src="assets/brand/showave-donate-animated.svg" alt="" width="112" height="23"></a>
+          <span class="showave-start-legal" data-privacy-consent><a href="https://showave.afrounity.club/privacy/" target="_blank" rel="noopener noreferrer" id="showave-start-privacy" title="SHOWAVE Privacy Policy: your data and YouTube sign-in">Privacy</a><span aria-hidden="true">&middot;</span><a href="https://showave.afrounity.club/terms/" target="_blank" rel="noopener noreferrer" id="showave-start-terms" title="SHOWAVE Terms of Use">Terms</a></span></div>
         <span id="showave-start-status" role="status" aria-live="polite"></span>
       </footer>
       <section class="showave-start-mirror" data-sw-mobile-private aria-label="Mirror Display">
@@ -168,8 +173,22 @@
   if (coverEditorBackdrop) shell.append(coverEditorBackdrop);
 
   const $ = id => document.getElementById(id);
+  function syncToolShortcuts() {
+    const extraTools = $('showave-start-extra-workspaces');
+    for (const route of global.OpenLiveWorkspaceHost?.routes || []) {
+      if (extraTools.querySelector('[data-start-workspace="' + route.id + '"]') || routes.some(primary => primary.id === route.id) || route.id === 'grid' || route.id === 'chaser') continue;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.startWorkspace = route.id;
+      button.innerHTML = icon('grid');
+      const label = document.createElement('span');
+      label.textContent = route.title;
+      button.append(label);
+      extraTools.append(button);
+    }
+  }
   const projects = global.OpenLiveProjects;
-  $('showave-start-version').textContent = global.OpenLiveDesktop?.version || '0.1.0-preview.16';
+  $('showave-start-version').textContent = global.OpenLiveDesktop?.version || '0.1.0-preview.6';
   let showAllRecent = false;
   let mirrorPanel = null, mirrorExpanded = false;
   function publishMirrorState() {
@@ -384,7 +403,7 @@
     if (backdrop.hidden || global.OpenLiveCoverEditor?.isOpen()) { homeGlobeModule?.hide(); return; }
     if (homeGlobeModule) { homeGlobeModule.show($('showave-start-panel')); return; }
     if (homeGlobeLoading) return;
-    homeGlobeLoading = import('./openlive-home-globe.js').then(module => {
+    homeGlobeLoading = import('./openlive-home-globe.js?v=home-electric-v6').then(module => {
       homeGlobeModule = module;
       if (!backdrop.hidden && !global.OpenLiveCoverEditor?.isOpen()) module.show($('showave-start-panel'));
       else module.hide();
@@ -392,7 +411,54 @@
       .finally(() => { homeGlobeLoading = null; });
   }
   let splashVisibilityRevision = 0;
-  function showSplash() {
+  const welcomedTools = new Set(['show']);
+  function welcomeTool(id, fromHome) {
+    if (welcomedTools.has(id)) return false;
+    welcomedTools.add(id);
+    if (fromHome) return false;
+    showSplash(id);
+    return true;
+  }
+
+  function showLightingWelcome() {
+    if (!welcomeTool('gsl5', !backdrop.hidden)) return false;
+    const more = $('showave-start-workspaces-toggle');
+    if ($('showave-start-extra-workspaces').hidden) more.click();
+    requestAnimationFrame(() => backdrop.querySelector('[data-start-panel="gsl5.html"]')?.focus());
+    return true;
+  }
+
+  function updateToolContext(id) {
+    const host = global.OpenLiveWorkspaceHost;
+    const tool = global.OpenLiveWorkspaceTools?.catalog().find(item => item.id === id);
+    const name = tool?.title || (id === 'show' ? 'Show Grid' : host?.routes.find(route => route.id === id)?.title) || 'Show Grid';
+    const panel = $('showave-start-panel');
+    panel.dataset.welcomeTool = id;
+    $('showave-start-tool-name').textContent = 'SHOWAVE ' + name;
+    $('showave-start-title').textContent = name + ' welcome';
+    $('showave-start-actions-title').textContent = name;
+    $('showave-start-recent-title').textContent = id === 'show' ? 'Recent Shows' : 'Recent in ' + name;
+    const enter = $('showave-start-enter');
+    enter.querySelector('span').textContent = (id === 'gsl5' ? 'Open ' : 'Continue in ') + name;
+    enter.querySelector('svg')?.remove();
+    if (tool && global.OpenLiveControlIcons?.has(tool.icon)) enter.prepend(global.OpenLiveControlIcons.create(tool.icon, document));
+    enter.hidden = false;
+    $('showave-start-stage-templates').hidden = id !== 'stage';
+    $('showave-start-open').querySelector('span').textContent = 'Open Show…';
+    $('showave-start-recover').querySelector('span').textContent = 'Recover last Show';
+    global.dispatchEvent(new CustomEvent('showave:welcome-tool'));
+  }
+  $('showave-start-enter').addEventListener('click', () => {
+    if ($('showave-start-panel').dataset.welcomeTool === 'gsl5') openHomeTool('gsl5.html');
+    else hideSplash();
+  });
+  $('showave-start-stage-templates').addEventListener('click', () => {
+    hideSplash();
+    global.OpenLiveWorkspaceHost?.getFrame('stage')?.contentWindow.ShowaveStage?.commands.welcome(true);
+  });
+  function showSplash(id) {
+    syncToolShortcuts();
+    updateToolContext(typeof id === 'string' ? id : global.OpenLiveWorkspaceHost?.current() || 'show');
     splashVisibilityRevision++;
     if (backdrop.hidden) focusBeforeSplash = document.activeElement;
     global.__showaveSplashRequested = false;
@@ -403,14 +469,16 @@
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-modal', 'true');
     status('');
-    refresh();
+    const homeRefresh = refresh();
+    // Start cover (2026-11-17): the first Home waits for its recent Shows and its globe before SHOWAVE is shown.
+    global.__showaveBoot?.hold?.('home', Promise.allSettled([homeRefresh, homeGlobeLoading]), 5000);
     // Returning to ordinary Home must not restart a session the user stopped.
     if (mirrorExpanded) {
       if (global.ShowaveMobileHost?.paired) mountMirror()?.show();
       else setMirrorExpanded(false);
     }
     publishMirrorState();
-    requestAnimationFrame(() => { if (!backdrop.hidden) $('showave-start-new').focus(); });
+    requestAnimationFrame(() => { if (!backdrop.hidden) $('showave-start-enter').focus(); });
   }
 
   function hideSplash() {
@@ -505,7 +573,7 @@
   }
 
   async function openWorkspace(id) {
-    const route = byId.get(id);
+    const route = byId.get(id) || global.OpenLiveWorkspaceHost?.routes.find(item => item.id === id);
     if (!route) return;
     const visibilityRevision = splashVisibilityRevision;
     try {
@@ -562,6 +630,7 @@
     if (button) openWorkspace(button.dataset.workspace);
   });
   global.addEventListener('showave:workspace-changed', event => {
+    if (!backdrop.hidden && event.detail.id) updateToolContext(event.detail.id);
     for (const button of tabs.querySelectorAll('[data-workspace]')) {
       if (button.dataset.workspace === event.detail.id) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
@@ -611,7 +680,7 @@
   global.addEventListener('focus', () => { if (!backdrop.hidden) refresh(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !backdrop.hidden) refresh(); });
 
-  global.OpenLiveStartSplash = Object.freeze({ showSplash, hideSplash, openMirror,
+  global.OpenLiveStartSplash = Object.freeze({ showSplash, hideSplash, openMirror, welcomeTool, showLightingWelcome,
     isMirrorOpen: () => !backdrop.hidden && mirrorExpanded });
   if (global.__showaveSplashRequested || !global.__showaveSkipStartupSplash) showSplash();
 })(window);

@@ -1,5 +1,6 @@
 /* Local files enter Broadcast through the same prepared source transaction as
-   Add Source. Original documents and decoded media stay in this session.
+   Add Source. Two or more videos become one saved local playlist. Other
+   documents and individual media keep their existing session behaviour.
    UNDOCUMENTED — inferring: Broadcast's independent Preview source stack is an
    operator-requested extension to manual/sources.htm and preparing-media.htm. */
 window.OpenLiveSourceFileDrop=(()=>{
@@ -35,10 +36,30 @@ window.OpenLiveSourceFileDrop=(()=>{
     if(mime==='application/pdf')return {error:'Use a PDF file with a .pdf filename.'};
     if(/(?:powerpoint|presentationml)/.test(mime))
       return {error:'Save this PowerPoint as .pptx, then drop that file into Preview.'};
+    if(/\.(?:html?|xhtml)$/i.test(name)){
+      if(!window.OpenLiveDesktop?.htmlSources){
+        let embedded=false;try{embedded=window.parent!==window&&!!window.parent.OpenLiveDesktop;}catch(_){}
+        return {error:window.OpenLiveDesktop?'This SHOWAVE desktop version cannot render HTML files. Install the latest SHOWAVE release.'
+          :embedded?'This workspace is no longer connected to the SHOWAVE desktop app (this happens after changing Studios), so it cannot render HTML files. Use Window > Reload to reconnect.'
+          :'HTML files play in the SHOWAVE desktop app, which renders them on the GPU. The browser app cannot render them.'};
+      }
+      return {type:'html',config:{file}};
+    }
     if(mime.startsWith('image/')||unknown&&imageExt.test(name))return {type:'image',config:{file}};
     if(mime.startsWith('video/')||mime.startsWith('audio/')||unknown&&(videoExt.test(name)||audioExt.test(name)))
       return {type:'media',config:{file,loop:true}};
     return {error:'Unsupported file. Drop an image, video, audio, .pptx/.ppsx/.pptm/.ppsm or PDF file.'};
+  }
+  function planFiles(input){
+    const entries=Array.from(input||[],(file,index)=>({file,index,choice:classify(file),fileLabel:displayName(file)}));
+    const videos=entries.filter(entry=>{
+      const mime=String(entry.file?.type||'').toLowerCase();
+      return entry.choice.type==='media'&&(mime.startsWith('video/')||(!mime||mime==='application/octet-stream')&&videoExt.test(entry.file.name));
+    });
+    if(videos.length<2)return entries;
+    const selected=new Set(videos),first=videos[0];
+    return entries.flatMap(entry=>entry===first?[{...entry,fileLabel:'Video Slide Show ('+videos.length+' videos)',
+      choice:{type:'video-slideshow',config:{files:videos.map(item=>item.file),loop:true}}}]:selected.has(entry)?[]:[entry]);
   }
   // Compare editable scene content, excluding runtime clocks and private caches.
   // The captured identity and refresh generation also reject switching away and
@@ -56,7 +77,7 @@ window.OpenLiveSourceFileDrop=(()=>{
     const listeners=[];
     const panel=doc.createElement('div');panel.className='bc-source-file-drop';
     const hint=doc.createElement('div');hint.className='bc-source-file-drop-hint';
-    hint.textContent='Drop images, video, audio, PowerPoint or PDF here or on Preview.';
+    hint.textContent='Drop files here or on Preview. Two or more videos become one saved Video Slide Show.';
     const status=doc.createElement('div');status.className='bc-source-file-drop-status';
     status.setAttribute('role','status');status.setAttribute('aria-live','polite');
     const progress=doc.createElement('progress');progress.className='bc-source-file-drop-progress';
@@ -78,13 +99,18 @@ window.OpenLiveSourceFileDrop=(()=>{
       }
       try{onStatus?.({state,message,...details});}catch(_){/* UI reporting does not own a prepared source. */}
     }
+    const sourceSignature=source=>{
+      const config={...(source?.config||{})};
+      if(source?.sourceType==='video-slideshow')delete config.currentItemId;
+      return JSON.stringify([source?.label,source?.sourceType,config]);
+    };
     const sourceStamp=scene=>[...new Set((scene.slots||[]).map(slot=>slot.sourceId).filter(Boolean))].map(id=>{
       const owner=studio.sources.get(id);
-      return {id,owner,signature:JSON.stringify([owner?.label,owner?.sourceType,owner?.config])};
+      return {id,owner,signature:sourceSignature(owner)};
     });
     const sourcesCurrent=job=>job.sources.every(({id,owner,signature})=>{
       const current=studio.sources.get(id);
-      return current===owner&&JSON.stringify([current?.label,current?.sourceType,current?.config])===signature;
+      return current===owner&&sourceSignature(current)===signature;
     });
     const owns=job=>!destroyed&&active===job&&job.generation===generation&&!job.cancelled&&allowed()&&
       getScene()===job.scene&&studio.scenes().includes(job.scene)&&!job.scene.layoutPending&&sceneStamp(job.scene)===job.stamp&&sourcesCurrent(job);
@@ -120,9 +146,8 @@ window.OpenLiveSourceFileDrop=(()=>{
       const abort=()=>cancel(job,'Import cancelled. Sources already added remain in Preview.');
       options.signal?.addEventListener('abort',abort,{once:true});
       try{
-        for(const [index,file] of files.entries()){
+        for(const {index,file,choice,fileLabel} of planFiles(files)){
           if(!owns(job)){cancel(job,'The Preview scene or layout changed. Remaining files were not added.');break;}
-          const choice=classify(file),fileLabel=displayName(file);
           if(choice.error){errors.push({file,message:choice.error});tell('error',fileLabel+': '+choice.error,{file,loaded:records.length,total:files.length});continue;}
           const name=picker.uniqueName(studio,fileLabel);
           const position=(index+1)+' / '+files.length;
@@ -134,11 +159,15 @@ window.OpenLiveSourceFileDrop=(()=>{
           tell('loading',position+' · Opening '+fileLabel+'…',{file,loaded:records.length,total:files.length});
           let flow=null;
           try{
+            if(choice.type==='video-slideshow'&&typeof studio.persistPlaylists!=='function')throw Error('Saved Video Slide Show storage is unavailable. Try reopening SHOWAVE.');
             // Dropped/library images are independent canvas objects. Keep
             // existing template/feed layers when converting a fixed scene.
             flow=picker.session({studio,scene,isCurrent:()=>owns(job),acquire:intake,independent:choice.type==='image'||scene.sourceWorkflow!=='obs'});job.flow=flow;
             const prepared=await flow.prepare(choice.type,{...choice.config,_onProgress:report},name);
             if(!owns(job)){cancel(job,'The Preview scene or layout changed. Pending files were released.');break;}
+            if(choice.type==='html'){
+              prepared.initialTransform={x:0,y:0,w:1,h:1,rotation:0};prepared.initialOutputFit='contain';
+            }
             if(choice.type==='image'){
               const canvas=placementCanvas||previewRoot?.querySelector('canvas'),size=studio.sizeOf?.(prepared)||{};
               const point=options.point?{x:options.point.x+(index%6)*.025,y:options.point.y+(index%6)*.025}:null;
@@ -153,6 +182,15 @@ window.OpenLiveSourceFileDrop=(()=>{
             // The successful placement is our own mutation, so advance the
             // expected content before Broadcast repaints and calls refresh().
             job.stamp=sceneStamp(scene);job.sources=sourceStamp(scene);
+            if(choice.type==='video-slideshow'){
+              tell('loading','Saving the Video Slide Show and its scene placement locally…',{file,loaded:records.length,total:files.length});
+              try{if(await studio.persistPlaylists()===false)throw Error('Local playlist storage did not confirm the save.');}
+              catch(error){
+                const message='The Video Slide Show was added to Preview, but its scene placement could not be saved: '+(error.message||String(error));
+                errors.push({file,message});tell('error',message,{file,loaded:records.length,total:files.length});
+              }
+              if(!owns(job)){cancel(job,'The Preview scene or layout changed. The added playlist stays in its original scene.');break;}
+            }
             try{await onCommitted?.(added,{scene});}catch(error){
               errors.push({file,message:'The source was added, but its controls could not refresh: '+(error.message||String(error))});
             }
@@ -163,7 +201,7 @@ window.OpenLiveSourceFileDrop=(()=>{
           }finally{flow?.cancel();if(job.flow===flow)job.flow=null;}
         }
         if(!job.cancelled){
-          const summary=records.length+' source'+(records.length===1?'':'s')+' added to Preview'+(errors.length?'; '+errors.length+' file'+(errors.length===1?'':'s')+' could not be added. '+displayName(errors[0].file)+': '+errors[0].message:'. Take with Cut/Fade when ready.');
+          const summary=records.length+' source'+(records.length===1?'':'s')+' added to Preview'+(errors.length?'; '+errors.length+' import'+(errors.length===1?'':'s')+' could not be completed. '+displayName(errors[0].file)+': '+errors[0].message:'. Take with Cut/Fade when ready.');
           tell(errors.length?'error':'ready',summary,{loaded:records.length,total:files.length});
         }
         return {records,errors,cancelled:job.cancelled};
@@ -201,5 +239,5 @@ window.OpenLiveSourceFileDrop=(()=>{
       listeners.forEach(dispose=>dispose());clearHighlights();panel.remove();
     }};
   }
-  return Object.freeze({classify,mount,imagePlacement,MAX_FILES});
+  return Object.freeze({classify,planFiles,mount,imagePlacement,MAX_FILES});
 })();

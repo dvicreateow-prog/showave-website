@@ -230,38 +230,83 @@
     }
     const escapeViewport=event=>{if(event.key==='Escape'&&viewportPointers.size){event.preventDefault();cancelViewportPointers();}};
     targetDoc.addEventListener('keydown',escapeViewport,true);frame.ownerDocument.addEventListener('keydown',escapeViewport,true);
-    const ownerDialogSelector='dialog.bc-source-dialog,dialog.bc-arrange-dialog,dialog.bc-scene-dialog,section.ol-design-library[role="dialog"]';
+    /* privacy-consent-area-reveal: the pre-sign-in privacy notice opens in the
+       owning document (openlive-account-browser.js), as do Broadcast's channel
+       manager and Create stream, where its sign-in starts. That owner can be
+       behind this window, minimised, hidden by its close button while area
+       windows stay open, or showing another workspace, so reveal them too. */
+    const policySelector='dialog.showave-policy-dialog';
+    const ownerDialogSelector=(broadcastView?'dialog.bc-source-dialog,dialog.bc-arrange-dialog,dialog.bc-scene-dialog,section.ol-design-library[role="dialog"],div.bc-channel-overlay,div.bc-stream-setup-overlay,':'')+policySelector;
     function ownerDialogVisible(node){
       if(node.parentNode!==doc.body||node.hidden||node.getAttribute('aria-hidden')==='true'||node.tagName==='DIALOG'&&!node.open)return false;
       const style=owner.getComputedStyle(node);return style.display!=='none'&&style.visibility!=='hidden';
     }
-    function dialogNotice(text){
+    // A status about the privacy notice stays until it closes, and wraps in narrow area windows.
+    function dialogNotice(text,until=null){
       ownerDialogNotice?.remove();clearTimeout(ownerDialogTimer);
-      ownerDialogNotice=element('div','ol-area-status',text,frame.ownerDocument);ownerDialogNotice.role='status';frame.ownerDocument.body.append(ownerDialogNotice);
-      ownerDialogTimer=setTimeout(()=>{ownerDialogNotice?.remove();ownerDialogNotice=null;},3500);
+      ownerDialogNotice=element('div','ol-area-status',text,frame.ownerDocument);ownerDialogNotice.role='status';ownerDialogNotice._for=until;
+      if(until)Object.assign(ownerDialogNotice.style,{width:'max-content',maxWidth:'calc(100vw - 24px)',boxSizing:'border-box',textAlign:'center'});
+      frame.ownerDocument.body.append(ownerDialogNotice);
+      if(!until)ownerDialogTimer=setTimeout(()=>{ownerDialogNotice?.remove();ownerDialogNotice=null;},3500);
+    }
+    function ownerRoute(main){
+      const host=main.OpenLiveWorkspaceHost;
+      return host.routes?.find(route=>{try{return host.getFrame?.(route.id)?.contentWindow===owner;}catch(_){return false;}})||(broadcastView?{id:'broadcast',title:'Broadcast'}:null);
     }
     function revealOwnerDialog(node){
-      if(stopped||!ownerDialogVisible(node))return;cancelViewportPointers();
-      let main=owner,activation;
-      try{if(owner.parent!==owner&&owner.parent.OpenLiveWorkspaceHost){main=owner.parent;activation=main.OpenLiveWorkspaceHost.activate('broadcast');}}
+      const state=ownerDialogs.get(node);
+      if(stopped||!ownerDialogVisible(node)||state?.revealing)return;cancelViewportPointers();
+      const policy=node.matches(policySelector);
+      let main=owner,route=broadcastView?{id:'broadcast',title:'Broadcast'}:null,activation;
+      try{if(owner.parent!==owner&&owner.parent.OpenLiveWorkspaceHost){main=owner.parent;route=ownerRoute(main);if(route)activation=main.OpenLiveWorkspaceHost.activate(route.id);}}
       catch(error){activation=Promise.reject(error);}
+      // Focus returns to this area when the privacy notice closes.
+      if(state&&policy&&!state.revealed)state.revealed={main,resume:targetDoc.activeElement,detached:null};
+      const name=route?.title||'SHOWAVE';
+      const opened=detached=>policy?dialogNotice('Privacy notice opened in the '+(detached?name+' window':'main SHOWAVE window'+(route?' ('+name+' workspace)':''))+'. Review it there to continue sign-in.',node):dialogNotice('Opened in '+name+' workspace');
+      if(state)state.revealing=true;
       Promise.resolve(activation).then(async result=>{
         if(stopped||!ownerDialogVisible(node))return;
-        if(result?.detached){main.OpenLiveWorkspaceHost.getWindow?.('broadcast')?.focus();dialogNotice('Opened in Broadcast workspace');return;}
-        if(typeof main.OpenLiveDesktop?.windowAction==='function')await main.OpenLiveDesktop.windowAction('restore');
+        if(result?.detached){
+          const separate=main.OpenLiveWorkspaceHost.getWindow?.(route.id);if(state?.revealed)state.revealed.detached=separate;separate?.focus();
+          // That window shows a copy of the notice. Focus the copy of its focused
+          // control, so keys pressed there reach the notice.
+          if(policy)try{const copy=separate.document.querySelector('#showave-detached-view iframe')?.contentDocument.querySelector(policySelector),index=[...node.querySelectorAll('*')].indexOf(doc.activeElement);(copy?.querySelectorAll('*')[index]||copy?.querySelector('[tabindex="-1"]'))?.focus({preventScroll:true});}catch(_){}
+          opened(true);return;
+        }
+        // From an area window the owner may be minimised, behind it or hidden by
+        // its close button. The desktop shows and focuses it without unmaximising.
+        let shown=false;
+        if(typeof options.revealOwner==='function')try{shown=!!await options.revealOwner();}catch(_){}
+        if(!shown&&typeof main.OpenLiveDesktop?.windowAction==='function')await main.OpenLiveDesktop.windowAction('restore');
         if(stopped||!ownerDialogVisible(node))return;
         main.focus?.();owner.focus?.();
-        const focus=node.contains(doc.activeElement)?doc.activeElement:node.querySelector('[autofocus],input:not(:disabled),button:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]')||node;
-        focus.focus?.({preventScroll:true});dialogNotice('Opened in Broadcast workspace');
-      }).catch(()=>{if(!stopped)dialogNotice('Open the Broadcast workspace to continue.');});
+        // A dialog opened in a hidden workspace could not take focus. Start at a
+        // shown control; the privacy notice starts at its heading, as it intends.
+        const focus=node.contains(doc.activeElement)?doc.activeElement:[...node.querySelectorAll((policy?'[tabindex="-1"],':'')+'[autofocus],input:not(:disabled),button:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]')].find(item=>item.getClientRects().length)||node;
+        focus.focus?.({preventScroll:true});opened(false);
+      }).catch(()=>{if(!stopped)dialogNotice(policy?'Open the '+(route?name+' workspace in the ':'')+'main SHOWAVE window to review the privacy notice.':'Open the '+name+' workspace to continue.',policy?node:null);})
+        .finally(()=>{if(state)state.revealing=false;});
+    }
+    function ownerDialogClosed(node,state){
+      if(ownerDialogNotice?._for===node){ownerDialogNotice.remove();ownerDialogNotice=null;}
+      const revealed=state.revealed;state.revealed=null;if(!revealed||stopped)return;
+      // As a modal returns focus to its opener, return to the area window that
+      // asked. Only when the notice was answered in a SHOWAVE window, so no
+      // other app loses focus.
+      let answered=false;
+      try{answered=revealed.main.document.hasFocus()||!!revealed.detached?.document.hasFocus();}catch(_){}
+      if(!answered)return;
+      try{const view=frame.ownerDocument.defaultView;if(view&&!view.closed)view.focus();}catch(_){}
+      (revealed.resume?.isConnected&&revealed.resume!==targetDoc.body?revealed.resume:frame).focus?.({preventScroll:true});
     }
     function watchOwnerDialogs(initial=false){
-      if(!broadcastView)return;
-      ownerDialogs.forEach((state,node)=>{if(node.parentNode!==doc.body){state.observer.disconnect();ownerDialogs.delete(node);}});
-      [...doc.body.children].filter(node=>node.matches(ownerDialogSelector)).forEach(node=>{
+      ownerDialogs.forEach((state,node)=>{if(node.parentNode!==doc.body){state.observer.disconnect();ownerDialogs.delete(node);if(state.visible)ownerDialogClosed(node,state);}});
+      // A view that contains the dialog, such as a detached workspace, shows it in place.
+      [...doc.body.children].filter(node=>node.matches(ownerDialogSelector)&&!source.contains(node)).forEach(node=>{
         if(ownerDialogs.has(node))return;
-        const state={visible:initial&&ownerDialogVisible(node),observer:null};
-        const check=()=>{const visible=ownerDialogVisible(node);if(visible&&!state.visible&&doc[ownerKey]===token)revealOwnerDialog(node);state.visible=visible;};
+        const state={visible:initial&&ownerDialogVisible(node),observer:null,revealed:null,revealing:false};
+        const check=()=>{const visible=ownerDialogVisible(node);if(visible&&!state.visible&&doc[ownerKey]===token)revealOwnerDialog(node);else if(!visible&&state.visible)ownerDialogClosed(node,state);state.visible=visible;};
         state.observer=new MutationObserver(check);state.observer.observe(node,{attributes:true,attributeFilter:['open','hidden','class','style','aria-hidden']});ownerDialogs.set(node,state);check();
       });
     }
@@ -278,7 +323,7 @@
       const gesture=viewportPointers.get(event.pointerId),original=gesture?.original||back.get(event.target);if(!original?.dispatchEvent||original.nodeType!==1)return;
       if(['click','dblclick','pointerdown','mousedown','keydown','contextmenu'].includes(type)){
         if(doc[ownerKey]!==token){doc[ownerKey]=token;doc.dispatchEvent(new owner.Event('showave:mirror-menu-owner'));}
-        const dialog=broadcastView&&[...ownerDialogs.keys()].find(node=>ownerDialogVisible(node)&&node.tagName==='DIALOG'&&node.matches(':modal'));
+        const dialog=[...ownerDialogs.keys()].find(node=>ownerDialogVisible(node)&&node.tagName==='DIALOG'&&node.matches(':modal'));
         if(dialog){event.preventDefault();revealOwnerDialog(dialog);return;}
       }
       if(Number.isFinite(event.clientX)&&Number.isFinite(event.clientY)){pointer={x:event.clientX,y:event.clientY};lastTarget=original;}
@@ -748,7 +793,9 @@
       popup.document.title='SHOWAVE: '+types.get(record.type).title;const box=element('section','ol-area',null,popup.document);header(record,box,popup.document,true);const content=element('div','ol-area-content',null,popup.document);box.append(content);popup.document.body.replaceChildren(box);
       let disposeContent;
       if(record.type==='phone-mirror'&&global.OpenLivePhoneMirror){const style=element('link','',null,popup.document);style.rel='stylesheet';style.href=new URL('openlive-phone-mirror.css',global.location.href).href;popup.document.head.append(style);const handle=global.OpenLivePhoneMirror.build(content);disposeContent=()=>{handle.destroy();style.remove();};}
-      else disposeContent=mirror(record.source||record.content,content);
+      // Desktop: returnToOwner shows and focuses the owning window, without docking,
+      // for a notice or dialog this window opens there.
+      else disposeContent=mirror(record.source||record.content,content,{revealOwner:()=>popup.OpenLiveDesktop?.panelWindows?.returnToOwner?.({manager:manager.id,area:record.id})});
       record.popupDispose=()=>{rememberSize();popup.removeEventListener('resize',rememberSize);disposeContent?.();disposeAppearance();};return true;};
     manager.snapshot=()=>({tree:copy(manager.tree),maximized:manager.maximized});
     manager.restore=snapshot=>{let valid=!!snapshot?.tree;const seen=new Set();walk(snapshot?.tree,node=>{if(node.id){if(!records.has(node.id)||seen.has(node.id)||records.get(node.id).popup)valid=false;seen.add(node.id);}else if(!['row','column'].includes(node.axis)||node.children?.length!==2||!Number.isFinite(node.ratio)||node.ratio<=0||node.ratio>=1)valid=false;});if(!valid)return false;clearFocus();returnTree=null;manager.tree=copy(snapshot.tree);manager.maximized=seen.has(snapshot.maximized)?snapshot.maximized:null;paint();return true;};
@@ -762,6 +809,11 @@
 
   function phoneType(){return {id:'phone-mirror',title:'Phone Mirror',build:host=>global.OpenLivePhoneMirror?.build(host)||(()=>{host.append(element('p','','Phone Mirror is loading.'));})()};}
   function notesType(){return {id:'notes',title:'Notes',build:host=>{const text=element('textarea','ol-area-notes');text.setAttribute('aria-label','Area notes');text.placeholder='Show notes…';host.append(text);}};}
+  function installWorkspaceBranding(footer){
+    const card=element('div','showave-workspace-brand-card');footer.prepend(card);
+    const bind=()=>global.OpenLiveWorkspaceBrandingLayout?.mount(card);
+    if(global.OpenLiveWorkspaceBrandingLayout)bind();else global.addEventListener('load',bind,{once:true});
+  }
   function installShowRowAlignment(manager){
     const layers=doc.getElementById('layers'),grid=doc.getElementById('gridCol');
     if(!layers||!grid)return;
@@ -797,6 +849,9 @@
         aligned=aligned&&grid.clientHeight>Math.max(0,rowOffset)+1;
       }
       const host=aligned?left.content:null;
+
+
+
       if(insetHost&&insetHost!==host)insetHost.style.removeProperty('--ol-layers-bottom-inset');
       insetHost=host;
       let insetChanged=false;
@@ -807,6 +862,10 @@
         const leftBounds=layers.getBoundingClientRect(),rightBounds=grid.getBoundingClientRect();
         const leftBottom=leftBounds.top+layers.clientTop+layers.clientHeight;
         const rightBottom=rightBounds.top+grid.clientTop+grid.clientHeight;
+
+
+
+
         // Let useful footer controls occupy the alignment space. Measure its
         // actual height, including the natural minimum, to avoid counting the
         // same deficit repeatedly. The original-only property stays outside
@@ -841,6 +900,8 @@
     if(crossfader)footer.append(crossfader);
     const history=element('div','ol-show-layer-actions'),historyLabel=element('span','','Show history');history.append(historyLabel);
     ['bUndo','bRedo'].forEach(id=>{const button=doc.getElementById(id);if(button){button.setAttribute('aria-label',id==='bUndo'?'Undo':'Redo');history.append(button);}});
+    historyLabel.remove();history.setAttribute('aria-label','Workspace branding and Show history');
+    installWorkspaceBranding(history);
     footer.append(history);layers.append(footer);
     const root=element('div','');root.id='showave-areas-show';top.before(root);const grid=element('div','ol-show-grid');grid.append(top);['xfRow','transport'].forEach(id=>{const node=doc.getElementById(id);if(node)grid.append(node);});
     const monitors=[...bottom.querySelectorAll(':scope>.mon')];const types=[{id:'show-grid',title:'Show Grid',element:grid},{id:'layers',title:'Layers',element:layers},...monitors.map((node,i)=>({id:['preview','show-monitor','layer-monitor'][i],title:node.querySelector('.mon-head').textContent.trim(),element:node})),{id:'inspector',title:'Properties',element:doc.getElementById('props')},{id:'library',title:'Files & Assets',element:doc.getElementById('rightCol')},phoneType(),notesType()].filter(type=>type.element||type.build);
@@ -917,7 +978,8 @@
     if(help)crossfader.append(help);
     const workflow=center.querySelector('.bc-scene-workflow');if(workflow)sources.append(workflow);
     sources.append(sourcesDock);
-    ['sourceAudioControls'].forEach(id=>{const node=doc.getElementById(id);if(node)sources.append(node);});
+    const showaveAudioArea=element('section','ol-broadcast-audio');showaveAudioArea.setAttribute('aria-label','Audio console'); /* showave-audio-console-2026-11-30 */
+    ['sourceAudioControls'].forEach(id=>{const node=doc.getElementById(id);if(node)showaveAudioArea.append(node);});
     const legacy=center.querySelector('.bc-controlbar');if(legacy)sources.append(legacy);
     inspector.append(layerInspector);
     [preview.querySelector('#previewFrame'),programme.querySelector('#progStage')].forEach(frame=>{if(!frame)return;const viewport=element('div','ol-broadcast-viewport');frame.before(viewport);viewport.append(frame);});
@@ -932,12 +994,13 @@
       {id:'sources',title:'Sources',element:sources},
       {id:'source-tools',title:'Source Tools',element:tools},
       {id:'layer-inspector',title:'Layer Inspector',element:inspector},
+      {id:'audio-console',title:'Audio console',element:showaveAudioArea,minWidth:150,minHeight:200}, /* showave-audio-console-2026-11-30 */
       {id:'production',title:'Production',element:production},phoneType(),notesType()
     ],tree:{axis:'row',ratio:.18,children:['scenes',{axis:'row',ratio:.75,children:[
       // The central console owns both listening buses and the manual T-bar.
       // Existing operator layouts and manually resized docks remain authoritative.
       {axis:'column',ratio:.64,children:[{axis:'column',ratio:.84,children:[{axis:'row',ratio:.43,children:['preview',{axis:'row',ratio:.24,children:['crossfader','programme']}]},'transitions']},
-        {axis:'row',ratio:.44,children:['sources',{axis:'row',ratio:.28,children:['source-tools','layer-inspector']}]}]},'production'
+        {axis:'row',ratio:.44,children:['sources',{axis:'row',ratio:.28,children:['source-tools','layer-inspector']}]}]},{axis:'column',ratio:.56,children:['production','audio-console']} /* showave-audio-console-2026-11-30 */
     ]}]}});
     center.hidden=true;center.style.display='none';installBroadcastToolExpansion(manager,tools);return manager;
   }

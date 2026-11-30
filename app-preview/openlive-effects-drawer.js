@@ -209,8 +209,9 @@ window.OpenLiveEffectsDrawer=(()=>{
       if(tab==='effects')drawEffects(target);else drawGenerator(target);drawBrowser(target);workspace.scrollTop=scroll;
       if(focused)[...workspace.querySelectorAll('[aria-label]')].find(node=>node.getAttribute('aria-label')===focused)?.focus({preventScroll:true});
     }
-    function show(next,effectId){
+    function show(next,effectId,{query}={}){
       if(!tabValues.includes(next)||destroyed)return;
+      if(typeof query==='string'&&filters[next]){filters[next].query=query;filters[next].category='all';}
       if(next==='effects'&&effectId&&selection()?.slot.effects?.some(effect=>effect.id===effectId))expanded.add(effectId);
       tab=next;for(const [value,button] of Object.entries(tabButtons)){button.setAttribute('aria-selected',String(value===tab));button.classList.toggle('on',value===tab);button.tabIndex=value===tab?0:-1;}workspace.setAttribute('aria-labelledby',tabButtons[tab].id);say('');signature='';refresh();
       if(next==='effects'&&effectId){const card=[...workspace.querySelectorAll('[data-effect-id]')].find(node=>node.getAttribute('data-effect-id')===effectId);card?.scrollIntoView?.({block:'nearest'});card?.querySelector('input:not(:disabled),select:not(:disabled)')?.focus({preventScroll:true});}

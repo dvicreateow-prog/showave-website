@@ -168,6 +168,13 @@
     if (t.id === 'camera-test') return cameraUI(t);
     if (t.id === 'mic-test')    return micUI(t);
     if (t.kind === 'script')    return scriptUI(t);
+    if (t.kind === 'speech') {                          // openlive-speech-tool.js (showave-speech-tool-2026-11-17)
+      if (window.ShowaveSpeechTool) return window.ShowaveSpeechTool.open({ panel, tool:t, intro:toolIntro(t, 'WAV audio'),
+        setStatus, save:T.save, hold:handle => { live = handle; } });
+      panel.innerHTML = `${toolIntro(t, 'WAV audio')}<div class="olt-blocked"><strong>Not runnable in this window</strong>
+        <span>The Text to Speech script did not load.</span></div>`;
+      return;
+    }
     if (t.kind === 'document')  return documentUI(t);
     return fileUI(t);
   }

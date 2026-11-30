@@ -31,10 +31,10 @@
    WHAT IS REAL HERE, MEASURED RATHER THAN ASSERTED
      WHIP           RTCPeerConnection + one POST of an SDP offer. Real WebRTC
                     ingest. Restream, Cloudflare Stream, Dolby/Millicast,
-                    Livepeer, Dacast and Amazon IVS all accept it. Restream then
-                    transcodes to RTMP for platforms that need it, which is why
-                    no local ffmpeg relay is shipped: it would buy one redundant
-                    path at the cost of a second process.
+                    and other providers expose compatible ingest endpoints.
+     RTMP / RTMPS   the installed local helper encodes once and publishes to
+                    independent destinations. Capability and progress come
+                    from that helper; reconnecting routes retain the encoder.
      MediaRecorder  a real file on disk. H.264/MP4 where the browser has it,
                     VP8/VP9/AV1 WebM otherwise. Streamed to disk through the
                     File System Access API so a long record does not sit in RAM.
@@ -46,8 +46,7 @@
      RTMP / RTMPS   raw client TCP socket. window.TCPSocket is undefined; Direct
                     Sockets is gated behind Isolated Web Apps. NOT blocked for
                     OpenLive as a whole — devserver.py holds sockets and is the
-                    egress tier. Not implemented there yet; until it is, this
-                    says so rather than offering a control that cannot connect.
+                    egress tier. The page must verify its runtime capability.
      SRT            general-purpose UDP datagram socket. window.UDPSocket is
                     undefined today. (The page does send UDP — WebRTC does, at
                     :394 — but only to ICE-validated peers behind DTLS/SRTP, with
@@ -542,8 +541,16 @@ window.OpenLiveStream = (() => {
       };
     }
 
+    // Cap H.264/RTMP scaler raster to 4K UHD (8,294,400 px <= OpenH264/H.264 Level 5.2
+    // 9,437,184 px limit) so 8K UHD profiles encode at high bitrate without overflowing
+    // hardware/OpenH264 macroblock limits or starving the browser main thread.
+    const maxEncoderPixels = 3840 * 2160;
+    const pixelScale = (width * height > maxEncoderPixels)
+      ? Math.sqrt(maxEncoderPixels / (width * height)) : 1;
+    const encWidth = pixelScale < 1 ? Math.max(2, Math.round(width * pixelScale / 2) * 2) : width;
+    const encHeight = pixelScale < 1 ? Math.max(2, Math.round(height * pixelScale / 2) * 2) : height;
     const output = document.createElement('canvas');
-    output.width = width; output.height = height;
+    output.width = encWidth; output.height = encHeight;
     const ctx = output.getContext('2d', { alpha: false, desynchronized: true });
     let stream = output.captureStream(0);
     let track = stream.getVideoTracks()[0] || null;
@@ -560,7 +567,7 @@ window.OpenLiveStream = (() => {
       if (stopped) return false;
       if (!cadence.due(Number.isFinite(now) ? now : performance.now())) return false;
       try {
-        ctx.drawImage(canvas, 0, 0, width, height);
+        ctx.drawImage(canvas, 0, 0, encWidth, encHeight);
         framesDrawn++;
         if (frameExact) { track.requestFrame(); framesRequested++; }
         return true;
@@ -679,31 +686,32 @@ window.OpenLiveStream = (() => {
     const source = cfg.source;
     if (!source || !source.stream) return Promise.reject(new Error('startWhip needs a source from fromScreen()/fromCanvas().'));
 
-    const pc = new RTCPeerConnection({
-      iceServers: cfg.iceServers || [{ urls: 'stun:stun.l.google.com:19302' }],
-      bundlePolicy: 'max-bundle'
-    });
-
-    const senders = [];
-    for (const track of source.stream.getVideoTracks()) {
-      senders.push(pc.addTransceiver(track, {
-        direction: 'sendonly',
-        sendEncodings: [{ maxBitrate: clamp(num(cfg.bitrate, 4_000_000), 100_000, 50_000_000) }]
-      }));
-    }
-    for (const track of source.stream.getAudioTracks()) {
-      senders.push(pc.addTransceiver(track, { direction: 'sendonly' }));
-    }
-    if (!senders.length) { pc.close(); return Promise.reject(new Error('The source carries no tracks.')); }
-
-    /* Codec preference is a request, not a guarantee — the answer decides. It is
-       still worth stating, because a server that supports both will otherwise
-       pick by its own order and an operator who chose H.264 deserves H.264. */
-    if (cfg.codec) preferCodec(senders[0], String(cfg.codec));
+    const createPeer = () => {
+      const peer = new RTCPeerConnection({
+        iceServers: cfg.iceServers || [{ urls: 'stun:stun.l.google.com:19302' }],
+        bundlePolicy: 'max-bundle'
+      });
+      const senders = [];
+      for (const track of source.stream.getVideoTracks()) {
+        senders.push(peer.addTransceiver(track, {
+          direction: 'sendonly',
+          sendEncodings: [{ maxBitrate: clamp(num(cfg.bitrate, 4_000_000), 100_000, 100_000_000) }]
+        }));
+      }
+      for (const track of source.stream.getAudioTracks()) {
+        senders.push(peer.addTransceiver(track, { direction: 'sendonly' }));
+      }
+      if (!senders.length) { peer.close(); throw new Error('The source carries no tracks.'); }
+      // The negotiated answer still decides which requested codec is used.
+      if (cfg.codec) preferCodec(senders[0], String(cfg.codec));
+      return peer;
+    };
+    let pc;
+    try { pc = createPeer(); } catch (error) { return Promise.reject(error); }
 
     const session = {
       kind: 'whip', pc: pc, source: source, url: url, resource: null,
-      state: 'connecting', error: null,
+      state: 'connecting', error: null, reason: '', retryCount: 0, retryAt: null,
       startedAt: null, _lastBytes: 0, _lastAt: 0,
       _cancelled: false, _offerSent: false, _offerSettled: false,
       _offerRejected: false, _stopConfirmed: false, stopComplete: false,
@@ -712,7 +720,9 @@ window.OpenLiveStream = (() => {
       onState: typeof cfg.onState === 'function' ? cfg.onState : null
     };
     const setState = (s, err) => {
-      if (session.state === s && !err && !session.error) return;
+      if (session.state === s && !err && !session.error && session._publishedReason === session.reason &&
+          session._publishedRetry === session.retryCount) return;
+      session._publishedReason = session.reason; session._publishedRetry = session.retryCount;
       session.state = s;
       session.error = err || null;
       if (s === 'stopped' && session._stopConfirmed) streamingWhipSessions.delete(session);
@@ -722,30 +732,110 @@ window.OpenLiveStream = (() => {
     };
     session._setState = setState;
     session.stop = () => stopWhip(session);
-    pc.addEventListener('connectionstatechange', () => {
+    let initialReady = false, recoveryBusy = false, reconnectTimer = null, connectTimer = null;
+    const clearRecoveryTimers = () => {
+      clearTimeout(reconnectTimer); clearTimeout(connectTimer);
+      reconnectTimer = connectTimer = null; session.retryAt = null;
+    };
+    session._cancelRecovery = clearRecoveryTimers;
+    const fail = error => {
       if (session._cancelled) return;
-      const s = pc.connectionState;
-      if (s === 'connected' && session.state !== 'live') { session.startedAt = Date.now(); setState('live'); }
-      else if (s === 'failed') {
-        setState('failed', new Error('The peer connection failed. Usually a firewall or a NAT that needs a TURN server.'));
-        stopWhip(session).catch(() => {});
+      setState('failed', error);
+      stopWhip(session).catch(() => {});
+    };
+    const sourceAvailable = () => {
+      const video = source.stream.getVideoTracks();
+      return (video.length ? video : source.stream.getAudioTracks()).some(track => track.readyState !== 'ended');
+    };
+    const scheduleRecovery = (reason, delay) => {
+      if (session._cancelled || reconnectTimer || recoveryBusy) return;
+      if (!sourceAvailable()) { fail(new Error('The WHIP source has ended. Restore media before starting again.')); return; }
+      clearTimeout(connectTimer); connectTimer = null;
+      session.reason = reason; session.retryAt = Date.now() + delay;
+      setState('reconnecting');
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null; session.retryAt = null;
+        void recover();
+      }, delay);
+    };
+    const watchConnection = peer => peer.addEventListener('connectionstatechange', () => {
+      if (session._cancelled || session.pc !== peer) return;
+      const s = peer.connectionState;
+      if (s === 'connected') {
+        clearRecoveryTimers(); session.reason = '';
+        if (!session.startedAt) session.startedAt = Date.now();
+        setState('live');
       }
-      else if (s === 'disconnected') setState('reconnecting');
-      else if (s === 'closed') stopWhip(session).catch(() => {});
+      else if (s === 'failed') {
+        if (initialReady) scheduleRecovery('WebRTC connection failed. Reconnecting the existing output.', 1000);
+        else fail(new Error('The peer connection failed before setup completed. Check the connection or TURN configuration.'));
+      }
+      else if (s === 'disconnected') {
+        if (initialReady) scheduleRecovery('Connection interrupted. Waiting briefly for WebRTC to recover.', 5000);
+        else setState('reconnecting');
+      }
     });
+    watchConnection(pc);
 
+    const recover = async () => {
+      if (session._cancelled || recoveryBusy) return;
+      recoveryBusy = true;
+      session.retryCount++;
+      session.reason = 'Reconnecting WHIP · attempt ' + session.retryCount + '.';
+      setState('reconnecting');
+      // Do not assume optional ICE-restart PATCH support. Release this exact
+      // resource before creating a fresh peer/offer against the same endpoint.
+      // Closing a peer never stops the shared Programme tracks or recordings.
+      try {
+        try { pc.close(); } catch (_) {}
+        await releaseWhipResource(session);
+        if (session._cancelled) return;
+        if (!sourceAvailable()) throw Object.assign(new Error('The WHIP source has ended.'), {permanent:true});
+        session._offerSent = false; session._offerSettled = false; session._offerRejected = false;
+        session._offerResponsePromise = null;
+        pc = createPeer(); session.pc = pc;
+        session._lastAt = 0; session._lastBytes = 0;
+        watchConnection(pc);
+        await negotiate();
+        if (session._cancelled) return;
+        if (pc.connectionState !== 'connected') {
+          session.reason = 'Waiting for the replacement WebRTC connection · attempt ' + session.retryCount + '.';
+          setState('reconnecting');
+          connectTimer = setTimeout(() => {
+            connectTimer = null;
+            scheduleRecovery('WebRTC did not reconnect. Retrying the existing output.', 1000);
+          }, 15000);
+        }
+      } catch (error) {
+        if (session._cancelled) return;
+        if (error.cleanupUnconfirmed) {
+          session._cancelled = true; clearRecoveryTimers();
+          try { pc.close(); } catch (_) {}
+          setState('stop-failed', error);
+          return;
+        }
+        if (error.permanent) { fail(error); return; }
+        session.reason = 'WHIP recovery pending: ' + (error.message || String(error));
+        const delay = Math.min(15000, 1000 * Math.pow(2, Math.min(session.retryCount - 1, 4)));
+        recoveryBusy = false;
+        scheduleRecovery(session.reason, delay);
+      } finally { recoveryBusy = false; }
+    };
+
+    function negotiate() {
+    const peer = pc;
     const cancelledError = () => new Error('WHIP setup was cancelled.');
     const assertActive = () => {
-      if (session._cancelled || pc.connectionState === 'closed' || pc.connectionState === 'failed') {
+      if (session._cancelled || session.pc !== peer || peer.connectionState === 'closed' || peer.connectionState === 'failed') {
         throw session.error || cancelledError();
       }
     };
     let cancelStartup;
     const cancellation = new Promise((resolve, reject) => { cancelStartup = reject; });
     session._cancelStartup = () => cancelStartup(session.error || cancelledError());
-    const handshake = Promise.resolve().then(() => { assertActive(); return pc.createOffer(); })
-      .then(offer => pc.setLocalDescription(offer))
-      .then(() => iceSettled(pc, num(cfg.iceTimeoutMs, 4000)))
+    const handshake = Promise.resolve().then(() => { assertActive(); return peer.createOffer(); })
+      .then(offer => { assertActive(); return peer.setLocalDescription(offer); })
+      .then(() => iceSettled(peer, num(cfg.iceTimeoutMs, 4000)))
       .then(() => {
         assertActive();
         const headers = { 'Content-Type': 'application/sdp' };
@@ -758,12 +848,13 @@ window.OpenLiveStream = (() => {
            of which remote resource belongs to this attempt. Retain the reply
            independently of the startup deadline and cancel its exact resource. */
         session._offerResponsePromise = Promise.resolve().then(() => fetch(url, {
-          method: 'POST', headers: headers, body: pc.localDescription.sdp, mode: 'cors'
+          method: 'POST', headers: headers, body: peer.localDescription.sdp, mode: 'cors'
         })).then(res => {
           session._offerSettled = true;
           if (!res.ok) {
             session._offerRejected = true;
-            throw new Error('WHIP ingest refused: HTTP ' + res.status + '.');
+            throw Object.assign(new Error('WHIP ingest refused: HTTP ' + res.status + '.'),
+              {permanent: res.status >= 400 && res.status < 500 && ![408, 429].includes(res.status)});
           }
           const loc = res.headers && res.headers.get('Location');
           if (loc) {
@@ -790,24 +881,46 @@ window.OpenLiveStream = (() => {
       .then(answer => {
         assertActive();
         if (!answer || !/^v=0/m.test(answer)) throw new Error('The platform returned no SDP answer.');
-        return pc.setRemoteDescription({ type: 'answer', sdp: answer });
+        return peer.setRemoteDescription({ type: 'answer', sdp: answer });
       })
       .then(() => {
         /* A terminal connectionstatechange can arrive while the SDP promise is
            still settling. Never resurrect that dead peer as "connecting". */
-        if (session._cancelled || session.state === 'failed' || pc.connectionState === 'failed') {
+        if (session._cancelled || session.pc !== peer || session.state === 'failed' || peer.connectionState === 'failed') {
           throw session.error || new Error('The peer connection failed before going live.');
         }
-        if (session.state === 'stopped' || pc.connectionState === 'closed') {
+        if (session.state === 'stopped' || peer.connectionState === 'closed') {
           throw new Error('The peer connection closed before going live.');
         }
-        setState(pc.connectionState === 'connected' ? 'live'
-          : pc.connectionState === 'disconnected' ? 'reconnecting' : 'connecting');
+        setState(peer.connectionState === 'connected' ? 'live'
+          : initialReady || peer.connectionState === 'disconnected' ? 'reconnecting' : 'connecting');
         return session;
       });
-    const startup = relayDeadline(Promise.race([handshake, cancellation]),
-      clamp(num(cfg.startTimeoutMs, 15000), 250, 30000), 'WHIP setup timed out. End this attempt before retrying.')
+    return relayDeadline(Promise.race([handshake, cancellation]),
+      clamp(num(cfg.startTimeoutMs, 15000), 250, 30000), 'WHIP setup timed out. Waiting for exact session cleanup before retrying.')
+      .finally(() => { session._cancelStartup = null; });
+    }
+    const startup = negotiate().then(() => {
+      initialReady = true;
+      if (pc.connectionState === 'disconnected') scheduleRecovery('Connection interrupted. Waiting briefly for WebRTC to recover.', 5000);
+      else if (pc.connectionState !== 'connected' && !session._cancelled) {
+        connectTimer = setTimeout(() => {
+          connectTimer = null;
+          scheduleRecovery('WebRTC did not connect. Retrying the existing output.', 1000);
+        }, 15000);
+      }
+      return session;
+    })
       .catch(async err => {
+        // A non-success HTTP response explicitly refused this allocation.
+        // Retry transient refusal without provisioning another platform object.
+        // A lost reply has unknown ownership and must use the cleanup path.
+        if (!session._cancelled && session._offerRejected && !err.permanent) {
+          try { pc.close(); } catch (_) {}
+          initialReady = true;
+          scheduleRecovery(err.message || 'WHIP is temporarily unavailable.', 1000);
+          return session;
+        }
         session._cancelled = true;
         try { pc.close(); } catch (e) {}
         if (!session._stopConfirmed && session.state !== 'stop-failed' && session.state !== 'stopping') setState('failed', err);
@@ -827,7 +940,9 @@ window.OpenLiveStream = (() => {
      so the first call reports null rather than a fabricated zero. */
   function whipStats(session) {
     if (!session || !session.pc) return Promise.resolve(null);
-    return session.pc.getStats().then(report => {
+    const peer = session.pc;
+    return peer.getStats().then(report => {
+      if (session.pc !== peer || session._cancelled) return null;
       let out = null, remote = null, cand = null;
       report.forEach(s => {
         if (s.type === 'outbound-rtp' && s.kind === 'video') out = s;
@@ -852,29 +967,21 @@ window.OpenLiveStream = (() => {
              : cand && cand.currentRoundTripTime != null ? Math.round(cand.currentRoundTripTime * 1000) : null,
         encoder: out.encoderImplementation || null,
         quality: out.qualityLimitationReason || null,
-        state: session.state
+        state: session.state,
+        reason: session.reason || '', retryCount: session.retryCount || 0,
+        retryInSeconds: session.retryAt ? Math.max(0, (session.retryAt - Date.now()) / 1000) : null
       };
     }).catch(() => null);
   }
 
-  function stopWhip(session) {
-    if (!session) return Promise.resolve();
-    if (session._stopConfirmed) return Promise.resolve(session);
-    if (session._stopPromise) return session._stopPromise;
-    session._cancelled = true;
-    if (session._cancelStartup) session._cancelStartup();
-    /* Stop local transmission first. A slow or unreachable WHIP DELETE must not
-       leave packets flowing while every OpenLive surface already says OFF AIR. */
-    try { session.pc.close(); } catch (e) {}
-    session._setState('stopping');
-    const work = Promise.resolve().then(async () => {
+  async function releaseWhipResource(session) {
       if (!session.resource && session._offerSent && !session._offerSettled) {
         await relayDeadline(session._offerResponsePromise.catch(() => null), session._stopTimeoutMs,
           'WHIP offer reply is still pending. Local transmission is stopped; remote cleanup is not confirmed. Retry End.');
       }
       const resource = session.resource;
       if (!resource && session._offerSent && !session._offerRejected) {
-        throw new Error('The WHIP offer reply did not identify its session. Local transmission is stopped; remote cleanup cannot be verified. Check the provider before retrying.');
+        throw Object.assign(new Error('The WHIP offer reply did not identify its session. Local transmission is stopped; remote cleanup cannot be verified. Check the provider before retrying.'), {cleanupUnconfirmed:true});
       }
       if (resource) {
         let controller = null;
@@ -887,10 +994,27 @@ window.OpenLiveStream = (() => {
         })), session._stopTimeoutMs, 'WHIP End timed out. Local transmission is stopped; retry End to release the remote session.',
         () => { if (controller) controller.abort(); });
         if (!response || (!response.ok && response.status !== 404 && response.status !== 410)) {
-          throw new Error('WHIP End was not confirmed' + (response ? ' (HTTP ' + response.status + ')' : '') + '. Retry End.');
+          throw Object.assign(new Error('WHIP End was not confirmed' + (response ? ' (HTTP ' + response.status + ')' : '') + '. Retry End.'),
+            {cleanupUnconfirmed: !!response && response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status)});
         }
       }
-      session.resource = null;
+      if (session.resource === resource) session.resource = null;
+      session._offerSent = false;
+  }
+
+  function stopWhip(session) {
+    if (!session) return Promise.resolve();
+    if (session._stopConfirmed) return Promise.resolve(session);
+    if (session._stopPromise) return session._stopPromise;
+    session._cancelled = true;
+    if (session._cancelRecovery) session._cancelRecovery();
+    if (session._cancelStartup) session._cancelStartup();
+    /* Stop local transmission first. A slow or unreachable WHIP DELETE must not
+       leave packets flowing while every OpenLive surface already says OFF AIR. */
+    try { session.pc.close(); } catch (e) {}
+    session._setState('stopping');
+    const work = Promise.resolve().then(async () => {
+      await releaseWhipResource(session);
       session._stopConfirmed = true;
       session.stopComplete = true;
       session._authorization = null;
@@ -1407,27 +1531,17 @@ window.OpenLiveStream = (() => {
      ---------------------------------------------------------------------- */
   const RELAY_BASE = '/api/relay';
 
-  /* PREFERENCE ORDER, AND WHY MP4 IS FIRST.
-
-     H.264 in WebM first, because it is what MediaRecorder actually streams
-     reliably here. Fragmented MP4 was tried above it and is NOT viable: Chrome
-     emitted a 1,254-byte init segment and then essentially nothing for twenty
-     seconds, so the session never left `connecting`.
-
-     A warning for anyone tempted to blame the container again. WebM looked
-     guilty — a 57-second broadcast delivered 49% of its bytes and 403 of ~1710
-     frames, with ffmpeg reporting "Unknown element 9F ... considered as invalid
-     data" and "Seek to desired resync point failed". The container was
-     innocent. The WebSocket ingest was dropping every RFC 6455 CONTINUATION
-     frame (opcode 0x0), so large MediaRecorder chunks arrived with holes in
-     them and the demuxer complained about the holes. Fixed in devserver.py.
-
-     The helper is still TOLD which container and audio codec it is getting
-     rather than guessing, because a wrong guess there is silent corruption of a
-     different kind. */
+  /* Prefer Chromium's explicit H.264 Matroska profile when it is available.
+     The WebM H.264 alias can report support while splitting its EBML header
+     across MediaRecorder events; startup waits for a valid signature and
+     coalesces the prefix before the helper sees it. FFmpeg still receives an
+     explicit container and codec declaration because guessing can corrupt the
+     input silently. */
   const RELAY_MIMES = [
-    'video/webm;codecs=h264,opus',
+    /* Chromium may advertise the WebM H.264 alias but emit its EBML header
+       across recorder events. Prefer the native Matroska profile when present. */
     'video/x-matroska;codecs=avc1,opus',
+    'video/webm;codecs=h264,opus',
     'video/webm;codecs=vp9,opus',
     'video/webm;codecs=vp8,opus'
   ];
@@ -1436,6 +1550,13 @@ window.OpenLiveStream = (() => {
   function relayContainer(mime) { return /mp4/i.test(mime || '') ? 'mp4' : 'matroska'; }
   function relayAudioCodec(mime) { return /mp4a|aac/i.test(mime || '') ? 'aac' : 'opus'; }
 
+  function relayHeaderReady(bytes, mime) {
+    if (/mp4/i.test(mime || ''))
+      return bytes.length >= 8 && bytes[4] === 0x66 && bytes[5] === 0x74 &&
+        bytes[6] === 0x79 && bytes[7] === 0x70; // ftyp
+    return bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 &&
+      bytes[2] === 0xdf && bytes[3] === 0xa3; // EBML
+  }
   function relayMime(helper) {
     if (!window.MediaRecorder) return null;
     for (const m of RELAY_MIMES) {
@@ -1965,6 +2086,10 @@ window.OpenLiveStream = (() => {
         else void failRelay(snapshot.reason || 'the helper stopped unexpectedly', true);
         return;
       }
+      // Route recovery is a live helper session. Keep the same container and
+      // recorder; a new socket cannot resume a WebM stream without its header.
+      if (Array.isArray(msg.destinations)) session.destinations = msg.destinations;
+      if (msg.recording) session.recording = msg.recording;
       if (msg.error || msg.state === 'failed' || msg.state === 'ended')
         void failRelay(msg.error || msg.reason || 'the relay failed', true);
       else if (msg.state === 'stopped' && !session._stopping)
@@ -1973,11 +2098,11 @@ window.OpenLiveStream = (() => {
     };
     ws.onclose = () => {
       if (!session._stopping && session.state !== 'stopped' && session.state !== 'failed')
-        void failRelay(session.reason || 'the relay ingest socket closed unexpectedly', true);
+        void failRelay('The local streaming helper connection was lost. SHOWAVE is stopping this output safely. Restart Go Live after End is confirmed.', true);
     };
     ws.onerror = () => {
       if (!session._stopping && session.state !== 'stopped' && session.state !== 'failed')
-        void failRelay('the relay ingest socket failed', true);
+        void failRelay('The local streaming helper connection failed. SHOWAVE is stopping this output safely. Restart Go Live after End is confirmed.', true);
     };
 
     let rec;
@@ -1987,7 +2112,7 @@ window.OpenLiveStream = (() => {
     // this exact owned session instead of accumulating memory and latency.
     const helperQueue = Number(cap.limits && cap.limits.queueBytes);
     const helperCeiling = Number.isFinite(helperQueue) && helperQueue > 0
-      ? Math.min(32 * 1024 * 1024, helperQueue) : 32 * 1024 * 1024;
+      ? Math.min(64 * 1024 * 1024, helperQueue) : 64 * 1024 * 1024;
     const bitsPerSecond = Math.max(0, num(cfg.videoBitrate, 6000000)) +
       Math.max(0, num(cfg.audioBitrateBps, 160000));
     const queueLimit = Math.min(helperCeiling, Math.max(1024 * 1024, Math.ceil(bitsPerSecond * 5 / 8)));
@@ -1996,6 +2121,19 @@ window.OpenLiveStream = (() => {
     session.clientQueuedBytes = () => pendingBytes + Math.max(0, Number(ws.bufferedAmount) || 0);
     let writeChain = Promise.resolve();
     const pendingWrites = new Set();
+    let startupParts = [];
+    let startupBytes = 0;
+    let startupChecking = false;
+    let startupReady = false;
+    let startupCheckPromise = Promise.resolve();
+    const startupBufferLimit = Math.min(helperCeiling, 16 * 1024 * 1024);
+    const failIncompleteStartup = reason => {
+      const lost = startupBytes;
+      if (!lost) return;
+      startupParts = []; startupBytes = 0; startupChecking = false;
+      session.mediaTailLostBytes = (session.mediaTailLostBytes || 0) + lost;
+      session._finalIngestError = new Error(reason + ` ${lost} startup media bytes were not sent.`);
+    };
     const markTailLost = (entry, reason) => {
       if (entry.sent || entry.lost) return;
       entry.lost = true;
@@ -2010,13 +2148,13 @@ window.OpenLiveStream = (() => {
     // retain that evidence and must never retransmit into another session.
     session._markPendingTailLoss = () => pendingWrites.forEach(entry =>
       markTailLost(entry, 'The ingest socket closed before the queued media was sent.'));
-    const onRecorderData = ev => {
-      if (!ev.data || !ev.data.size || failureCleanupStarted) return;
+    const queueRecorderData = data => {
+      if (!data || !data.size || failureCleanupStarted) return;
       if (!session.encoderReadyAt && !session._stopping) {
         session.encoderReadyAt = Date.now();
         session._finishEncoderStartup?.();
       }
-      if (session.clientQueuedBytes() + ev.data.size > queueLimit) {
+      if (session.clientQueuedBytes() + data.size > queueLimit) {
         const error = new Error('The streaming output cannot keep up. Its media queue reached the bounded latency limit. Check the connection or choose a lower bitrate before restarting.');
         // Stop owns the final recorder chunk too. If that tail cannot be sent,
         // still finalize the exact helper, but never report a clean media End.
@@ -2024,15 +2162,15 @@ window.OpenLiveStream = (() => {
         else void failRelay(error, true);
         return;
       }
-      pendingBytes += ev.data.size;
-      const entry = { bytes:ev.data.size, sent:false, lost:false };
+      pendingBytes += data.size;
+      const entry = { bytes:data.size, sent:false, lost:false };
       pendingWrites.add(entry);
       writeChain = writeChain.then(async () => {
         if (entry.lost || failureCleanupStarted || ws.readyState !== WebSocket.OPEN) {
           markTailLost(entry, 'The ingest socket closed before the queued media was sent.');
           return;
         }
-        const buf = await ev.data.arrayBuffer();
+        const buf = await data.arrayBuffer();
         if (entry.lost || failureCleanupStarted || ws.readyState !== WebSocket.OPEN) {
           markTailLost(entry, 'The ingest socket closed before the queued media was sent.');
           return;
@@ -2041,12 +2179,44 @@ window.OpenLiveStream = (() => {
         entry.sent = true;
         session.bytesSent += buf.byteLength;
       }).finally(() => {
-        pendingBytes -= ev.data.size;
+        pendingBytes -= data.size;
         pendingWrites.delete(entry);
       }).catch(error => {
         const reason = new Error(`ingest write failed: ${error && error.message ? error.message : error}`);
         if (session._stopping) markTailLost(entry, reason.message);
         else void failRelay(reason, true);
+      });
+    };
+    const onRecorderData = ev => {
+      if (!ev.data || !ev.data.size || failureCleanupStarted) return;
+      if (startupReady) { queueRecorderData(ev.data); return; }
+      if (startupBytes + ev.data.size > startupBufferLimit) {
+        const error = new Error('The browser did not produce a valid media container header within the safe startup buffer. Check the programme source or choose a supported browser codec before restarting.');
+        if (session._stopping) failIncompleteStartup(error.message);
+        else void failRelay(error, true);
+        return;
+      }
+      startupParts.push(ev.data);
+      startupBytes += ev.data.size;
+      if (startupChecking || startupBytes < 8) return;
+      startupChecking = true;
+      const probe = new Blob(startupParts).slice(0, 8);
+      startupCheckPromise = probe.arrayBuffer().then(buffer => {
+        if (failureCleanupStarted) return;
+        if (!relayHeaderReady(new Uint8Array(buffer), mime)) {
+          const error = new Error('The browser recorder did not produce the declared media container header. SHOWAVE stopped before sending this output. Try a different supported browser codec.');
+          startupParts = []; startupBytes = 0; startupChecking = false;
+          if (session._stopping) session._finalIngestError = error;
+          else void failRelay(error, true);
+          return;
+        }
+        const initialMedia = new Blob(startupParts);
+        startupParts = []; startupBytes = 0; startupChecking = false; startupReady = true;
+        queueRecorderData(initialMedia);
+      }).catch(error => {
+        startupParts = []; startupBytes = 0; startupChecking = false;
+        if (session._stopping) session._finalIngestError = new Error('Could not inspect the browser media container header: ' + (error && error.message || error));
+        else void failRelay(new Error('Could not inspect the browser media container header: ' + (error && error.message || error)), true);
       });
     };
     session._drain = () => writeChain;
@@ -2066,7 +2236,11 @@ window.OpenLiveStream = (() => {
       let resolveRecorderStopped;
       session._recorderStopped = new Promise(resolve => {
         resolveRecorderStopped = resolve;
-        rec.onstop = () => { session._finishEncoderStartup?.(); writeChain.finally(resolve); };
+        rec.onstop = () => void startupCheckPromise.finally(() => {
+          if (!startupReady && startupBytes && session._stopping)
+            failIncompleteStartup('The relay ended before the initial media container header was complete.');
+          session._finishEncoderStartup?.(); writeChain.finally(resolve);
+        });
       });
       rec.onerror = ev => void failRelay(
         `MediaRecorder: ${(ev && ev.error && ev.error.message) || 'encoder error'}`, true);

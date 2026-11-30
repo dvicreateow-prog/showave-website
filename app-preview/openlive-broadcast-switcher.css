@@ -1,0 +1,92 @@
+/* SHOWAVE Broadcast switcher surface (broadcast-switcher-2026-11-15)
+   An M/E module drawn on SHOWAVE's tokens, so every interface design and both modes restyle the module. Tally colours
+   are fixed meanings and stay the same everywhere: Programme red with a white legend (5.0:1), Preview green with a
+   dark legend, transition style amber with a dark legend. Name strips are dark LCDs in both modes. Keyboard focus is a
+   white outline with an ember ring, never red, so focus can never be read as on air. No :has(), no animation. */
+.bsw{
+  --bsw-panel:var(--panel,#151517); --bsw-well:color-mix(in srgb,var(--panel,#151517) 70%,#000);
+  --bsw-cap:var(--btn,#2a2b30); --bsw-cap-hi:color-mix(in srgb,var(--btn,#2a2b30) 80%,#fff 8%);
+  --bsw-line:var(--line2,#2e2e33); --bsw-ink:var(--txt,#cfd0d4); --bsw-ink-hi:var(--txt-hi,#f2f3f5); --bsw-ink-dim:var(--txt-dim,#8e9097);
+  --bsw-r:var(--radius-sm,3px);
+  --bsw-pgm:#d8231f; --bsw-pgm-glow:rgba(242,56,44,.5); --bsw-pvw:#26c653; --bsw-amber:#f4ce3b; --bsw-dark:#0b0b0c;
+  --bsw-lcd:#060607; --bsw-lcd-ink:#e9e3c9; --bsw-lcd-amber:#f2a23a; --bsw-led:#2e2e33; --bsw-led-on:#f2382c; --bsw-ember:#e9733a;
+  position:relative; display:grid; grid-template-rows:auto minmax(0,1fr); width:100%; height:100%; min-height:0; overflow:hidden;
+  background:var(--bsw-panel); color:var(--bsw-ink); font-size:12px; user-select:none;
+}
+html[data-color-scheme="light"] .bsw{ --bsw-well:color-mix(in srgb,var(--panel,#e9e9ec) 88%,#000); --bsw-led:#a9abb2; }
+.bsw-plate{ display:flex; align-items:center; gap:12px; min-width:0; padding:5px 10px; border-bottom:1px solid var(--bsw-line); }
+.bsw-legend{ flex:0 0 auto; color:var(--bsw-ink-dim); font-size:10px; font-weight:800; letter-spacing:.18em; }
+.bsw-status{ min-width:0; color:var(--bsw-ink-dim); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bsw-body{ display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:12px; min-height:0; padding:10px; overflow:auto; }
+
+/* Buses */
+.bsw-buses{ display:flex; flex-direction:column; justify-content:center; gap:10px; min-width:0; padding:10px; border-radius:var(--bsw-r);
+  background:var(--bsw-well); box-shadow:inset 0 1px 3px rgba(0,0,0,.45); }
+.bsw-bus{ display:grid; grid-template-columns:62px minmax(0,1fr); align-items:center; gap:8px; min-width:0; }
+.bsw-bus-name{ color:var(--bsw-ink-dim); font-size:10px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; }
+.bsw-bus-pgm .bsw-bus-name{ color:color-mix(in srgb,var(--bsw-pgm) 70%,var(--bsw-ink)); }
+.bsw-bus-pvw .bsw-bus-name{ color:color-mix(in srgb,var(--bsw-pvw) 75%,var(--bsw-ink)); }
+.bsw-keys{ display:flex; gap:6px; min-width:0; overflow-x:auto; padding:3px 2px 5px; scrollbar-width:thin; }
+
+/* Keys */
+.bsw-key{ position:relative; box-sizing:border-box; margin:0; border:1px solid color-mix(in srgb,#000 55%,var(--bsw-line)); border-radius:var(--bsw-r);
+  background:linear-gradient(var(--bsw-cap-hi),var(--bsw-cap)); color:var(--bsw-ink-hi); font:inherit; font-weight:700; cursor:pointer;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 1px 0 rgba(0,0,0,.55); }
+.bsw-key:hover:not(:disabled){ filter:brightness(1.12); }
+.bsw-key:active:not(:disabled){ box-shadow:inset 0 1px 2px rgba(0,0,0,.7); transform:translateY(1px); }
+.bsw-key:focus-visible,.bsw-grip:focus-visible{ outline:1.5px solid #fff; outline-offset:1px; box-shadow:0 0 0 3.5px var(--bsw-ember); }
+.bsw-key:disabled{ opacity:.42; cursor:default; }
+/* Keys grow to fill the bus when there is room and keep 78 px (then scroll) when there are many scenes: no limit,
+   no truncated list. */
+.bsw-source{ flex:1 0 78px; max-width:140px; display:grid; grid-template-rows:22px 44px; padding:0; overflow:hidden; text-align:center; }
+.bsw-name{ display:block; padding:0 6px; line-height:22px; font-size:11px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bsw-lcd{ background:var(--bsw-lcd); color:var(--bsw-lcd-ink); font-family:"Cascadia Mono","Consolas",ui-monospace,monospace; font-variant-numeric:tabular-nums; }
+.bsw-cap{ display:grid; place-items:center; font-size:14px; font-weight:800; }
+.bsw-bus-pgm .bsw-source:not(.is-lit) .bsw-cap{ background:color-mix(in srgb,var(--bsw-pgm) 14%,transparent); }
+.bsw-bus-pvw .bsw-source:not(.is-lit) .bsw-cap{ background:color-mix(in srgb,var(--bsw-pvw) 12%,transparent); }
+.bsw-bus-pvw .bsw-source.is-lit .bsw-cap{ background:var(--bsw-pvw); color:var(--bsw-dark); }
+.bsw-source.is-onair .bsw-cap{ background:var(--bsw-pgm) !important; color:#fff !important; }
+.bsw-source.is-onair{ border-color:var(--bsw-pgm); box-shadow:0 0 10px var(--bsw-pgm-glow),inset 0 1px 0 rgba(255,255,255,.07); }
+.bsw-bus-pvw .bsw-source.is-lit:not(.is-onair){ border-color:var(--bsw-pvw); }
+
+/* Transition block */
+.bsw-trans{ display:flex; flex-direction:column; gap:8px; justify-content:center; min-width:176px; padding:10px; border-radius:var(--bsw-r);
+  background:var(--bsw-well); box-shadow:inset 0 1px 3px rgba(0,0,0,.45); }
+.bsw-box{ display:flex; flex-direction:column; gap:5px; }
+.bsw-box-name{ color:var(--bsw-ink-dim); font-size:10px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; }
+.bsw-style-keys{ display:flex; gap:5px; flex-wrap:wrap; }
+.bsw-style{ min-width:58px; height:28px; padding:0 8px; font-size:11px; letter-spacing:.06em; }
+.bsw-style.is-lit{ background:var(--bsw-amber); color:var(--bsw-dark); border-color:color-mix(in srgb,var(--bsw-amber) 60%,#000); }
+.bsw-rate{ display:flex; align-items:center; gap:5px; }
+.bsw-key-small{ width:28px; height:28px; padding:0; font-size:14px; }
+.bsw-rate-lcd{ flex:1 1 auto; height:28px; display:grid; place-items:center; border-radius:var(--bsw-r); color:var(--bsw-lcd-amber); font-size:13px;
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.8); }
+.bsw-actions{ display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:2px; }
+.bsw-key-action{ height:44px; font-size:13px; font-weight:800; letter-spacing:.1em; }
+.bsw-cut.is-flash{ background:#fff; color:var(--bsw-dark); }
+.bsw-auto.is-onair{ background:var(--bsw-pgm); color:#fff; border-color:var(--bsw-pgm); box-shadow:0 0 10px var(--bsw-pgm-glow); }
+
+/* T-bar: a groove, a chunky grip and an LED ladder that fills red as the transition runs. */
+.bsw-tbar{ display:grid; grid-template-rows:auto minmax(0,1fr) auto; justify-items:center; gap:4px; min-height:0; padding:8px 12px; border-radius:var(--bsw-r);
+  background:var(--bsw-well); box-shadow:inset 0 1px 3px rgba(0,0,0,.45); }
+.bsw-tbar-end{ color:var(--bsw-ink-dim); font-size:10px; font-weight:800; letter-spacing:.14em; }
+.bsw-tbar-row{ display:flex; gap:8px; height:100%; min-height:120px; }
+.bsw-ladder{ display:flex; flex-direction:column; gap:2px; width:8px; padding:11px 0; }
+.bsw-ladder i{ flex:1 1 0; min-height:2px; border-radius:1px; background:var(--bsw-led); }
+.bsw-ladder i.is-on{ background:var(--bsw-led-on); box-shadow:0 0 4px var(--bsw-pgm-glow); }
+.bsw-slot{ position:relative; width:60px; height:100%; touch-action:none; cursor:ns-resize; }
+.bsw-slot::before{ content:''; position:absolute; left:50%; top:4px; bottom:4px; width:10px; margin-left:-5px; border-radius:5px;
+  background:#000; box-shadow:inset 0 0 0 1px #34343a; }
+.bsw-slot.is-disabled{ cursor:default; opacity:.5; }
+.bsw-grip{ position:absolute; left:2px; top:0; width:56px; height:22px; border-radius:4px; outline:none;
+  background:linear-gradient(#4a4a51,#2a2a2f); box-shadow:0 2px 4px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.18); }
+.bsw-grip::after{ content:''; position:absolute; left:6px; right:6px; top:50%; height:2px; margin-top:-1px; background:var(--bsw-ember); border-radius:1px; }
+.bsw-grip.is-dragging{ background:linear-gradient(#55555d,#303036); }
+
+.bsw-empty{ position:absolute; inset:0; display:grid; place-items:center; padding:20px; color:var(--bsw-ink-dim); text-align:center; background:var(--bsw-panel); }
+.bsw-empty[hidden]{ display:none; }
+.bsw.is-busy .bsw-key-action{ cursor:progress; }
+@media (forced-colors:active){
+  .bsw-source.is-lit .bsw-cap,.bsw-style.is-lit,.bsw-auto.is-onair{ forced-color-adjust:none; }
+  .bsw-key{ border:1px solid ButtonText; }
+}

@@ -4,13 +4,13 @@
 (function websitePreviewBoundary(global) {
   'use strict';
   if (global.OpenLiveWebsitePreview) return;
-  const routes = Object.freeze({live:'live.html',broadcast:'broadcast.html',map:'advanced-output.html',grid:'grid-tool.html',gsl5:'gsl5.html',timeline:'timeline.html',forge:'wire.html',chaser:'chaser.html',encode:'alley.html'});
+  const routes = Object.freeze({live:'live.html',broadcast:'broadcast.html',map:'advanced-output.html',grid:'grid-tool.html',stage:'stage.html',signing:'signing.html',gsl5:'gsl5.html',timeline:'timeline.html',forge:'wire.html',chaser:'chaser.html',encode:'alley.html'});
   const parameters = new URLSearchParams(global.location.search);
   const currentFile = global.location.pathname.split('/').pop();
   const requested = parameters.get('workspace');
   const previewToken = parameters.get('previewToken') || '';
   const workspace = routes[requested] ? requested : Object.keys(routes).find(key => routes[key] === currentFile) || 'live';
-  const status = { workspace, version:'0.1.0-preview.16', limitedActions:true, source:'actual-installed-frontend', blocked:0 };
+  const status = { workspace, version:'0.1.0-preview.24', limitedActions:true, source:'actual-installed-frontend', blocked:0 };
   // A direct top-level request must never run this package outside its sandbox.
   if (global.parent === global || global.origin !== 'null') {
     global.stop();
@@ -54,6 +54,11 @@
     try { url=new URL(typeof input==='string'||input instanceof URL ? input : input.url,global.location.href); } catch (_) { throw denial(); }
     const prefix=new URL('.',global.location.href).pathname;
     const relative=url.pathname.startsWith(prefix) ? decodeURIComponent(url.pathname.slice(prefix.length)) : '';
+    if (url.origin===global.location.origin && Object.hasOwn(global.showavePreviewVenue || {},relative)) {
+      const entry=global.showavePreviewVenue[relative];
+      return relative.endsWith('.glb') ? new Response(Uint8Array.from(atob(entry),c=>c.charCodeAt(0))) :
+        new Response(entry,{headers:{'Content-Type':'application/json'}});
+    }
     const content=global.__SHOWAVE_PREVIEW_DATA__?.[relative];
     if (url.origin===global.location.origin && typeof content==='string') return new Response(content,{status:200,headers:{'Content-Type':relative.endsWith('.json')?'application/json':relative.endsWith('.svg')?'image/svg+xml':'application/xml'}});
     return new Response(JSON.stringify({ok:false,available:false,connected:false,enabled:false,active:false,error:'Unavailable in website preview',reason:'Website preview has no production backend.'}),{status:503,headers:{'Content-Type':'application/json'}});
@@ -67,7 +72,7 @@
   define(global,'webkitRTCPeerConnection',global.RTCPeerConnection);
   define(global,'AudioContext',class {constructor(){throw denial();}});define(global,'webkitAudioContext',global.AudioContext);
   define(global,'OfflineAudioContext',class {constructor(){throw denial();}});define(global,'webkitOfflineAudioContext',global.OfflineAudioContext);
-  if(global.HTMLMediaElement?.prototype.play)define(global.HTMLMediaElement.prototype,'play',function(){this.muted=true;this.volume=0;return Promise.reject(denial());});
+  if(global.HTMLMediaElement?.prototype.play){const play=global.HTMLMediaElement.prototype.play;define(global.HTMLMediaElement.prototype,'play',function(){if(this.id==='deskAudio' && typeof global.showaveDinnerAudio==='string' && this.src===global.showaveDinnerAudio)return play.call(this);this.muted=true;this.volume=0;return Promise.reject(denial());});}
   define(global,'Worker',class {constructor(){throw denial();}}); define(global,'SharedWorker',global.Worker);
   define(global,'XMLHttpRequest',class extends EventTarget {open(){throw denial();}send(){throw denial();}abort(){}setRequestHeader(){}});
   for (const name of ['showOpenFilePicker','showSaveFilePicker','showDirectoryPicker','getScreenDetails']) define(global,name,reject);

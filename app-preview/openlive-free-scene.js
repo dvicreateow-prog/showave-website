@@ -129,6 +129,7 @@ window.OpenLiveFreeScene=(()=>{
   }
   function mount({studio,root,stage,getScene,enabled,add,openSources,openMediaControls,editSource,editPart,editContent,editTransform,canTransform,onChange,onSelection,externalInspector=false,inspectSelection,mediaTarget,gesturesEnabled=()=>true}){
     let selected=null,signature='',owner=null,drag=null,itemDrag=null,transformOpen=false,menu=null,itemModal=null,transformInputs=null,transformOwner=null,playerRefresh=null,playerDispose=null,healthRefresh=null,mediaBus='preview',presentBus='preview',presentProgrammeId=null,sizeBusy=false,destroyed=false;
+    let groupMode=false,groupOwner=null,groupOperation=null,groupMessage='';const groupKeys=new Set(),groupSlots=new Map();
     const transformHintId='bc-source-transform-hint-'+(++nextTransformHint);
     const doc=root.ownerDocument,overlay=doc.createElement('div');overlay.className='bc-free-handles';stage.appendChild(overlay);
     const make=(tag,parent,text,cls)=>{const node=doc.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;parent.appendChild(node);return node;};
@@ -145,11 +146,61 @@ window.OpenLiveFreeScene=(()=>{
     // controls and paint inclusion without serializing those bytes every frame.
     const sourceSlot=row=>row?.boundSlot||row?.slot;
     const sourceFor=row=>sourceSlot(row)&&studio.sources.get(sourceSlot(row).sourceId)||row?.boundSource||null;
+    function groupRowReason(scene,row){
+      if(!row.slot||row.boundSlot||scene.fullTemplateId||scene.svgPartsMode==='parts-only')return 'Only video sources placed directly in this scene can be grouped.';
+      const source=sourceFor(row),file=source?._sourceFile||source?._sourceConfig?.file||source?.config?.file;
+      if(row.slot.locked)return 'Unlock this video before grouping it.';
+      if(source?.sourceType!=='media'||source.audioOnly||source.kind!=='video')return 'Choose video files; live inputs and other source types stay separate.';
+      if(!file||typeof file.arrayBuffer!=='function'||typeof file.name!=='string')return 'Reconnect this video file before grouping it.';
+      if(['disconnected','missing','failed','error'].includes(sourceHealth(source)?.state))return 'Reconnect this video before grouping it.';
+      if((source.transport?.details?.()?.direction||source.config?.direction||'forward')!=='forward')return 'Set this video to Forward playback before grouping it.';
+      return '';
+    }
+    function groupRows(scene){return contents(scene).filter(row=>groupKeys.has(row.key)).reverse();}
+    function groupEligibility(scene){
+      const rows=groupRows(scene);if(rows.length<2)return {ok:false,why:'Select at least two video files.'};
+      for(const row of rows){const why=groupRowReason(scene,row);if(why)return {ok:false,why};}
+      if(typeof studio.canGroupSceneVideos==='function'){
+        const result=studio.canGroupSceneVideos(scene.id,rows.map(row=>row.index));
+        if(result===false)return {ok:false,why:'These videos cannot be grouped.'};
+        if(result&&typeof result==='object')return result;
+      }
+      return {ok:true};
+    }
+    function clearGrouping(){groupOperation?.abort.abort();groupOperation=null;groupMode=false;groupOwner=null;groupKeys.clear();groupSlots.clear();groupMessage='';}
+    function cancelGrouping(){clearGrouping();signature='';refresh();root.querySelector('.bc-source-select-videos')?.focus();}
+    function toggleGroupRow(scene,row){
+      if(groupOperation||!current(scene)||!enabled()||groupRowReason(scene,row))return;
+      if(groupKeys.has(row.key)){groupKeys.delete(row.key);groupSlots.delete(row.key);}else{groupKeys.add(row.key);groupSlots.set(row.key,row.slot);}
+      groupMessage='';signature='';refresh();
+    }
+    async function groupSelectedVideos(scene){
+      if(groupOperation)return;editable(scene);const eligibility=groupEligibility(scene);if(!eligibility.ok)throw Error(eligibility.why);
+      const rows=groupRows(scene),records=rows.map(row=>({key:row.key,index:row.index,slot:row.slot,source:sourceFor(row)}));
+      const operation={scene,abort:new AbortController()};groupOperation=operation;groupMessage='Preparing and saving video playlist…';signature='';refresh();
+      const isCurrent=()=>groupOperation===operation&&!operation.abort.signal.aborted&&current(scene)&&enabled()&&records.every(record=>{
+        const row=contents(scene).find(row=>row.key===record.key);return row?.slot===record.slot&&row.index===record.index&&sourceFor(row)===record.source;
+      });
+      try{
+        const result=await studio.groupSceneVideos(scene.id,records.map(record=>record.index),{isCurrent,signal:operation.abort.signal,onProgress:value=>{
+          if(groupOperation!==operation)return;
+          groupMessage=typeof value==='string'?value:value?.message||('Preparing video playlist'+(value?.total?' · '+(value.completed||0)+'/'+value.total:'')+'…');
+          const status=root.querySelector('.bc-source-group-status');if(status)status.textContent=groupMessage;
+        }});
+        if(groupOperation!==operation)return;
+        groupOperation=null;groupMode=false;groupOwner=null;groupKeys.clear();groupSlots.clear();groupMessage='';
+        const index=Number.isInteger(result?.index)?result.index:scene.slots?.findIndex(slot=>slot.sourceId===(result?.sourceId||result?.source?.id));
+        selected=index>=0?'source:'+index:null;changed();tell('Videos grouped into a saved playlist.');root.querySelector('.bc-source-row.selected .bc-source-name')?.focus();
+      }catch(error){
+        if(groupOperation!==operation)return;groupOperation=null;groupMessage=error.message||String(error);signature='';refresh();root.querySelector('.bc-source-group-submit')?.focus();
+      }
+    }
     function rowStamp(row){return JSON.stringify([row.key,row.kind,row.label,row.hidden,row.locked,row.included,row.why,row.boundHidden,row.boundLabel,row.type,row.index,row.templateId,row.componentId,row.assetId,row.sourceId,
       itemIdentity(row.slot),itemIdentity(row.boundSlot),itemIdentity(row.part),itemIdentity(row.widget),itemIdentity(row.overlay),itemIdentity(row.component),
       row.asset?.id,row.asset?.name,row.info?.state,row.info?.error,row.slot,row.boundSlot,row.part?.style,row.part?.creative,row.part?.locked,row.widget,
       row.overlay&&[row.overlay.on,!!row.overlay.dataUrl,row.overlay.corner,row.overlay.line1,row.overlay.line2,row.overlay.endsAt]]);}
     function editable(scene,row){
+      if(groupOperation)throw Error('Wait for grouping to finish, or cancel it first.');
       if(!enabled()||!current(scene))throw Error('The editing scene changed.');
       const live=row&&contents(scene).find(r=>r.key===row.key);
       if(row&&(!live||live.slot!==row.slot||live.boundSlot!==row.boundSlot||live.part!==row.part||live.widget!==row.widget||live.overlay!==row.overlay||live.component!==row.component||rowStamp(live)!==rowStamp(row)))throw Error('The source item changed. Select it again.');
@@ -182,6 +233,9 @@ window.OpenLiveFreeScene=(()=>{
     function sourceHealth(source){return studio.sourceStatus(source);}
     function sourceHealthStamp(source){
       const health=sourceHealth(source);
+      // Clip changes keep the same playlist and controls; paint live health separately.
+      if(source?.sourceType==='video-slideshow'&&source.el&&source.transport&&source.transport.state?.()!=='Released')
+        return {ok:true,state:'playlist',element:itemIdentity(source.el),transport:itemIdentity(source.transport)};
       if(source?.sourceType==='media'&&source.transport&&source.el&&!source.el.srcObject){
         // Keep controls and analysis leases mounted through retained loop/reverse
         // frames. The real health is painted separately; errors and sources that
@@ -291,6 +345,10 @@ window.OpenLiveFreeScene=(()=>{
       for(const [value,text,description] of autoSizeModes){
         const item=button(menu,text,()=>{closeMenu();return applyAutoSize(scene,row,source,value);});item.setAttribute('role','menuitemradio');item.setAttribute('aria-checked',String(value===mode));item.title=description;
       }
+      // The row's Auto Size key also offers the two whole-canvas steps, so they sit where sizing is chosen.
+      if(movable(scene,row)&&row.slot)for(const [text,step,reason,title,kind] of [['Fit canvas',fitCanvas,fitCanvasReason,fitCanvasTitle,'fit'],['Fill canvas',fillCanvas,fillCanvasReason,fillCanvasTitle,'fill']]){
+        const why=reason(scene,row),item=button(menu,text,()=>{closeMenu();return step(scene,row);});item.setAttribute('role','menuitem');item.classList.add('bc-source-autosize-canvas','bc-source-autosize-'+kind);item.disabled=!!why;item.title=why||title;
+      }
       const reset=button(menu,movable(scene,row)&&row.slot?'Reset transform':'Reset picture sizing',()=>{closeMenu();return applyAutoSize(scene,row,source,'reset');});reset.setAttribute('role','menuitem');reset.classList.add('bc-source-autosize-reset');reset.title='Return Auto Size to Fit. Input selection, styling and native frame artwork are kept.';
       menu.style.left=Math.max(4,Math.min(bounds.left,doc.documentElement.clientWidth-menu.offsetWidth-4))+'px';
       menu.style.top=Math.max(4,Math.min(bounds.bottom,doc.documentElement.clientHeight-menu.offsetHeight-4))+'px';
@@ -302,6 +360,68 @@ window.OpenLiveFreeScene=(()=>{
         items[event.key==='Home'?0:event.key==='End'?items.length-1:(index+(event.key==='ArrowDown'?1:-1)+items.length)%items.length]?.focus();
       });
       menu.querySelector('[aria-checked="true"]')?.focus();doc.addEventListener('pointerdown',dismissMenu);
+    }
+    // Fill canvas (2026-11-10): one step that makes the selected source cover the whole canvas. It sets the source's box
+    // to the full canvas and Auto Size to Fill, so the picture keeps its proportions and any excess is cropped. Auto Size
+    // alone only changes how the picture sits inside the box the source already has.
+    const fillCanvasTitle='Fill the canvas with this source · proportions kept, excess cropped';
+    function fillCanvasReason(scene,row){
+      return !row?'Select a source to fill the canvas.':
+        !(movable(scene,row)&&row.slot)?'Fill canvas works for a source on a Free canvas. Use Arrange for this scene’s layout.':autoSizeReason(scene,row);
+    }
+    async function fillCanvas(scene,row){
+      editable(scene,row);const slot=sourceSlot(row),source=studio.sources.get(slot?.sourceId);
+      if(selected!==row.key)throw Error('The selected source changed. Select it again.');
+      const why=fillCanvasReason(scene,row);if(why)throw Error(why);
+      const full=studio.freeTransform({x:0,y:0,w:1,h:1,rotation:0}),rect=studio.sourceRectNormalized(scene,row.index);
+      if(outputFit(scene,row)==='cover'&&Object.keys(full).every(key=>rect[key]===full[key])){tell('This source already fills the canvas.');return;}
+      sizeBusy=true;let message='';
+      try{
+        const guard=()=>current(scene)&&enabled()&&selected===row.key&&studio.sources.get(sourceSlot(row)?.sourceId)===source&&!source.audioOnly;
+        await studio.editCreativeLayer(scene.id,row.key,{transform:full,outputFit:'cover'},{expected:slot,isCurrent:guard});
+        message='Filled the canvas. Proportions are kept and any excess is cropped; Undo brings back the earlier size.';
+      }finally{sizeBusy=false;changed();if(message)tell(message);}
+    }
+    // Fit canvas (2026-11-10): the counterpart of Fill canvas. One undoable step sets the selected source's box to the
+    // whole canvas and Auto Size to Fit, so the entire picture shows with its proportions kept and bars where the
+    // shapes differ. Auto Size alone only changes how the picture sits inside the box the source already has.
+    const fitCanvasTitle='Fit the whole source inside the canvas · proportions kept, bars where needed';
+    function fitCanvasReason(scene,row){
+      return !row?'Select a source to fit to the canvas.':
+        !(movable(scene,row)&&row.slot)?'Fit canvas works for a source on a Free canvas. Use Arrange for this scene’s layout.':autoSizeReason(scene,row);
+    }
+    async function fitCanvas(scene,row){
+      editable(scene,row);const slot=sourceSlot(row),source=studio.sources.get(slot?.sourceId);
+      if(selected!==row.key)throw Error('The selected source changed. Select it again.');
+      const why=fitCanvasReason(scene,row);if(why)throw Error(why);
+      const full=studio.freeTransform({x:0,y:0,w:1,h:1,rotation:0}),rect=studio.sourceRectNormalized(scene,row.index);
+      if(outputFit(scene,row)==='contain'&&Object.keys(full).every(key=>rect[key]===full[key])){tell('This source already fits the canvas.');return;}
+      sizeBusy=true;let message='';
+      try{
+        const guard=()=>current(scene)&&enabled()&&selected===row.key&&studio.sources.get(sourceSlot(row)?.sourceId)===source&&!source.audioOnly;
+        await studio.editCreativeLayer(scene.id,row.key,{transform:full,outputFit:'contain'},{expected:slot,isCurrent:guard});
+        message='Fitted to the canvas. The whole picture shows with its proportions kept; Undo brings back the earlier size.';
+      }finally{sizeBusy=false;changed();if(message)tell(message);}
+    }
+    // The docked Sources key column shows every key. When the dock is too short for one column it adds columns,
+    // instead of hiding keys below a scroll edge that has no scrollbar.
+    let sourceToolbarObserver=null;
+    function fitSourceToolbar(toolbar){
+      const view=doc.defaultView;if(!view||!toolbar.closest('.bc-layer-docks'))return;
+      const layout=()=>{
+        if(!toolbar.isConnected){sourceToolbarObserver?.disconnect();return;}
+        const keys=[...toolbar.children].filter(node=>node.tagName==='BUTTON'&&!node.hidden),first=keys[0];
+        if(!first||!toolbar.clientHeight)return;
+        const style=view.getComputedStyle(toolbar),gap=parseFloat(style.rowGap)||0,size=first.getBoundingClientRect().height||20;
+        const space=toolbar.clientHeight-(parseFloat(style.paddingTop)||0)-(parseFloat(style.paddingBottom)||0);
+        if(space<size)return;
+        const fit=Math.max(1,Math.floor((space+gap)/(size+gap))),columns=Math.ceil(keys.length/fit),rows=Math.ceil(keys.length/columns);
+        if(toolbar.style.getPropertyValue('--source-tool-rows')!==String(rows))toolbar.style.setProperty('--source-tool-rows',String(rows));
+        if(toolbar.dataset.columns!==String(columns))toolbar.dataset.columns=String(columns);
+      };
+      sourceToolbarObserver?.disconnect();
+      if(typeof view.ResizeObserver==='function'){sourceToolbarObserver=new view.ResizeObserver(layout);sourceToolbarObserver.observe(toolbar);}
+      layout();
     }
     const removable=(scene,row)=>!!row&&!!capabilities(scene,row)?.remove;
     function requireRemoval(scene,row){
@@ -368,6 +488,8 @@ window.OpenLiveFreeScene=(()=>{
       }
       if(removable(scene,row)){const why=rowControlReason(scene,row,'remove'),remove=addItem('Remove from scene',()=>itemDialog(scene,row,'remove'),!!why);if(why)remove.title=why;}
       if(caps.autosize){const why=autoSizeReason(scene,row),size=addItem('Auto Size',()=>autoSizeMenu(scene,row,[...root.querySelectorAll('.bc-source-autosize')].find(node=>node.getAttribute('data-layer-key')===row.key)||anchor),!!why);size.title=why||'Fit, Fill, Stretch or keep native picture size';}
+      if(movable(scene,row)&&row.slot){const why=fitCanvasReason(scene,row),fit=addItem('Fit canvas',()=>fitCanvas(scene,row),!!why);fit.title=why||fitCanvasTitle;}
+      if(movable(scene,row)&&row.slot){const why=fillCanvasReason(scene,row),fill=addItem('Fill canvas',()=>fillCanvas(scene,row),!!why);fill.title=why||fillCanvasTitle;}
       const transform=transformInfo(scene,row);if(transform.mode){const control=addItem('Edit transform',()=>openTransform(scene,row),!!transform.why);control.title=transform.why||'Edit this item’s placement in Preview.';}
       if(!menu.children.length)make('p',menu,'This item keeps its scene paint order.');
       menu.style.left=Math.max(4,Math.min(x,doc.documentElement.clientWidth-menu.offsetWidth-4))+'px';
@@ -398,7 +520,7 @@ window.OpenLiveFreeScene=(()=>{
       return {rect:studio.sourceRectNormalized(scene,row.index),locked:!!row.slot.locked,hidden:!!row.slot.hidden,editable:true};
     }
     function canGesture(scene,row,info=visualBounds(scene,row)){
-      return enabled()&&gesturesEnabled()&&movable(scene,row)&&!!info?.editable&&!info.locked&&!info.hidden&&(!row.slot||sourceHealth(studio.sources.get(row.slot.sourceId)).ok);
+      return !groupMode&&enabled()&&gesturesEnabled()&&movable(scene,row)&&!!info?.editable&&!info.locked&&!info.hidden&&(!row.slot||sourceHealth(studio.sources.get(row.slot.sourceId)).ok);
     }
     function validDrag(d){
       try{editable(d.scene,d.row);return selected===d.row.key&&canGesture(d.scene,d.row);}catch(_){return false;}
@@ -495,20 +617,23 @@ window.OpenLiveFreeScene=(()=>{
     const cancelPointer=event=>{if(drag&&event.pointerId===drag.pointer)cancel();};
     stage.addEventListener('pointerup',finishPointer);
     stage.addEventListener('pointercancel',cancelPointer);stage.addEventListener('lostpointercapture',cancelPointer);
-    const escape=event=>{if(event.key==='Escape'&&menu){event.preventDefault();closeMenu();root.querySelector('.bc-source-row.selected .bc-source-name')?.focus();}if(event.key==='Escape'&&drag){event.preventDefault();cancel();}if(event.key==='Escape'&&itemDrag){clearItemDrag();signature='';refresh();}};doc.addEventListener('keydown',escape);
+    const escape=event=>{if(event.key==='Escape'&&groupMode){event.preventDefault();cancelGrouping();return;}if(event.key==='Escape'&&menu){event.preventDefault();closeMenu();root.querySelector('.bc-source-row.selected .bc-source-name')?.focus();}if(event.key==='Escape'&&drag){event.preventDefault();cancel();}if(event.key==='Escape'&&itemDrag){clearItemDrag();signature='';refresh();}};doc.addEventListener('keydown',escape);
     function refresh(){
       if(destroyed)return;
       const scene=getScene(),free=freeCanvas(scene);
-      root.hidden=!scene;overlay.hidden=!scene||!enabled();
+      if(groupMode&&(groupOwner!==scene||!enabled()))clearGrouping();
+      root.hidden=!scene;overlay.hidden=!scene||!enabled()||groupMode;
       if(drag){if(!validDrag(drag))cancel();else return;}
       if(itemDrag){if(!validItemDrag(scene))clearItemDrag();else{healthRefresh?.();playerRefresh?.();return;}}
       if(!scene){playerDispose?.();playerDispose=null;playerRefresh=null;healthRefresh=null;owner=null;signature='';transformInputs=null;transformOwner=null;root.replaceChildren();overlay.replaceChildren();if(mediaTarget){mediaTarget.replaceChildren();mediaTarget.hidden=true;}onSelection?.(null);return;}
       const layers=contents(scene),stack=free?studio.freeLayers(scene):[];
-      const sig=JSON.stringify([scene.id,scene.name,scene.layout,scene.fullTemplateId,scene.sourceWorkflow,scene.freeOrder,layers.map(rowStamp),studio.sceneContentHistory?.(scene.id),selected,enabled(),gesturesEnabled(),mediaBus,studio.programmeMedia?.(sourceSlot(layers.find(row=>row.key===selected))?.sourceId)?._programmeGeneration,Array.from(studio.sources.values(),s=>[s.id,itemIdentity(s),s.label,s.sourceType,!!s.config,sourceHealthStamp(s)])]);
+      if(groupMode&&!groupOperation)for(const key of groupKeys){const row=layers.find(row=>row.key===key);if(!row||row.slot!==groupSlots.get(key)||groupRowReason(scene,row)){groupKeys.delete(key);groupSlots.delete(key);}}
+      const groupingEligibility=groupMode?groupEligibility(scene):null,groupingReasons=typeof studio.groupSceneVideos==='function'?layers.map(row=>groupRowReason(scene,row)):null;
+      const sig=JSON.stringify([scene.id,scene.name,scene.layout,scene.fullTemplateId,scene.sourceWorkflow,scene.freeOrder,layers.map(rowStamp),studio.sceneContentHistory?.(scene.id),selected,enabled(),gesturesEnabled(),mediaBus,groupMode,[...groupKeys],!!groupOperation,groupMessage,groupingEligibility,groupingReasons,studio.programmeMedia?.(sourceSlot(layers.find(row=>row.key===selected))?.sourceId)?._programmeGeneration,Array.from(studio.sources.values(),s=>[s.id,itemIdentity(s),s.label,s.sourceType,!!s.config,sourceHealthStamp(s)])]);
       const scrollTop=owner===scene?(root.querySelector('.bc-free-list')?.scrollTop||0):0;
       if(sig===signature){healthRefresh?.();playerRefresh?.();return;}playerDispose?.();playerDispose=null;playerRefresh=null;healthRefresh=null;signature=sig;if(owner!==scene){owner=scene;selected=null;transformOpen=false;closeMenu();if(itemModal){itemModal.remove();itemModal=null;}}
       const focused=(root.contains(doc.activeElement)||overlay.contains(doc.activeElement))?doc.activeElement.getAttribute('aria-label'):null;
-      const choice=layers.find(row=>row.key===selected),choiceMovable=movable(scene,choice),obs=scene.sourceWorkflow==='obs';
+      const choice=groupMode?null:layers.find(row=>row.key===selected),choiceMovable=movable(scene,choice),obs=scene.sourceWorkflow==='obs';
       const inline=!externalInspector&&transformOpen&&choiceMovable&&!!choice?.slot,pose=inline?JSON.stringify(studio.sourceRectNormalized(scene,choice.index)):null;
       const draft=inline&&transformInputs&&transformOwner?.scene===scene&&transformOwner.key===choice.key&&
         transformOwner.slot===choice.slot&&transformOwner.sourceId===choice.slot.sourceId&&transformOwner.pose===pose?
@@ -516,13 +641,28 @@ window.OpenLiveFreeScene=(()=>{
       transformInputs=null;transformOwner=null;
       onSelection?.(choice?{scene,key:selected,row:choice}:null);
       root.classList.add('bc-obs-dock');root.classList.toggle('bc-obs-transform-open',inline);
+      root.classList.toggle('bc-source-grouping',groupMode);
       root.setAttribute('aria-label','Sources · '+scene.name);
       root.replaceChildren();overlay.replaceChildren();
       if(mediaTarget){mediaTarget.replaceChildren();mediaTarget.hidden=true;}
       const head=make('header',root,undefined,'bc-free-head mon-head');make('strong',head,'Sources');
       head.title='Top = front · Preview only';
       make('span',head,scene.name+' · '+layers.length+' items');
-      const content=make('div',root,undefined,'bc-free-content'),list=make('div',content,undefined,'bc-free-list');list.setAttribute('aria-label','Scene source and overlay stack');
+      if(typeof studio.groupSceneVideos==='function'&&!groupMode){
+        const selectVideos=button(head,'Select videos',()=>{editable(scene);groupMode=true;groupOwner=scene;groupKeys.clear();groupSlots.clear();groupMessage='';closeMenu();clearItemDrag();cancel();signature='';refresh();root.querySelector('.bc-source-group-check:not(:disabled)')?.focus();});
+        selectVideos.classList.add('bc-source-select-videos');selectVideos.setAttribute('aria-label','Select videos to group into a playlist');
+        selectVideos.disabled=!enabled()||layers.filter(row=>!groupRowReason(scene,row)).length<2;
+        selectVideos.title=selectVideos.disabled?'Add or reconnect at least two unlocked video files in this scene.':'Choose existing video sources and combine them into one playlist.';
+      }
+      const content=make('div',root,undefined,'bc-free-content');
+      if(groupMode){
+        const grouping=make('div',content,undefined,'bc-source-group-bar'),actions=make('div',grouping,undefined,'bc-source-group-actions'),eligibility=groupingEligibility;
+        const submit=button(actions,groupOperation?'Grouping…':'Group videos ('+groupKeys.size+')',()=>groupSelectedVideos(scene));submit.classList.add('bc-source-group-submit');submit.setAttribute('aria-label','Group selected videos into a playlist');submit.disabled=!!groupOperation||!eligibility.ok;submit.title=eligibility.why||'Replace the selected video sources with one saved playlist in Preview.';
+        const cancelGroup=button(actions,'Cancel',cancelGrouping);cancelGroup.classList.add('bc-source-group-cancel');cancelGroup.setAttribute('aria-label','Cancel grouping videos');
+        make('p',grouping,'Select two or more video files. Uses the first video’s position. Playback follows top-to-bottom order.','bc-source-group-help');
+        const status=make('p',grouping,groupMessage,'bc-source-group-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+      }
+      const list=make('div',content,undefined,'bc-free-list');list.setAttribute('aria-label','Scene source and overlay stack');
       const healthPainters=[];healthRefresh=()=>{for(const paint of healthPainters)paint();};
       if(!layers.length)make('p',list,'This scene is empty. Add a source or artwork to begin.','bc-source-empty');
       for(const row of [...layers].reverse()){
@@ -532,12 +672,15 @@ window.OpenLiveFreeScene=(()=>{
         const health=slot?sourceHealth(source):row.boundSource?sourceHealth(row.boundSource):null;
         const hidden=row.hidden??row.slot?.hidden,statusLabel=hidden?'Hidden':row.boundHidden?'Source hidden':health?healthLabel(health):row.included===false?'Excluded':'';
         const line=make('div',list,undefined,'bc-source-row'),isMovable=movable(scene,row);
+        if(groupMode){
+          const check=make('input',line,undefined,'bc-source-group-check'),why=groupRowReason(scene,row);check.type='checkbox';check.checked=groupKeys.has(row.key);check.disabled=!!groupOperation||!!why;check.title=why||'Include '+label+' in the playlist';check.setAttribute('aria-label','Include '+label+' in video playlist');check.addEventListener('change',()=>toggleGroupRow(scene,row));line.classList.toggle('is-group-selected',check.checked);
+        }
         const grip=iconButton(line,'Drag to reorder '+label,'grip',()=>{selected=row.key;signature='';refresh();});grip.classList.add('bc-source-grip');
         const reorderWhy=rowControlReason(scene,row,'reorder')||(!isMovable?'This item keeps its native frame and paint order. Use Arrange to change the scene layout.':!obs?'Use the layer-order controls for this legacy scene.':'');
         grip.disabled=!!reorderWhy;grip.draggable=enabled()&&!grip.disabled;grip.title=reorderWhy||'Drag to change layer order · Arrow Up/Down also move this item';
         grip.setAttribute('aria-description',grip.title);
         const displayLabel=row.boundSlot&&source?(slot.label||source.label)+(row.component?.label?' · '+row.component.label:''):label;
-        const b=button(line,displayLabel+(statusLabel?' · '+statusLabel:''),()=>{selected=row.key;signature='';refresh();});b.classList.toggle('selected',row.key===selected);b.classList.toggle('on',row.key===selected);b.setAttribute('aria-pressed',String(row.key===selected));b.title=label+((row.why||health?.why||health?.warning||statusLabel)?' · '+(row.why||health?.why||health?.warning||statusLabel):'');
+        const b=button(line,displayLabel+(statusLabel?' · '+statusLabel:''),()=>{if(groupMode){toggleGroupRow(scene,row);return;}selected=row.key;signature='';refresh();});b.classList.toggle('selected',row.key===selected);b.classList.toggle('on',row.key===selected);b.setAttribute('aria-pressed',String(groupMode?groupKeys.has(row.key):row.key===selected));b.title=label+((row.why||health?.why||health?.warning||statusLabel)?' · '+(row.why||health?.why||health?.warning||statusLabel):'');if(groupMode)b.disabled=!!groupOperation||!!groupRowReason(scene,row);
           if(source||row.boundSource)healthPainters.push(()=>{const current=sourceHealth(source||row.boundSource),status=hidden?'Hidden':row.boundHidden?'Source hidden':healthLabel(current);
             updateButtonText(b,displayLabel+(status?' · '+status:''));b.title=label+((row.why||current.why||current.warning||status)?' · '+(row.why||current.why||current.warning||status):'');});
           b.classList.add('bc-source-name');b.setAttribute('aria-label','Select '+label);icon(b,source?.sourceType||source?.kind||(row.part||row.kind==='template'?'artwork':row.kind||'default'));
@@ -564,8 +707,8 @@ window.OpenLiveFreeScene=(()=>{
           }
           const more=iconButton(line,'More options for '+label,'dots',()=>itemMenu(scene,row,more));
           more.classList.add('bc-source-more');more.setAttribute('data-layer-key',row.key);more.setAttribute('aria-haspopup','menu');more.setAttribute('aria-expanded','false');
-          line.addEventListener('contextmenu',e=>{e.preventDefault();if(enabled())itemMenu(scene,row,line,e);});
-          b.addEventListener('dblclick',()=>run(()=>{editable(scene,row);if(canEditContent(row))openContent(scene,row);else if(properties(row))openProperties(scene,row,properties(row).source);else if(isMovable){transformOpen=true;selected=row.key;changed();}}));
+          line.addEventListener('contextmenu',e=>{e.preventDefault();if(enabled()&&!groupMode)itemMenu(scene,row,line,e);});
+          b.addEventListener('dblclick',()=>{if(!groupMode)run(()=>{editable(scene,row);if(canEditContent(row))openContent(scene,row);else if(properties(row))openProperties(scene,row,properties(row).source);else if(isMovable){transformOpen=true;selected=row.key;changed();}});});
           grip.addEventListener('dragstart',e=>{try{if(!grip.draggable||drag)throw Error('This row cannot be rearranged.');requireReorder(scene,row);
             itemDrag={scene,row,key:row.key,stamp:stackStamp(scene)};line.classList.add('is-dragging');e.dataTransfer.setData('application/x-showave-source',JSON.stringify({scene:scene.id,key:row.key}));e.dataTransfer.effectAllowed='move';e.stopPropagation();
           }catch(error){e.preventDefault();clearItemDrag();tell(error.message);}});
@@ -582,6 +725,7 @@ window.OpenLiveFreeScene=(()=>{
               studio.reorderSourceItems(scene.id,top.reverse());selected=data.key;
             }finally{clearItemDrag();changed();}});});
           b.addEventListener('keydown',e=>{
+            if(groupMode)return;
             if(e.ctrlKey&&e.key.toLowerCase()==='e'){e.preventDefault();run(()=>{editable(scene,row);selected=row.key;openTransform(scene,row);});}
             if(e.ctrlKey&&e.key.toLowerCase()==='d'&&row.slot&&isMovable&&obs){e.preventDefault();run(()=>{editableLayer(scene,row);selected='source:'+studio.duplicateSourceItem(scene.id,row.index);changed();});}
             if(e.key==='F2'&&row.slot&&isMovable&&obs){e.preventDefault();run(()=>itemDialog(scene,row,'rename'));}
@@ -644,7 +788,14 @@ window.OpenLiveFreeScene=(()=>{
           onError:error=>tell(error.message||String(error))});
         playerRefresh=()=>controls.refresh();playerDispose=()=>controls.destroy();
       }
-      if(transport){
+      if(transport&&mediaSource.sourceType==='video-slideshow'){
+        const player=make('section',mediaTarget||content,undefined,'bc-playlist-player');mediaDeck=player;if(mediaTarget)mediaTarget.hidden=false;
+        const controls=window.OpenLiveVideoSlideshowControls.mount(player,{source:previewMedia,document:doc,initialBus:mediaBus,
+          getProgramme:()=>studio.programmeMedia?.(previewMedia.id),onBusChange:bus=>{mediaBus=bus;},enabled,
+          guard:()=>{try{editable(scene,choice);return selected===choice.key&&studio.sources.get(sourceSlot(choice)?.sourceId)===previewMedia;}catch(_){return false;}},
+          save:()=>studio.save(),onError:error=>tell(error.message||String(error))});
+        playerRefresh=()=>controls.refresh();playerDispose=()=>controls.destroy();
+      }else if(transport){
         const player=make('section',mediaTarget||content,undefined,'bc-media-player');player.setAttribute('aria-label','Selected media player');player.classList.toggle('is-docked',!!mediaTarget);mediaDeck=player;if(mediaTarget)mediaTarget.hidden=false;
         const format=value=>{const tenths=Math.round(Math.max(0,value||0)*10);return Math.floor(tenths/600)+':'+String(Math.floor(tenths/10)%60).padStart(2,'0')+'.'+tenths%10;};
         const guard=()=>{editable(scene,choice);if(studio.sources.get(sourceSlot(choice)?.sourceId)!==previewMedia||(programmeMode&&studio.programmeMedia?.(previewMedia.id)!==mediaSource))throw Error('The selected media changed.');};
@@ -834,6 +985,16 @@ window.OpenLiveFreeScene=(()=>{
         const transform=transformInfo(scene,choice),transformButton=iconButton(toolbar,'Edit transform','cogs',()=>openTransform(scene,choice,true));
         transformButton.disabled=!!transform.why;transformButton.title=transform.why||'Edit this item’s position, size and placement in Preview.';
         if(transform.mode==='source')transformButton.setAttribute('aria-expanded',String(inline));
+        {
+          const why=fitCanvasReason(scene,choice),fit=button(toolbar,'',()=>fitCanvas(scene,choice));
+          fit.classList.add('bc-source-fit-canvas');fit.setAttribute('aria-label','Fit canvas');fit.disabled=!!why;fit.title=why||fitCanvasTitle;
+          make('span',fit,undefined,'bc-source-icon').setAttribute('aria-hidden','true');
+        }
+        {
+          const why=fillCanvasReason(scene,choice),fill=button(toolbar,'',()=>fillCanvas(scene,choice));
+          fill.classList.add('bc-source-fill-canvas');fill.setAttribute('aria-label','Fill canvas');fill.disabled=!!why;fill.title=why||fillCanvasTitle;
+          make('span',fill,undefined,'bc-source-icon').setAttribute('aria-hidden','true');
+        }
         if(transform.why){transformButton.setAttribute('aria-describedby',transformHintId);const hint=make('p',root,transform.why,'bc-free-transform-hint');hint.id=transformHintId;}
         const position=choiceMovable?stack.findIndex(row=>row.key===choice.key):-1;
         const reorderWhy=rowControlReason(scene,choice,'reorder');
@@ -848,6 +1009,7 @@ window.OpenLiveFreeScene=(()=>{
           }
         }
         make('span',toolbar,'Top = front · Preview only','bc-source-stack-note');
+        fitSourceToolbar(toolbar);
         if(!enabled())root.querySelectorAll('button,input,select').forEach(n=>n.disabled=true);
       }
       make('p',root,'','bc-free-status').setAttribute('role','status');
@@ -855,7 +1017,7 @@ window.OpenLiveFreeScene=(()=>{
       if(focused)[...root.querySelectorAll('[aria-label]'),...overlay.querySelectorAll('[aria-label]')].find(node=>node.getAttribute('aria-label')===focused)?.focus({preventScroll:true});
     }
     function selectContent(key){const scene=getScene();if(!destroyed&&scene&&contents(scene).some(row=>row.key===key)){selected=key;owner=scene;signature='';refresh();return true;}return false;}
-    return {refresh,selection(){const scene=getScene();return scene===owner&&movable(scene,contents(scene).find(row=>row.key===selected))?{scene,key:selected}:null;},contentSelection(){const scene=getScene(),row=scene===owner&&contents(scene).find(item=>item.key===selected);return row?{scene,row,key:selected}:null;},selectContent,selectLayer(id){return selectContent('part:'+id);},selectSource(index){return selectContent('source:'+index);},destroy(){if(destroyed)return;destroyed=true;owner=null;selected=null;playerDispose?.();playerDispose=null;playerRefresh=null;healthRefresh=null;clearItemDrag();cancel();closeMenu();itemModal?.remove();doc.removeEventListener('keydown',escape);stage.removeEventListener?.('pointerdown',pickPointer);stage.removeEventListener?.('pointermove',movePointer);stage.removeEventListener?.('pointerup',finishPointer);stage.removeEventListener?.('pointercancel',cancelPointer);stage.removeEventListener?.('lostpointercapture',cancelPointer);overlay.remove();root.replaceChildren();if(mediaTarget){mediaTarget.replaceChildren();mediaTarget.hidden=true;}}};
+    return {refresh,selection(){const scene=getScene();return scene===owner&&movable(scene,contents(scene).find(row=>row.key===selected))?{scene,key:selected}:null;},contentSelection(){const scene=getScene(),row=scene===owner&&contents(scene).find(item=>item.key===selected);return row?{scene,row,key:selected}:null;},selectContent,selectLayer(id){return selectContent('part:'+id);},selectSource(index){return selectContent('source:'+index);},destroy(){if(destroyed)return;destroyed=true;clearGrouping();owner=null;selected=null;playerDispose?.();playerDispose=null;playerRefresh=null;healthRefresh=null;clearItemDrag();cancel();closeMenu();itemModal?.remove();doc.removeEventListener('keydown',escape);stage.removeEventListener?.('pointerdown',pickPointer);stage.removeEventListener?.('pointermove',movePointer);stage.removeEventListener?.('pointerup',finishPointer);stage.removeEventListener?.('pointercancel',cancelPointer);stage.removeEventListener?.('lostpointercapture',cancelPointer);overlay.remove();root.replaceChildren();if(mediaTarget){mediaTarget.replaceChildren();mediaTarget.hidden=true;}}};
   }
   return Object.freeze({mount,alignRect,gestureRect,hitPoint});
 })();

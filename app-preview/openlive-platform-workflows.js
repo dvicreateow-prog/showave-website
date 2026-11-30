@@ -134,10 +134,10 @@
       'Configure the stream details in the SOOP dashboard.',
       'Configure an external encoder and start sending media. A public SHOWAVE account-login integration has not been verified.',
       'https://sooplive.helpshift.com/hc/en/3-soop/faq/180-how-can-i-stream-on-soop-using-a-mac/', 'SOOP external-encoder guide'),
-    'naver-tv': guide('Naver TV has announced service closure on September 30, 2026. New signups and channel creation ended September 3.',
-      'Existing creators should follow Naver’s closure and content guidance.',
-      'New channel onboarding is unavailable. SHOWAVE has no Naver TV account connector.',
-      'https://help.naver.com/service/17223/contents/25393?lang=ko&osType=COMMONOS', 'Naver TV closure notice'),
+    'naver-tv': guide('Naver TV ended service on September 30, 2026 and no longer accepts broadcasts.',
+      'Existing creators can migrate or download their content before September 30, 2027 using Naver’s closure guidance.',
+      'This retired destination is unavailable. Choose a current streaming provider.',
+      'https://help.naver.com/service/17223/contents/25393?lang=ko&osType=COMMONOS', 'Naver TV closure notice', '2026-10-23'),
     'breakers-tv': guide('Legacy Breakers.TV help describes an RTMP URL and key under My Account → Edit Channel.',
       'The help page is undated. Current onboarding, key lifetime and automatic metadata are unverified.',
       'SHOWAVE has no verified account connector. The legacy instructions do not establish present streaming availability.',
@@ -161,7 +161,15 @@
     bilibili: guide('Bilibili documents obtaining a push address and key from its live-stream settings for external encoders.',
       'Choose the title, cover and content section on Bilibili. Eligibility and available tools depend on the account.',
       'SHOWAVE has no verified Bilibili account connector; automatic login and publishing remain unverified.',
-      'https://live.bilibili.com/blackboard/era/u4EPvXpDYUMv7hYJ.html', 'Bilibili creator broadcasting guide')
+      'https://live.bilibili.com/blackboard/era/u4EPvXpDYUMv7hYJ.html', 'Bilibili creator broadcasting guide'),
+    'twitch-key': guide('SHOWAVE fills Twitch’s documented global ingest server. Copy your Primary Stream Key from Creator Dashboard > Settings > Stream once; the saved endpoint is reused until you reset the key.',
+      'Set your stream title, category, tags and language in the Twitch Creator Dashboard Stream Manager.',
+      'SHOWAVE sends media directly to your Twitch ingest server. Twitch goes live as soon as the stream arrives.',
+      'https://help.twitch.tv/s/article/twitch-stream-key-faq', 'Twitch Stream Key FAQ', '2026-09-10'),
+    'kick-key': guide('Copy your Stream URL and Stream Key from the Kick Creator Dashboard (Settings > Stream Key) into Custom Output.',
+      'Set your stream title, category and age rating in the Kick Creator Dashboard.',
+      'SHOWAVE sends media directly to your Kick RTMPS ingest server. Kick starts the live stream automatically when media arrives.',
+      'https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com', 'Kick Streaming Guide', '2026-09-10')
   });
   function get(id) {
     return Object.prototype.hasOwnProperty.call(guides, id) ? guides[id] : Object.freeze({
@@ -185,6 +193,10 @@
   // platform/account identities. Never allocate synthetic ids in Restream's
   // numeric namespace or mark a preset ready independently of catalogue rows.
   const manualRoutes = Object.freeze([
+    Object.freeze({ id:'twitch-key', label:'Twitch (Stream Key)', search:'Twitch Custom RTMP Stream Key', platformId:1,
+      action:'rtmp', badge:'MANUAL', mark:'Twitch', color:'#a970ff' }),
+    Object.freeze({ id:'kick-key', label:'Kick (Stream Key)', search:'Kick Custom RTMP RTMPS Stream Key', platformId:75,
+      action:'rtmp', badge:'MANUAL', mark:'KICK', color:'#64e64b' }),
     Object.freeze({ id:'vimeo', label:'Vimeo', search:'Custom RTMP RTMPS', platformId:29,
       action:'rtmp', badge:'MANUAL', mark:'Vimeo', color:'#1ab7ea' }),
     Object.freeze({ id:'amazon-ivs', label:'Amazon IVS', search:'AWS Interactive Video Service Custom RTMP RTMPS', platformId:29,
@@ -193,6 +205,20 @@
       action:'rtmp', badge:'MANUAL', mark:'Zoom', color:'#2d8cff' })
   ]);
   function manualPresets() { return manualRoutes; }
+  // Only documented, account-independent server addresses belong here. A
+  // provider-issued stream key remains necessary; saving never grants access.
+  const ingestDefaults = Object.freeze({
+    'twitch-key': Object.freeze({serverUrl:'rtmp://ingest.global-contribute.live-video.net/app',
+      keyRequired:true, credentialSetup:'Copy your Twitch Primary Stream Key once. SHOWAVE reuses the saved ingest until you reset the key.',
+      source:'https://help.twitch.tv/s/twitch-ingest-recommendation?language=en_US', checked:'2026-10-23'}),
+    mux: Object.freeze({serverUrl:'rtmps://global-live.mux.com:443/app',
+      keyRequired:true, credentialSetup:'Create a Mux live stream and copy its stream key once. Reuse the saved channel until you reset or delete that live stream.',
+      source:'https://www.mux.com/docs/guides/start-live-streaming', checked:'2026-10-23'})
+  });
+  function defaults(id, platformId) {
+    const key = String(id || '') || platformIds[platformId];
+    return ingestDefaults[key] || null;
+  }
   function forPlatform(platformId) { return get(platformIds[platformId]); }
   function resolve(rows, platformId, connectionKind) {
     const matching = platformId == null || String(platformId).trim() === '' ? []
@@ -213,5 +239,5 @@
     return { kind, label, target: target || null, channels,
       note: clean(target && (target.error || target.reason || target.note)) };
   }
-  root.OpenLivePlatformWorkflows = Object.freeze({ get, forPlatform, resolve, manualPresets });
+  root.OpenLivePlatformWorkflows = Object.freeze({ get, forPlatform, resolve, manualPresets, defaults });
 })(typeof window === 'undefined' ? globalThis : window);

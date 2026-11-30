@@ -520,4 +520,12 @@
     if(selectedTargetHome){ $('#iTarget').textContent=targetName(selectedTargetHome); renderTargets(); }
   } else hostUnavailable();
   paintMode();
+  // Hosted as a tab: the Show passes kind and target in the hash instead of reloading this page.
+  global.addEventListener('hashchange',()=>{
+    const params=new URLSearchParams(global.location.hash.slice(1));
+    const tab=KIND_TO_TAB[String(params.get('kind')||'').toLowerCase()], home=String(params.get('target')||'');
+    if(home) selectedTargetHome=home;
+    if(tab) startMode(tab);
+    else if(home){ $('#iTarget').textContent=targetName(home); renderTargets(); }
+  });
 })(window);

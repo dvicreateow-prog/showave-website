@@ -80,7 +80,16 @@ function mount(options) {
     if (key === 'privacy') [['','Platform default'],['public','Public'],['unlisted','Unlisted'],['private','Private']].forEach(([value,text]) => {
       const opt = node('option', '', input, text); opt.value = value;
     });
-    if (key === 'profile') [['1080p30','1080p · 30 fps'],['720p30','720p · 30 fps'],['720p60','720p · 60 fps']].forEach(([value,text]) => {
+    if (key === 'profile') [
+      ['4320p30','8K UHD · 4320p @ 30 fps'],
+      ['2160p30','4K UHD · 2160p @ 30 fps'],
+      ['1440p30','QHD · 1440p @ 30 fps'],
+      ['1080p60','Full HD · 1080p @ 60 fps'],
+      ['1080p30','Full HD · 1080p @ 30 fps'],
+      ['720p60','HD · 720p @ 60 fps'],
+      ['720p30','HD · 720p @ 30 fps'],
+      ['480p30','SD · 480p @ 30 fps'],
+    ].forEach(([value,text]) => {
       const opt = node('option', '', input, text); opt.value = value;
     });
   });
@@ -90,14 +99,23 @@ function mount(options) {
   [['','Choose the audience for this stream'],['false','Not made for kids'],['true','Made for kids']].forEach(([value,text]) => {
     const opt = node('option','',fields.audience,text); opt.value = value;
   });
+  const savedAudienceOption = node('option', '', fields.audience, 'Keep each channel’s saved audience');
+  savedAudienceOption.value = 'saved'; savedAudienceOption.hidden = true; savedAudienceOption.disabled = true;
   node('p', 'bc-stream-setup-hint', audienceWrap,
-    'YouTube requires you to declare whether this stream is made for children. Choose the setting that describes the content; SHOWAVE does not choose it for you.');
-  const detailNote = node('p', 'bc-stream-setup-hint', detailsPane);
+    'Your saved YouTube audience choices are reused. If a channel has no saved choice, declare whether this stream is made for children. Choose the setting that describes the content.');
+  const detailNote = node('p', 'bc-stream-setup-hint', detailsPane); detailNote.id = 'streamSetupDetailNote';
   const privacyNote = node('p', 'bc-stream-setup-hint', detailsPane);
   const detailsStatus = node('div', 'bc-stream-setup-status', detailsPane); detailsStatus.setAttribute('role','status');
   node('h3', '', reviewPane, 'Ready to go live?');
-  const summary = node('div', 'bc-stream-setup-summary', reviewPane);
+  const summary = node('div', 'bc-stream-setup-summary', reviewPane); summary.id = 'streamSetupSummary';
   const checks = node('ul', 'bc-stream-setup-checks', reviewPane); checks.id = 'streamSetupChecks';
+  const reviewActions = node('div', 'bc-stream-setup-actions', reviewPane);
+  const editChannelsButton = button('Manage channels', reviewActions, () => go(0));
+  editChannelsButton.id = 'streamSetupEditChannels';
+  const checkAgainButton = button('Check again', reviewActions, () => refreshAccounts());
+  checkAgainButton.id = 'streamSetupCheckAgain';
+  const editDetailsButton = button('Edit stream details', reviewActions, () => go(1));
+  editDetailsButton.id = 'streamSetupEditDetails';
   const sourceButton = button('Set up programme', reviewPane, () => {
     close(); if (o.editProgramme) o.editProgramme();
   }); sourceButton.id = 'streamSetupProgramme';
@@ -113,6 +131,7 @@ function mount(options) {
   const nextButton = button('Continue', footer, () => next(), 'on'); nextButton.id = 'streamSetupNext';
   const startButton = button('Go Live', footer, () => start(), 'on'); startButton.id = 'streamSetupStart';
   let opened = false, step = 0, returnFocus = null, refreshing = false, starting = false, signature = '';
+  let refreshError = '';
   let backgroundInert = false;
   const background = doc.querySelector('.win-root');
   let detailsOwner = '', pendingOwnerChange = false, startError = '';
@@ -124,7 +143,7 @@ function mount(options) {
     const details = snapshot.info || {};
     return {title:details.title || '',description:details.description || '',
       privacy:details.privacy || '',profile:details.profile || '1080p30',
-      audience:typeof details.madeForKids === 'boolean' ? String(details.madeForKids) : ''};
+      audience:typeof details.madeForKids === 'boolean' ? String(details.madeForKids) : details.audienceReady === true ? 'saved' : ''};
   }
   function currentDetailValues() {
     return Object.fromEntries(Object.keys(fields).map(key => [key, fields[key].value]));
@@ -164,10 +183,12 @@ function mount(options) {
         }); refresh();
       }, 'bc-stream-setup-provider');
       card.dataset.providerId = provider.id; card.disabled = !!snapshot.connecting || !!snapshot.locked;
-      card.setAttribute('aria-label', provider.name + ': ' + (provider.ready ? provider.actionLabel || 'Sign in' : 'Setup needed'));
+      const actionLabel = provider.ready ? provider.actionLabel || 'Sign in'
+        : provider.actionLabel === 'Unavailable' ? 'Unavailable' : 'Setup needed';
+      card.setAttribute('aria-label', provider.name + ': ' + actionLabel);
       card.dataset.ready = String(provider.ready === true);
       node('strong', '', card, provider.name);
-      node('span', '', card, snapshot.connecting === provider.id ? 'Waiting for sign-in…' : provider.ready ? provider.actionLabel || 'Sign in' : 'Setup needed');
+      node('span', '', card, snapshot.connecting === provider.id ? 'Waiting for sign-in…' : actionLabel);
       card.title = provider.note || ('Connect ' + provider.name);
     });
   }
@@ -202,7 +223,7 @@ function mount(options) {
   }
   function renderReview(snapshot) {
     const selected = (snapshot.channels || []).filter(row => row.selected);
-    summary.textContent = (snapshot.info?.title || 'Untitled stream') + ' · ' + selected.map(row => row.name).join(' + ');
+    summary.textContent = (snapshot.info?.title || snapshot.info?.fallbackTitle || 'Untitled stream') + ' · ' + selected.map(row => row.name).join(' + ');
     checks.replaceChildren();
     [['Programme', snapshot.programme], ['Recordings', snapshot.artifacts], ['Output capacity', snapshot.capacity], ['Stream details', snapshot.details]].forEach(([label,check]) => {
       const item = node('li', check?.ok ? 'ready' : 'blocked', checks);
@@ -211,11 +232,15 @@ function mount(options) {
     });
     selected.forEach(row => { const check = row.preflight; const item = node('li', check?.ok ? 'ready' : 'blocked', checks);
       node('strong', '', item, (check?.ok ? '✓ ' : '○ ') + row.name);
-      node('span', '', item, check?.ok ? (row.visibility || 'Ready; no media is being sent yet.') : check?.why || 'Not ready'); });
-    const state = readiness(snapshot); startButton.disabled = starting || !state.ok;
+      node('span', '', item, 'Title: ' + (row.title || snapshot.info?.title || snapshot.info?.fallbackTitle || 'Untitled stream'));
+      node('span', '', item, row.visibility || 'Visibility follows the platform setting.');
+      node('span', '', item, check?.ok ? 'Ready; no media is being sent yet.' : check?.why || 'Not ready'); });
+    const state = readiness(snapshot); startButton.disabled = starting || refreshing || !!refreshError || !state.ok;
     startButton.title = state.ok ? 'Create the broadcasts and transmit Programme to every selected channel.' : state.reasons.join(' ');
     sourceButton.hidden = snapshot.programme?.ok === true; settingsButton.hidden = snapshot.artifacts?.ok === true;
-    if (!starting) message(startError || (state.ok ? 'Ready. Nothing is streaming until you click Go Live.' : state.reasons.join('\n')), !!startError || !state.ok);
+    if (!starting) message(refreshing ? 'Checking saved channels and output readiness…' : refreshError || startError ||
+      (state.ok ? 'Saved settings are ready. Click Go Live to start all selected channels.' : state.reasons.join('\n')),
+      !refreshing && (!!refreshError || !!startError || !state.ok));
   }
   function refresh(force = false) {
     if (!opened) return;
@@ -231,6 +256,10 @@ function mount(options) {
     stepItems.forEach((item,index) => { item.classList.toggle('current',index === step);
       if (index === step) item.setAttribute('aria-current','step'); else item.removeAttribute('aria-current'); });
     backButton.hidden = step === 0; backButton.disabled = starting || !!snapshot.connecting;
+    editDetailsButton.disabled = starting || !!snapshot.connecting;
+    editChannelsButton.disabled = starting || !!snapshot.connecting;
+    checkAgainButton.disabled = refreshing || starting || !!snapshot.connecting || !!snapshot.locked;
+    checkAgainButton.textContent = refreshing ? 'Checking…' : 'Check again';
     nextButton.hidden = step === 2; startButton.hidden = step !== 2;
     nextButton.disabled = starting || !!snapshot.connecting || !!snapshot.locked ||
       (step === 0 && !(snapshot.channels || []).some(row => row.selected)) || (step === 1 && pendingOwnerChange);
@@ -239,9 +268,14 @@ function mount(options) {
     if (step === 0) { renderProviders(snapshot); renderChannels(snapshot); }
     fields.title.maxLength = snapshot.info?.titleLimit || 140;
     audienceWrap.hidden = !snapshot.info?.youtubeSelected;
-    detailNote.textContent = snapshot.info?.shared
-      ? 'Continue saves title and description to the current Show. Back or Close keeps your edits in this setup.'
-      : 'Continue saves these details to this Studio. Back or Close keeps your edits in this setup.';
+    savedAudienceOption.hidden = savedAudienceOption.disabled = snapshot.info?.audienceReady !== true;
+    const saveNote = snapshot.info?.shared
+      ? 'Continue saves your changes to the current Show. Description is optional; saved channel settings are kept for unchanged fields. Back or Close keeps your edits in this setup.'
+      : 'Continue saves your changes to this Studio. Description is optional; saved channel settings are kept for unchanged fields. Back or Close keeps your edits in this setup.';
+    detailNote.textContent = saveNote + (snapshot.info?.persistentDetails
+      ? ' Title, description and visibility are remembered for each channel on this device.' : '') +
+      (snapshot.info?.mixedDetails
+        ? ' Selected channels have different saved details. Each channel’s values are kept unless you change that field.' : '');
     privacyNote.textContent = snapshot.visibilityNote || 'Visibility applies only where the platform supports it. Platform default keeps its existing setting.';
     if (step === 2) renderReview(snapshot);
     if (focusId || focusProvider) {
@@ -258,18 +292,27 @@ function mount(options) {
   }
   function next() {
     const snapshot = read(); if (snapshot.locked || snapshot.connecting || starting) { refresh(); return; }
-    if (step === 0) { if (!(snapshot.channels || []).some(row => row.selected)) return; go(1); return; }
+    if (step === 0) {
+      if (!(snapshot.channels || []).some(row => row.selected)) return;
+      const reuse = snapshot.info?.reuseDetails === true && snapshot.details?.ok === true &&
+        !detailDrafts.has(String(snapshot.info?.owner || ''));
+      go(reuse ? 2 : 1); return;
+    }
     if (step !== 1 || pendingOwnerChange) return;
     if (String(snapshot.info?.owner || '') !== detailsOwner) { refresh(true); return; }
     const titleText = fields.title.value.trim() || String(snapshot.info?.fallbackTitle || 'Live with SHOWAVE').trim();
     const audienceVal = ['true','false'].includes(fields.audience.value) ? fields.audience.value : '';
-    if (snapshot.info?.youtubeSelected && !audienceVal) {
+    const keepSavedAudience = fields.audience.value === 'saved' && snapshot.info?.audienceReady === true;
+    if (snapshot.info?.youtubeSelected && !audienceVal && !keepSavedAudience) {
       detailsStatus.textContent = 'Choose whether this YouTube stream is made for kids before continuing.';
       fields.audience.focus(); return;
     }
-    const result = o.saveDetails({title:titleText, description:fields.description.value,
+    const baseline = JSON.parse(detailsBaselineValues);
+    const changedFields = ['title','description','privacy'].filter(key => fields[key].value !== baseline[key]);
+    const result = o.saveDetails({title:titleText, description:fields.description.value, changedFields,
       privacy:fields.privacy.value, profile:fields.profile.value,
-      ...(snapshot.info?.youtubeSelected ? {madeForKids:audienceVal === 'true'} : {})}, detailsOwner);
+      ...(snapshot.info?.youtubeSelected && !keepSavedAudience && audienceVal !== baseline.audience
+        ? {madeForKids:audienceVal === 'true'} : {})}, detailsOwner);
     if (!result || result.ok === false) { detailsStatus.textContent = result?.why || 'Details could not be saved. Previous values were kept.'; return; }
     detailDrafts.delete(detailsOwner);
     // go() remembers a details pane while leaving it. Refresh its baseline
@@ -279,14 +322,29 @@ function mount(options) {
     go(2);
   }
   async function refreshAccounts() {
-    if (refreshing || read().connecting) return; refreshing = true; refresh();
-    try { if (o.refreshAccounts) await o.refreshAccounts(); }
-    catch (_) { authResult.textContent = 'The helper could not refresh channels. Existing selections were kept.'; }
+    if (refreshing || read().connecting || starting || !o.refreshAccounts) return;
+    refreshing = true; refreshError = ''; refresh();
+    try {
+      const outcome = await o.refreshAccounts();
+      if (outcome?.ok === false) {
+        refreshError = outcome.why || 'Channel checks did not finish. Choose Check again to retry.';
+        authResult.textContent = refreshError;
+      }
+    }
+    catch (_) {
+      refreshError = 'Could not check saved channels. Check the connection, then choose Check again or Refresh channels.';
+      authResult.textContent = refreshError;
+    }
     finally { refreshing = false; refresh(true); }
   }
   function open() {
     const snapshot = read(); if (snapshot.locked) { if (o.note) o.note(snapshot.locked); return false; }
-    returnFocus = doc.activeElement; opened = true; step = 0; starting = false; signature = '';
+    const selected = (snapshot.channels || []).filter(row => row.selected);
+    const reuse = selected.length > 0 && selected.every(row => row.preflight?.ok === true) &&
+      snapshot.info?.reuseDetails === true && snapshot.details?.ok === true && !snapshot.catalogueError &&
+      !snapshot.connecting && !detailDrafts.has(String(snapshot.info?.owner || ''));
+    returnFocus = doc.activeElement; opened = true; step = reuse ? 2 : 0; starting = false; signature = '';
+    refreshError = '';
     if (background) { backgroundInert = background.inert; background.inert = true; }
     overlay.hidden = false; startError=''; message(''); authResult.textContent = ''; refresh(true); title.focus();
     refreshAccounts(); return true;
@@ -298,7 +356,7 @@ function mount(options) {
     if (o.onClose) o.onClose(); try { returnFocus?.focus(); } catch (_) {} returnFocus = null;
   }
   async function start() {
-    if (starting) return;
+    if (starting || refreshing || refreshError) return;
     const snapshot = read(), state = readiness(snapshot);
     if (!state.ok) { refresh(true); return; }
     starting = true; startError=''; startButton.disabled = true; message('Preparing the selected channels…');

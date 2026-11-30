@@ -1,0 +1,369 @@
+/* SHOWAVE Sign: Inspector module (openlive-signing-inspector.js; DESIGN.md §13).
+   Builds on the core kit (sg-sect, sg-row, sg-unit, sg-seg, sg-colour, sg-note, sg-plate); only sg-in- classes are
+   declared here. Tokens only: paper (frame tiles, QR plates, placement page) is never themed. Every rule is scoped under
+   :is(#signingRoot,.sg-root): .sg-root covers the popovers, menus and dialogs this module opens and the region itself when SHOWAVE mirrors it into an undocked or added panel. */
+
+/* ================================================================ panel shell: tab row 32 + scrolling sections */
+:is(#signingRoot,.sg-root) .sg-in { background:var(--panel); }
+:is(#signingRoot,.sg-root) .sg-in > .sg-in-tabs { flex:0 0 32px; }
+:is(#signingRoot,.sg-root) .sg-in-scroll {
+  position:relative; flex:1 1 auto; min-height:0; overflow-x:hidden; overflow-y:auto;
+  overscroll-behavior:contain; scrollbar-width:thin; scrollbar-gutter:stable;
+}
+:is(#signingRoot,.sg-root) .sg-in-pane { padding-bottom:16px; }
+:is(#signingRoot,.sg-root) .sg-in-pane[hidden], :is(#signingRoot,.sg-root) .sg-in-sect[hidden] { display:none; }
+:is(#signingRoot,.sg-root) .sg-in[data-empty="true"] .sg-in-scroll { visibility:hidden; }
+
+/* Section heads: kit h3; the meta area may hold a plate plus a count. */
+:is(#signingRoot,.sg-root) .sg-in-meta { display:inline-flex; align-items:center; gap:5px; }
+:is(#signingRoot,.sg-root) .sg-in-sect > h3 .sg-sect-count { max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+:is(#signingRoot,.sg-root) .sg-in-sect > h3 .sg-plate { height:14px; padding:0 4px; }
+:is(#signingRoot,.sg-root) .sg-in-inkdot { width:8px; height:8px; flex:0 0 8px; border-radius:50%; box-shadow:0 0 0 1px rgba(255,255,255,.28); }
+
+/* Groups inside a section: a quiet hairline and a 10 px label (Placement, Signing, Text, Image…). */
+:is(#signingRoot,.sg-root) .sg-in-sub {
+  display:flex; align-items:center; gap:6px; height:22px; margin-top:4px; padding:0 8px; box-sizing:border-box;
+  border-top:1px solid color-mix(in srgb,var(--line2) 55%,transparent);
+  color:var(--n500); font-size:10px; font-weight:700; letter-spacing:.02em; user-select:none;
+}
+:is(#signingRoot,.sg-root) .sg-in-sub > .sg-in-sub-act { margin-left:auto; font-weight:400; letter-spacing:0; }
+:is(#signingRoot,.sg-root) .sg-in-pad { padding:2px 8px 6px; }
+:is(#signingRoot,.sg-root) .sg-in-block { padding:2px 8px 6px; }
+:is(#signingRoot,.sg-root) .sg-in-hint { padding-top:2px; padding-bottom:6px; }
+:is(#signingRoot,.sg-root) .sg-in-hint.is-warn { color:var(--amber); }
+:is(#signingRoot,.sg-root) .sg-in-hint[hidden] { display:none; }
+:is(#signingRoot,.sg-root) .sg-in-actions .btn { white-space:nowrap; }
+/* Danger buttons read red at rest, as in the workspace's dialogs and the canvas mini toolbar (appearance.css paints
+   SHOWAVE's .btn.danger red only on hover). */
+:is(#signingRoot,.sg-root) .sg-in .btn.danger:not(:disabled) { color:var(--red); }
+:is(#signingRoot,.sg-root) .sg-in .btn.danger:not(:disabled):hover { color:var(--txt-hi,var(--n100)); }
+:is(#signingRoot,.sg-root) .sg-in-actions[hidden] { display:none; }
+:is(#signingRoot,.sg-root) .sg-in-actions-left { justify-content:flex-start; padding-top:4px; padding-bottom:6px; }
+:is(#signingRoot,.sg-root) .sg-in-danger-row { padding-top:2px; }
+
+/* Rows whose value is taller than one line put the label on the first line. */
+:is(#signingRoot,.sg-root) .sg-row.sg-in-top { align-items:start; padding-top:1px; padding-bottom:3px; }
+:is(#signingRoot,.sg-root) .sg-row.sg-in-top > .sg-row-label { line-height:20px; }
+
+/* ================================================================ values */
+:is(#signingRoot,.sg-root) .sg-in-readout {
+  min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  color:var(--n500); font-size:11px; font-variant-numeric:tabular-nums;
+}
+:is(#signingRoot,.sg-root) .sg-in-readout.is-warn { color:var(--amber); }
+:is(#signingRoot,.sg-root) .sg-in-inline { display:flex; align-items:center; gap:6px; flex:1 1 auto; min-width:0; }
+:is(#signingRoot,.sg-root) .sg-in-inline > .sg-in-readout { flex:1 1 auto; }
+:is(#signingRoot,.sg-root) .sg-in-inline > .btn { flex:0 0 auto; }
+:is(#signingRoot,.sg-root) .sg-in-toggles { display:flex; flex-wrap:wrap; align-items:center; gap:2px 14px; min-width:0; }
+:is(#signingRoot,.sg-root) .sg-in-status { display:flex; align-items:center; gap:6px; min-width:0; color:var(--n200); font-size:11.5px; }
+:is(#signingRoot,.sg-root) .sg-in-status-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-variant-numeric:tabular-nums; }
+/* A field's ink: the colour it gets and its contrast here; a low contrast reads as a warning under it. */
+:is(#signingRoot,.sg-root) .sg-in-inkread { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; min-width:0; color:var(--n200); font-size:11.5px; font-variant-numeric:tabular-nums; }
+:is(#signingRoot,.sg-root) .sg-in-inkread .sg-in-inkdot { width:10px; height:10px; flex-basis:10px; box-shadow:0 0 0 1px rgba(255,255,255,.4), 0 0 0 2px rgba(0,0,0,.5); }
+:is(#signingRoot,.sg-root) .sg-in-inkwarn { flex:1 0 100%; color:var(--n300); line-height:1.35; }
+:is(#signingRoot,.sg-root) .sg-in-inkread.is-low .sg-in-inkwarn { color:#F5B14C; }
+
+/* Segments in a row share its width; their labels stay whole where they can. */
+:is(#signingRoot,.sg-root) .sg-in .sg-row-value > .sg-seg { flex:1 1 auto; min-width:0; }
+:is(#signingRoot,.sg-root) .sg-in .sg-row-value > .sg-seg > .sg-seg-btn { flex:1 1 auto; min-width:0; padding:0 4px; }
+:is(#signingRoot,.sg-root) .sg-in .sg-row-value > .sg-seg > .sg-seg-btn > span { overflow:hidden; text-overflow:ellipsis; }
+:is(#signingRoot,.sg-root) .sg-in-dpi > .sg-seg-btn { font-variant-numeric:tabular-nums; }
+:is(#signingRoot,.sg-root) .sg-in .sg-row-value > .sg-in-captions > .sg-seg-btn { padding:0 5px; }
+
+/* X / Y and W / H pairs: a 10 px axis letter (drag to scrub) before each unit field. */
+:is(#signingRoot,.sg-root) .sg-in-pair { display:flex; align-items:center; gap:6px; flex:1 1 auto; min-width:0; }
+:is(#signingRoot,.sg-root) .sg-in-axis-wrap { display:flex; align-items:center; gap:3px; flex:1 1 0; min-width:0; }
+:is(#signingRoot,.sg-root) .sg-in-axis {
+  flex:0 0 10px; width:10px; text-align:center; color:var(--n500); font-size:10px; font-weight:600; line-height:20px; user-select:none;
+}
+:is(#signingRoot,.sg-root) .sg-in-axis.is-scrub { cursor:ew-resize; }
+:is(#signingRoot,.sg-root) .sg-in-axis.is-scrub:hover { color:var(--n200); }
+:is(#signingRoot,.sg-root) .sg-in-axis-wrap .sg-unit { flex:1 1 auto; min-width:0; }
+/* A floor that holds "1189.0" in tabular figures (5 digits, a point, 2 x 5 px padding, 2 px edges): the field never
+   shrinks until it hides digits. */
+:is(#signingRoot,.sg-root) .sg-in-axis-wrap .sg-unit-input { width:0; min-width:calc(5.6ch + 12px); }
+/* Narrow Inspector (area minimum 280 px, the 300 px tier): a 92 px label column (Timeline's .tl-property) and no "mm"
+   cell in X / Y and W / H pairs (the row is in mm), so both values stay whole down to the minimum width. */
+:is(#signingRoot,.sg-root) .sg-in-scroll { container:sg-in / inline-size; }
+@container sg-in (max-width:300px) {
+  :is(#signingRoot,.sg-root) .sg-in-pane { --sg-label-w:92px; }
+  :is(#signingRoot,.sg-root) .sg-in-axis-wrap .sg-unit-cell { display:none; }
+  :is(#signingRoot,.sg-root) .sg-in-axis-wrap .sg-unit-input { border-radius:var(--sg-r-ctl); }
+}
+:is(#signingRoot,.sg-root) .sg-row-value > .sg-linked.sg-in-size { flex:1 1 auto; min-width:0; }
+:is(#signingRoot,.sg-root) .sg-in-size > .sg-link { margin:0 1px; }
+:is(#signingRoot,.sg-root) .sg-in-size > .sg-link:disabled { cursor:default; }
+:is(#signingRoot,.sg-root) .sg-in-size > .sg-link:disabled:hover { background:transparent; color:inherit; }
+
+/* Text: textarea, then token chips that insert at the caret. */
+:is(#signingRoot,.sg-root) .sg-in-textarea { min-height:58px; }
+:is(#signingRoot,.sg-root) .sg-in-tokens { display:flex; flex-wrap:wrap; gap:4px; padding:1px 0; }
+:is(#signingRoot,.sg-root) .sg-in-token {
+  height:18px; box-sizing:border-box; padding:0 6px; border:1px solid var(--line2); border-radius:3px; background:var(--inset);
+  color:var(--n300); font:inherit; font-size:10px; font-weight:600; letter-spacing:.01em; cursor:pointer;
+  transition:color 120ms var(--sg-ease), border-color 120ms var(--sg-ease), background 120ms var(--sg-ease);
+}
+:is(#signingRoot,.sg-root) .sg-in-token:hover:not(:disabled) {
+  color:var(--n100); border-color:color-mix(in srgb,var(--color-accent) 55%,var(--line2)); background:color-mix(in srgb,var(--color-accent) 10%,var(--inset));
+}
+:is(#signingRoot,.sg-root) .sg-in-token:disabled { opacity:.45; cursor:default; }
+
+/* Font picker: a select-like button drawn in the chosen face. */
+:is(#signingRoot,.sg-root) .sg-in-font {
+  display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0; padding:0 5px 0 6px; text-align:left; cursor:pointer;
+}
+:is(#signingRoot,.sg-root) .sg-in-font-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12.5px; line-height:1; color:var(--n100); }
+:is(#signingRoot,.sg-root) .sg-in-font .sg-caret { color:var(--n500); }
+:is(#signingRoot,.sg-root) .sg-in-font.is-disabled { opacity:.5; cursor:default; }
+.sg-root.sg-in-font-menu .sg-mi-label { font-size:13.5px; }
+
+/* Fill / stroke: a switch then the swatch. */
+:is(#signingRoot,.sg-root) .sg-in-paint { display:flex; align-items:center; gap:6px; min-width:0; }
+:is(#signingRoot,.sg-root) .sg-in-paint .sg-colour.is-off { opacity:.4; }
+
+/* Media: 36 px thumb, name over size, Replace…. */
+:is(#signingRoot,.sg-root) .sg-row.sg-in-media-row { padding-top:2px; padding-bottom:2px; }
+:is(#signingRoot,.sg-root) .sg-in-media { display:flex; align-items:center; gap:8px; flex:1 1 auto; min-width:0; }
+:is(#signingRoot,.sg-root) .sg-in-media-thumb { flex:0 0 36px; }
+:is(#signingRoot,.sg-root) .sg-in-media-text { display:flex; flex-direction:column; justify-content:center; gap:1px; flex:1 1 auto; min-width:0; }
+:is(#signingRoot,.sg-root) .sg-in-media-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--n200); font-size:11.5px; font-weight:600; }
+:is(#signingRoot,.sg-root) .sg-in-media-name.is-missing { color:var(--amber); }
+:is(#signingRoot,.sg-root) .sg-in-media-meta { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--n500); font-size:10px; font-variant-numeric:tabular-nums; }
+:is(#signingRoot,.sg-root) .sg-in-media > .btn { flex:0 0 auto; }
+:is(#signingRoot,.sg-root) .sg-in-mthumb { flex:0 0 auto; }
+:is(#signingRoot,.sg-root) .sg-in-mthumb-empty { position:absolute; inset:0; display:grid; place-items:center; color:var(--n600); }
+:is(#signingRoot,.sg-root) .sg-in-mthumb-empty .sg-icon { width:16px; height:16px; }
+:is(#signingRoot,.sg-root) .sg-in-mbadge {
+  position:absolute; left:2px; top:2px; height:12px; padding:0 3px; border-radius:2px; background:rgba(0,0,0,.6);
+  color:#fff; font-size:7.5px; font-weight:700; letter-spacing:.05em; line-height:12px;
+}
+.sg-root.sg-in-mpop { padding:8px; }
+.sg-in-mpop .sg-in-mhead { display:flex; align-items:baseline; justify-content:space-between; margin:0 0 8px; color:var(--n200); font-size:11px; font-weight:700; }
+.sg-in-mpop .sg-in-mcount { color:var(--n500); font-size:10px; font-weight:600; font-variant-numeric:tabular-nums; }
+.sg-in-mpop .sg-in-mgrid { display:grid; grid-template-columns:repeat(3,76px); gap:8px 6px; max-height:268px; overflow:auto; scrollbar-width:thin; }
+.sg-in-mpop .sg-in-mtile {
+  display:flex; flex-direction:column; gap:3px; margin:0; padding:0; border:0; border-radius:3px; background:transparent;
+  color:var(--n300); font:inherit; font-size:10px; text-align:left; cursor:pointer;
+}
+.sg-in-mpop .sg-in-mtile .sg-thumb { transition:border-color 120ms var(--sg-ease), box-shadow 120ms var(--sg-ease); }
+.sg-in-mpop .sg-in-mtile:hover .sg-thumb { border-color:var(--n700); }
+.sg-in-mpop .sg-in-mtile.is-selected .sg-thumb { border-color:var(--color-accent); box-shadow:0 0 0 1px var(--color-accent); }
+.sg-in-mpop .sg-in-mtile.is-selected { color:var(--n100); }
+.sg-in-mpop .sg-in-mtile-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sg-in-mpop .sg-in-mnone { display:flex; flex-direction:column; gap:4px; padding:12px 6px; color:var(--n500); font-size:10.5px; line-height:1.45; text-align:center; }
+.sg-in-mpop .sg-in-mnone strong { color:var(--n200); font-size:11.5px; }
+.sg-in-mpop .sg-in-mfoot { display:flex; justify-content:flex-end; margin-top:8px; padding-top:8px; border-top:1px solid var(--line); }
+
+/* Focal point pad (image layers, cover). */
+:is(#signingRoot,.sg-root) .sg-in-focal-wrap { display:flex; flex-direction:column; align-items:flex-start; gap:4px; min-width:0; padding:1px 0 2px; }
+:is(#signingRoot,.sg-root) .sg-in-focal {
+  display:block; flex:0 0 auto; box-sizing:content-box; border:1px solid var(--monitor-edge,#0d0d0d); border-radius:2px;
+  background:var(--content-black,#000); cursor:crosshair; touch-action:none;
+}
+:is(#signingRoot,.sg-root) .sg-in-focal.is-disabled { opacity:.45; cursor:default; }
+:is(#signingRoot,.sg-root) .sg-in-focal-side { display:flex; align-items:center; justify-content:space-between; gap:8px; width:134px; min-width:0; }
+:is(#signingRoot,.sg-root) .sg-in-focal-readout { color:var(--n500); font-size:10px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+
+/* Signed-field note with its Unlock action. */
+:is(#signingRoot,.sg-root) .sg-in-signed-note { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+:is(#signingRoot,.sg-root) .sg-in-signed-note .btn { height:18px; flex:0 0 auto; }
+
+/* Split "Send to tablet ▾". */
+:is(#signingRoot,.sg-root) .sg-in-split { display:inline-flex; align-items:stretch; }
+:is(#signingRoot,.sg-root) .sg-in-split > .btn:first-child { border-top-right-radius:0; border-bottom-right-radius:0; }
+:is(#signingRoot,.sg-root) .sg-in-caret {
+  width:16px; min-width:16px; height:20px; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center;
+  margin-left:-1px; padding:0; border-top-left-radius:0; border-bottom-left-radius:0;
+}
+:is(#signingRoot,.sg-root) .sg-in-caret .sg-caret { width:10px; height:10px; }
+:is(#signingRoot,.sg-root) .sg-in-caret.is-disabled, :is(#signingRoot,.sg-root) .sg-in-caret:disabled { opacity:.45; cursor:default; }
+
+/* On-air lock, Design tab: one banner pinned above the sections ([lock] Page 1 is on air. Unlock it to edit. [Unlock]),
+   in the info style (accent edge, no red plate: red marks only what the audience sees), and a 12 px n500 lock in the
+   head of each locked section. Show › Scene keeps its own ON AIR note (DESIGN §13.2). */
+:is(#signingRoot,.sg-root) .sg-in-banner {
+  position:sticky; top:0; z-index:3; display:flex; align-items:center; gap:7px; min-height:28px; box-sizing:border-box;
+  margin:0; padding:4px 8px 4px 9px; border-left:2px solid var(--color-accent); border-bottom:1px solid var(--line); border-radius:0;
+  background:color-mix(in srgb,var(--color-accent) 7%,var(--panel)); color:var(--n200); font-size:11px; line-height:1.35;
+}
+:is(#signingRoot,.sg-root) .sg-in-banner[hidden] { display:none; }
+:is(#signingRoot,.sg-root) .sg-in-banner > .sg-icon { flex:0 0 12px; width:12px; height:12px; color:var(--n400); }
+:is(#signingRoot,.sg-root) .sg-in-banner-text { flex:1 1 auto; min-width:0; }
+:is(#signingRoot,.sg-root) .sg-in-banner .btn { flex:0 0 auto; height:18px; }
+:is(#signingRoot,.sg-root) .sg-in-headlock { display:inline-grid; place-items:center; flex:0 0 12px; width:12px; height:12px; margin:0 2px 0 4px; color:var(--n500); }
+:is(#signingRoot,.sg-root) .sg-in-headlock[hidden] { display:none; }
+:is(#signingRoot,.sg-root) .sg-in-headlock .sg-icon { width:12px; height:12px; }
+:is(#signingRoot,.sg-root) .sg-in-onair { display:flex; align-items:center; gap:6px; }
+:is(#signingRoot,.sg-root) .sg-in-onair[hidden] { display:none; }
+:is(#signingRoot,.sg-root) .sg-in-onair > span:not(.sg-plate) { flex:1 1 auto; min-width:0; }
+:is(#signingRoot,.sg-root) .sg-in-onair .sg-plate { height:14px; padding:0 4px; }
+:is(#signingRoot,.sg-root) .sg-in-onair .btn { flex:0 0 auto; height:18px; }
+:is(#signingRoot,.sg-root) .sg-in-onair .btn[hidden] { display:none; }
+
+/* ================================================================ Page: frame tiles, two per row (zoomed corner + name) */
+:is(#signingRoot,.sg-root) .sg-in-frames { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; flex:1 1 auto; min-width:0; padding:1px 0 2px; }
+:is(#signingRoot,.sg-root) .sg-in-frame {
+  position:relative; display:flex; flex-direction:column; min-width:0; box-sizing:border-box; margin:0; padding:0; overflow:hidden;
+  border:1px solid var(--line2); border-radius:3px; background:var(--inset); cursor:pointer; text-align:left;
+  transition:border-color 120ms var(--sg-ease), box-shadow 120ms var(--sg-ease);
+}
+:is(#signingRoot,.sg-root) .sg-in-frame canvas { display:block; width:100%; height:36px; object-fit:cover; object-position:0 0; }
+:is(#signingRoot,.sg-root) .sg-in-frame-label {
+  display:block; height:16px; box-sizing:border-box; padding:0 6px; border-top:1px solid var(--line); background:var(--head);
+  color:var(--n500); font-size:9.5px; font-weight:600; line-height:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  transition:color 120ms var(--sg-ease);
+}
+:is(#signingRoot,.sg-root) .sg-in-frame:hover:not(:disabled) { border-color:var(--n700); }
+:is(#signingRoot,.sg-root) .sg-in-frame:hover:not(:disabled) .sg-in-frame-label { color:var(--n300); }
+:is(#signingRoot,.sg-root) .sg-in-frame[aria-checked="true"] { border-color:var(--color-accent); box-shadow:0 0 0 1px var(--color-accent); }
+:is(#signingRoot,.sg-root) .sg-in-frame[aria-checked="true"] .sg-in-frame-label { color:var(--n100); background:color-mix(in srgb,var(--color-accent) 12%,var(--head)); }
+:is(#signingRoot,.sg-root) .sg-in-frame:disabled { opacity:.45; cursor:default; }
+:is(#signingRoot,.sg-root) .sg-in-frame:focus-visible { outline-offset:1px; }
+
+/* ================================================================ Signing look: ink chips */
+:is(#signingRoot,.sg-root) .sg-in-inks { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+:is(#signingRoot,.sg-root) .sg-in-ink {
+  width:20px; height:20px; box-sizing:border-box; margin:0; padding:2px; border:1px solid var(--line2); border-radius:3px;
+  background:var(--inset); cursor:pointer; transition:border-color 120ms var(--sg-ease), box-shadow 120ms var(--sg-ease);
+}
+:is(#signingRoot,.sg-root) .sg-in-ink-face { display:block; width:100%; height:100%; border-radius:2px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.25), inset 0 0 0 1px rgba(255,255,255,.08); }
+:is(#signingRoot,.sg-root) .sg-in-ink:hover:not(:disabled) { border-color:var(--n700); }
+:is(#signingRoot,.sg-root) .sg-in-ink[aria-checked="true"] { border-color:var(--color-accent); box-shadow:0 0 0 1px var(--color-accent); }
+:is(#signingRoot,.sg-root) .sg-in-ink:disabled { opacity:.45; cursor:default; }
+
+/* Title card colours: three swatches without hex fields. */
+:is(#signingRoot,.sg-root) .sg-in-cols { display:flex; align-items:center; gap:12px; }
+:is(#signingRoot,.sg-root) .sg-in-swonly { display:inline-flex; align-items:center; gap:4px; }
+:is(#signingRoot,.sg-root) .sg-in-swonly .sg-hex { display:none; }
+:is(#signingRoot,.sg-root) .sg-in-swlabel { color:var(--n500); font-size:10px; }
+
+/* ================================================================ Output: 3 x 3 screen tiles, placement diagram */
+:is(#signingRoot,.sg-root) .sg-in-screens { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
+:is(#signingRoot,.sg-root) .sg-in-screen {
+  display:flex; align-items:center; gap:5px; height:40px; min-width:0; box-sizing:border-box; margin:0; padding:0 5px;
+  border:1px solid var(--line2); border-radius:var(--sg-r-card); background:var(--head); color:var(--n200);
+  font:inherit; text-align:left; cursor:pointer; transition:border-color 120ms var(--sg-ease), background 120ms var(--sg-ease);
+}
+:is(#signingRoot,.sg-root) .sg-in-screen:hover:not(:disabled) { border-color:var(--n700); }
+:is(#signingRoot,.sg-root) .sg-in-screen[aria-checked="true"] {
+  border-color:var(--color-accent); box-shadow:0 0 0 1px var(--color-accent); background:color-mix(in srgb,var(--color-accent) 8%,var(--head));
+}
+:is(#signingRoot,.sg-root) .sg-in-screen:disabled { opacity:.45; cursor:default; }
+:is(#signingRoot,.sg-root) .sg-in-screen-glyph { flex:0 0 16px; height:16px; display:grid; place-items:center; }
+:is(#signingRoot,.sg-root) .sg-in-screen-glyph > span { display:block; box-sizing:border-box; border:1px solid var(--n500); border-radius:1px; }
+:is(#signingRoot,.sg-root) .sg-in-screen[aria-checked="true"] .sg-in-screen-glyph > span { border-color:var(--a300); background:color-mix(in srgb,var(--color-accent) 18%,transparent); }
+:is(#signingRoot,.sg-root) .sg-in-screen-text { display:flex; flex-direction:column; gap:1px; min-width:0; line-height:1.15; }
+:is(#signingRoot,.sg-root) .sg-in-screen-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--n200); font-size:10.5px; font-weight:600; }
+:is(#signingRoot,.sg-root) .sg-in-screen[aria-checked="true"] .sg-in-screen-name { color:var(--n100); }
+:is(#signingRoot,.sg-root) .sg-in-screen-px { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--n500); font-size:9.5px; font-variant-numeric:tabular-nums; }
+:is(#signingRoot,.sg-root) .sg-in-place-well {
+  overflow:hidden; line-height:0; border:1px solid var(--monitor-edge,#0d0d0d); border-radius:2px;
+  background:var(--sw-depth-pad-well,none),var(--content-black,#000);
+}
+:is(#signingRoot,.sg-root) .sg-in-place { display:block; margin:0 auto; }
+:is(#signingRoot,.sg-root) .sg-in-place-cap { margin-top:4px; color:var(--n500); font-size:10.5px; font-variant-numeric:tabular-nums; }
+
+/* ================================================================ On screens through SHOWAVE: step card */
+:is(#signingRoot,.sg-root) .sg-in-card {
+  padding:8px 10px 10px; box-sizing:border-box; border:1px solid var(--line2); border-left:3px solid var(--color-accent);
+  border-radius:var(--sg-r-card); background:var(--panel2);
+}
+:is(#signingRoot,.sg-root) .sg-in-card-title { display:block; margin-bottom:6px; color:var(--n100); font-size:11.5px; font-weight:600; }
+:is(#signingRoot,.sg-root) .sg-in-steps { display:flex; flex-direction:column; gap:5px; margin:0; padding:0; list-style:none; }
+:is(#signingRoot,.sg-root) .sg-in-steps > li { display:grid; grid-template-columns:16px minmax(0,1fr); gap:7px; color:var(--n300); font-size:10.5px; line-height:1.45; }
+:is(#signingRoot,.sg-root) .sg-in-steps b { color:var(--n100); font-weight:600; }
+:is(#signingRoot,.sg-root) .sg-in-step {
+  width:16px; height:16px; margin-top:-1px; display:grid; place-items:center; border-radius:50%;
+  background:color-mix(in srgb,var(--color-accent) 18%,transparent); color:var(--a200); font-size:9.5px; font-weight:700; font-variant-numeric:tabular-nums;
+}
+:is(#signingRoot,.sg-root) .sg-in-card-btns { display:flex; flex-wrap:wrap; gap:4px; margin-top:9px; }
+:is(#signingRoot,.sg-root) .sg-in-links { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:0 8px 8px; }
+:is(#signingRoot,.sg-root) .sg-in-link {
+  margin:0; padding:0; border:0; background:none; color:var(--a300); font:inherit; font-size:10.5px; cursor:pointer;
+  text-decoration:underline; text-decoration-color:color-mix(in srgb,var(--a300) 40%,transparent); text-underline-offset:2px;
+}
+:is(#signingRoot,.sg-root) .sg-in-link:hover { color:var(--a200); text-decoration-color:currentColor; }
+:is(#signingRoot,.sg-root) .sg-in-dot { color:var(--n600); }
+
+/* ================================================================ Devices and Share: QR plates, URLs, lists */
+:is(#signingRoot,.sg-root) .sg-in-qr {
+  flex:0 0 auto; box-sizing:border-box; padding:8px; border-radius:3px; background:#fff; box-shadow:0 0 0 1px rgba(0,0,0,.45);
+}
+:is(#signingRoot,.sg-root) .sg-in-qr svg { display:block; }
+:is(#signingRoot,.sg-root) .sg-in-qr-missing { display:block; color:#333; font-size:10px; line-height:1.3; }
+:is(#signingRoot,.sg-root) .sg-in-pair-block { display:flex; align-items:flex-start; gap:10px; padding:4px 8px 8px; }
+:is(#signingRoot,.sg-root) .sg-in-pair-side { display:flex; flex-direction:column; align-items:flex-start; gap:5px; flex:1 1 auto; min-width:0; }
+:is(#signingRoot,.sg-root) .sg-in-pair-side > .sg-select { width:100%; }
+:is(#signingRoot,.sg-root) .sg-in-pair-title { color:var(--n100); font-size:11.5px; font-weight:600; }
+:is(#signingRoot,.sg-root) .sg-in-pair-help { color:var(--n500); font-size:10.5px; line-height:1.4; }
+:is(#signingRoot,.sg-root) .sg-in-url {
+  box-sizing:border-box; max-width:100%; padding:3px 5px; border:1px solid var(--line); border-radius:3px; background:var(--inset);
+  color:var(--n200); font-size:10.5px; line-height:1.35; font-variant-numeric:tabular-nums; word-break:break-all; user-select:text; cursor:text;
+}
+:is(#signingRoot,.sg-root) .sg-in-devlist { display:flex; flex-direction:column; padding:2px 8px 2px; }
+:is(#signingRoot,.sg-root) .sg-in-dev { display:flex; align-items:center; gap:7px; height:24px; padding:0 6px; border-radius:3px; }
+:is(#signingRoot,.sg-root) .sg-in-dev:hover { background:var(--sg-hover-wash); }
+:is(#signingRoot,.sg-root) .sg-in-dev .sg-icon { width:14px; height:14px; color:var(--n400); }
+:is(#signingRoot,.sg-root) .sg-in-dev-name { flex:0 0 auto; color:var(--n200); font-size:11.5px; font-weight:600; }
+:is(#signingRoot,.sg-root) .sg-in-dev-role { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--n500); font-size:10px; }
+:is(#signingRoot,.sg-root) .sg-in-dev-chip { flex:0 0 auto; height:16px; padding:0 6px; font-size:9px; cursor:default; }
+:is(#signingRoot,.sg-root) .sg-in-dev-dot { flex:0 0 6px; width:6px; height:6px; border-radius:50%; background:var(--color-accent); }
+:is(#signingRoot,.sg-root) .sg-in-dev-dot.is-signing { animation:sg-pulse 1.2s ease-in-out infinite; }
+:is(#signingRoot,.sg-root) .sg-in-devnone { padding:4px 6px 6px; color:var(--n500); font-size:10.5px; line-height:1.4; }
+:is(#signingRoot,.sg-root) .sg-in-files { display:flex; flex-direction:column; padding:0 8px 4px; }
+:is(#signingRoot,.sg-root) .sg-in-file {
+  display:grid; grid-template-columns:14px minmax(0,1fr) auto; align-items:center; gap:7px; height:22px; padding:0 6px;
+  border-radius:3px; color:var(--n200); font-size:11px; cursor:pointer;
+}
+:is(#signingRoot,.sg-root) .sg-in-file:hover { background:var(--sg-hover-wash); }
+:is(#signingRoot,.sg-root) .sg-in-file input { margin:0; accent-color:var(--color-accent); }
+:is(#signingRoot,.sg-root) .sg-in-file.is-disabled { cursor:default; color:var(--n500); }
+:is(#signingRoot,.sg-root) .sg-in-file.is-disabled:hover { background:transparent; }
+:is(#signingRoot,.sg-root) .sg-in-file-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+:is(#signingRoot,.sg-root) .sg-in-file-meta { color:var(--n500); font-size:10px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.sg-root .sg-row-value > input.sg-in-pin { flex:0 0 120px; width:120px; letter-spacing:.2em; font-variant-numeric:tabular-nums; }
+
+/* ================================================================ Record: saved line, virtualised history */
+:is(#signingRoot,.sg-root) .sg-in-saved { padding:2px 8px 0; color:var(--n300); font-size:10.5px; font-variant-numeric:tabular-nums; }
+:is(#signingRoot,.sg-root) .sg-in-saved .v { color:var(--n100); }
+:is(#signingRoot,.sg-root) .sg-in-hist {
+  position:relative; margin:0 8px 4px; overflow-x:hidden; overflow-y:auto; box-sizing:border-box;
+  border:1px solid var(--line2); border-radius:3px; background:var(--inset); scrollbar-width:thin;
+}
+:is(#signingRoot,.sg-root) .sg-in-hist-space { position:relative; }
+:is(#signingRoot,.sg-root) .sg-in-hist-row {
+  position:absolute; left:0; right:0; height:22px; box-sizing:border-box; display:grid; grid-template-columns:50px 36px minmax(0,1fr) auto;
+  align-items:center; gap:6px; padding:0 3px 0 6px; border-bottom:1px solid var(--line); font-size:10.5px;
+}
+:is(#signingRoot,.sg-root) .sg-in-hist-row:hover, :is(#signingRoot,.sg-root) .sg-in-hist-row:focus-within { background:var(--sg-hover-wash); }
+:is(#signingRoot,.sg-root) .sg-in-hist-time { color:var(--n300); font-variant-numeric:tabular-nums; }
+:is(#signingRoot,.sg-root) .sg-in-hist-rev { color:var(--n500); font-variant-numeric:tabular-nums; }
+:is(#signingRoot,.sg-root) .sg-in-hist-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--n200); }
+:is(#signingRoot,.sg-root) .sg-in-hist-acts { display:none; gap:2px; }
+:is(#signingRoot,.sg-root) .sg-in-hist-row:hover .sg-in-hist-acts, :is(#signingRoot,.sg-root) .sg-in-hist-row:focus-within .sg-in-hist-acts { display:flex; }
+:is(#signingRoot,.sg-root) .sg-in-hist-acts .btn { height:17px; min-height:17px; padding:0 6px; font-size:10px; }
+
+/* ================================================================ Celebration preview (288 x 162, never on air) */
+:is(#signingRoot,.sg-root) .sg-in-cel-wrap { display:flex; justify-content:center; padding:4px 8px 2px; }
+:is(#signingRoot,.sg-root) .sg-in-cel { width:288px; max-width:100%; aspect-ratio:16 / 9; }
+:is(#signingRoot,.sg-root) .sg-in-cel > canvas { position:absolute; inset:0; width:100%; height:100%; }
+
+/* ================================================================ portals: reflow popover, history preview */
+.sg-root.sg-in-reflow-pop { padding:10px; }
+.sg-in-reflow-title { margin-bottom:8px; color:var(--n100); font-size:11.5px; font-weight:600; }
+.sg-in-reflow-figs { display:flex; align-items:center; justify-content:center; gap:6px; margin-bottom:8px; }
+.sg-in-reflow-fig { display:flex; flex-direction:column; align-items:center; gap:4px; margin:0; }
+.sg-in-reflow-well.sg-thumb { width:120px; height:88px; background:var(--sg-stage-lift),var(--sg-stage); }
+.sg-in-reflow-well > canvas { position:static; }
+.sg-in-reflow-fig figcaption { color:var(--n500); font-size:10px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.sg-in-reflow-arrow .sg-icon { width:12px; height:12px; color:var(--n500); }
+.sg-in-reflow-btns { display:flex; justify-content:flex-end; gap:6px; margin-top:10px; }
+.sg-in-reflow-btns .btn { height:22px; padding:0 10px; }
+.sg-in-hprev { display:grid; grid-template-columns:300px minmax(0,1fr); gap:16px; }
+.sg-in-hprev-well.sg-thumb { width:300px; height:212px; background:var(--sg-stage-lift),var(--sg-stage); }
+.sg-in-hprev-well > canvas { position:static; }
+.sg-in-hprev-nav { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:6px; }
+.sg-in-hprev-page { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--n400); font-size:10.5px; font-variant-numeric:tabular-nums; }
+.sg-in-hprev-facts { display:grid; grid-template-columns:auto minmax(0,1fr); align-content:start; gap:5px 12px; margin:0; font-size:11.5px; }
+.sg-in-hprev-facts dt { color:var(--n500); }
+.sg-in-hprev-facts dd { margin:0; min-width:0; overflow-wrap:anywhere; color:var(--n200); font-variant-numeric:tabular-nums; }

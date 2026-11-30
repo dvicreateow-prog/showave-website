@@ -29,6 +29,15 @@
   let sidebarMode = 'sequences', canvasZoom = 1, canvasPanX = 0, canvasPanY = 0;
   let canvasTool = 'select', canvasGesture = null, spacePan = false, visibilityAnchor = -1;
   let altVisibilityPreview = false;
+  // Preview arrangement is window UI state, never authored map/project geometry.
+  const pixelMapPreviewState = window.OpenLiveSessionPolicy?.shared('chaser.pixelmap-preview',()=>({view:'outputs'})) || {view:'outputs'};
+  let pixelMapView = pixelMapPreviewState.view === 'input' ? 'input' : 'outputs';
+  function outputsOverview(){ return project.mode === 'pixelmap' && pixelMapView === 'outputs'; }
+  function setPixelMapView(view){
+    pixelMapView = view === 'input' ? 'input' : 'outputs'; pixelMapPreviewState.view = pixelMapView;
+    canvasGesture = null; hoverId = null; altVisibilityPreview = false;
+    renderInspector(); fitCanvas();
+  }
   let sequenceDrag = null, stepDrag = null, viewDrag = null, pendingLiveMap = null;
   let projectFileWriter = null, projectFileKind = 'project', fileSaveTimer = 0;
   let fileWriteQueue = Promise.resolve(), diskSignature = '', fileSaving = false;
@@ -80,7 +89,7 @@
 
   function syncMapLinkState() {
     const live = publishedLiveMap();
-    currentMapLive = !!live && C.mapSignature(project.map) === C.mapSignature(live);
+    currentMapLive = !!live && C.mapSignature(project.targetGrouping?.sourceMap || project.map) === C.mapSignature(live);
     pendingLiveMap = currentMapLive ? null : live;
     return live;
   }
@@ -588,6 +597,7 @@
     if (project.mode === 'envelope') sidebarMode = 'envelopes';
     else if (sidebarMode === 'envelopes') sidebarMode = 'sequences';
     canvasGesture = null; envelopeGesture = null;
+    if(outputsOverview()){canvasZoom=1;canvasPanX=0;canvasPanY=0;}
     commit(project.mode === 'pixelmap' ? 'Open Pixel Map' : project.mode === 'envelope'
       ? 'Open Envelopes' : 'Open Chaser');
   }
@@ -854,6 +864,60 @@
     renderSequenceList(); renderViews(); renderEnvelopes();
   }
 
+
+  function renderChaseTargets(){
+    const host=$('#chTargetModes');if(!host)return;
+    const source=project.targetGrouping?.sourceMap||project.map,specs=project.targetGrouping?.specs||{};
+    const signature=JSON.stringify([source,specs,project.pixelMap.cabinetPixelsW,project.pixelMap.cabinetPixelsH]);
+    if(host._signature===signature)return;host._signature=signature;host.replaceChildren();
+    for(const sl of C.flatSlices(source)){
+      const row=document.createElement('label');row.style.cssText='display:flex;gap:6px;align-items:center;margin:5px 0';
+      const name=document.createElement('span');name.textContent=sl.name;name.title=sl.screenName+' · '+sl.name;name.style.cssText='flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+      const select=document.createElement('select');select.setAttribute('aria-label','Chase targets for '+sl.name);
+      for(const [mode,label] of [['whole','Whole display'],['cabinets','Individual cabinets'],['sections','Sections']])select.add(new Option(label,mode));
+      select.value=specs[sl.id]?.mode||'whole';select.addEventListener('change',()=>applyChaseTargets(sl.id,select.value));row.append(name,select);host.appendChild(row);
+    }
+  }
+  function projectSharedCabinetSpecs(current,records) {
+    if(records==null)return copy(current||{});
+    const projector=window.ShowaveGridLayout?.projectCabinetsBySlice;
+    if(typeof projector!=='function')return copy(current||{});
+    const projected=projector(typeof chaserGridRecords==='function'?chaserGridRecords(records):records),kept=Object.entries(current||{}).filter(([key,value])=>
+      value?.sharedGridSource!=='grid.screens'&&!(value?.layoutId&&value?.cardId)&&
+      !(value?.screenLayout?.schema==='showave-grid-layout.v2'&&String(value.id||'')===key));
+    const next=Object.fromEntries(kept);
+    for(const [key,value]of Object.entries(projected))Object.defineProperty(next,key,{enumerable:true,configurable:true,writable:true,
+      value:{...copy(value),sharedGridSource:'grid.screens',sharedGridLayoutId:String(value.layoutId||value.id||key)}});
+    return next;
+  }
+  let sharedCabinetSnapshotReceived=false,chaserGridReceiptTimer=0;
+  // Send to SHOWAVE (2026-11-15): tells the Grid Tool's Send list which layout version Chaser and its Output Checker use
+  // (hub domain gridReceiptChaser, written only here).
+  function noteChaserGridReceipt(records){
+    const L=window.ShowaveGridLayout;if(!L?.receipt||!Hub)return;
+    clearTimeout(chaserGridReceiptTimer);chaserGridReceiptTimer=setTimeout(()=>{try{L.receipt(Hub,'chaser',chaserGridRecords(records),{status:'ok'});}catch(error){}},60);
+  }
+  // A layout whose send list leaves Chaser out (Grid Tool, sendSetup.to) gives Chaser no cabinet specs.
+  function chaserGridRecords(records){if(!records||typeof records!=='object')return records;
+    return Object.fromEntries(Object.entries(records).filter(([,record])=>!(Array.isArray(record?.sendSetup?.to)&&!record.sendSetup.to.includes('chaser'))));}
+  function applyChaseTargets(id,mode){
+    project.pixelMap.cabinetPixelsW=Number(document.getElementById('chCabinetPixelsW').value)||0;
+    project.pixelMap.cabinetPixelsH=Number(document.getElementById('chCabinetPixelsH').value)||0;
+    const specs=copy(project.targetGrouping?.specs||{}),source=project.targetGrouping?.sourceMap||project.map;
+    const projected=projectSharedCabinetSpecs(project.pixelMap.cabinetsBySlice,Hub?.get('grid.screens',null));
+    project.pixelMap.cabinetsBySlice=projected;
+    for(const sl of C.flatSlices(source))if(id==='*'||sl.id===id){
+      const linked=projected[sl.id];
+      if(mode==='cabinets'&&!(Number(linked?.pixelsW)>0&&Number(linked?.pixelsH)>0)){
+        $('#chTargetModeStatus').textContent='Link cabinet dimensions for '+sl.name+' in Grid Tool before choosing Individual cabinets.';
+        $('#chTargetModes')._signature='';renderChaseTargets();return;
+      }
+      specs[sl.id]={mode,columns:Number($('#chTargetCols').value)||2,rows:Number($('#chTargetRows').value)||2,pixelsW:Number(linked?.pixelsW)||0,pixelsH:Number(linked?.pixelsH)||0};
+    }
+    try{const next=C.regroupProject(project,specs);stopPlayback(false);project=next;sliceListSignature='';$('#chTargetModeStatus').textContent=C.flatSlices(project.map).length+' chase targets. Map routing is retained.';commit('Set chase target granularity');}
+    catch(e){$('#chTargetModeStatus').textContent=e.message;$('#chTargetModes')._signature='';renderChaseTargets();}
+  }
+
   function renderSliceList() {
     const step = activeSequence().steps[activeStepIndex()], allSlices = C.flatSlices(project.map), visible = visibleSliceIds();
     const slices = allSlices.filter(slice => visible.has(slice.id));
@@ -936,11 +1000,18 @@
       const node = $(selector); if (!node) return;
       const on = project.mode === mode; node.classList.toggle('on', on); node.setAttribute('aria-pressed', String(on));
     });
+    const mapView = $('#chPixelMapView'); if(mapView) mapView.hidden = project.mode !== 'pixelmap';
+    for(const [selector,view] of [['#chMapOutputs','outputs'],['#chMapInput','input']]){
+      const node=$(selector);if(node){const on=pixelMapView===view;node.classList.toggle('on',on);node.setAttribute('aria-pressed',String(on));}
+    }
+    const stage=canvas.closest('.ch-stage-wrap');if(stage)stage.setAttribute('aria-label',outputsOverview()?'Outputs overview canvas':'Input Map canvas');
+    canvas.setAttribute('aria-label',outputsOverview()?'Outputs overview. Displays use a common pixel scale. Drag to pan, wheel to zoom, or use Fit to show every display.':'Interactive Chaser canvas. Drag across slices to paint the selected step, hold Space to pan, and use Left or Right to change steps.');
+    for(const selector of ['#chFit','#chZoomFit']){const node=$(selector);if(node)node.title=outputsOverview()?'Fit every output in the canvas':'Fit the Input Map in the canvas';}
     const factoryToggle = $('#chFactoryToggle');
     if (factoryToggle && root) root.classList.toggle('factory-open', factoryToggle.getAttribute('aria-pressed') === 'true');
     const select = $('#chToolSelect'), pan = $('#chToolPan');
-    if (select) { select.classList.toggle('on', canvasTool === 'select'); select.setAttribute('aria-pressed', String(canvasTool === 'select')); }
-    if (pan) { pan.classList.toggle('on', canvasTool === 'pan'); pan.setAttribute('aria-pressed', String(canvasTool === 'pan')); }
+    if (select) { select.disabled=outputsOverview();select.classList.toggle('on', canvasTool === 'select' && !outputsOverview()); select.setAttribute('aria-pressed', String(canvasTool === 'select' && !outputsOverview())); }
+    if (pan) { const on=outputsOverview() || canvasTool === 'pan';pan.classList.toggle('on',on);pan.setAttribute('aria-pressed',String(on)); }
     const zoomValue = $('#chZoomValue');
     if (zoomValue && zoomValue.dataset.editing !== 'true') zoomValue.textContent = `${Math.round(canvasZoom * 100)}%`;
     const view = activeView(), badge = $('#chActiveViewBadge');
@@ -954,9 +1025,81 @@
     if (hint) hint.textContent = envelopeMode
       ? 'Double-click to add · drag anchors and handles · Shift constrains · Alt unlinks tangents'
       : factoryIsOpen() ? 'Generate a grid, then drag its yellow boundaries to reshape the Factory pattern'
-      : project.mode === 'pixelmap' ? 'Use the hand tool or hold Space to pan · wheel to zoom'
+      : project.mode === 'pixelmap' ? outputsOverview()?'Displays shown separately · drag to pan · Fit shows all outputs':'Input Map coordinates · hold Space to pan · wheel to zoom'
       : 'Drag to toggle · Shift enables · Ctrl disables · Alt changes View visibility';
+    canvas.style.cursor = outputsOverview() || canvasTool === 'pan' ? 'grab' : 'crosshair';
     renderHistoryState(); renderFactoryInspector(); renderEnvelopeInspector();
+  }
+
+  let checkerControlView=null;
+  function chaserCheckerIdentities() {
+    const groups=new Map();
+    for(const slice of C.flatSlices(project.targetGrouping?.sourceMap||project.map)){
+      const id=slice.parentId||slice.id;if(!groups.has(id))groups.set(id,[]);groups.get(id).push(slice);
+    }
+    const bounds=(cells,key)=>{const points=cells.flatMap(s=>{const r=s[key]||{};return Array.isArray(r.vertices)&&r.vertices.length?r.vertices:[{x:Number(r.x)||0,y:Number(r.y)||0},{x:(Number(r.x)||0)+(Number(r.w)||0),y:(Number(r.y)||0)+(Number(r.h)||0)}];});
+      const xs=points.map(p=>Number(p.x)||0),ys=points.map(p=>Number(p.y)||0),x=Math.min(...xs),y=Math.min(...ys);return {x,y,w:Math.max(...xs)-x,h:Math.max(...ys)-y};};
+    return [...groups.values()].map(cells=>{
+      const first=cells[0],single=cells.length===1&&!first.parentId,output=single&&first.output?first.output:bounds(cells,'output'),input=single&&first.input?first.input:bounds(cells,'input');
+      const width=Number(output.w)||0,height=Number(output.h)||0,name=(single?first.screenName||first.name:first.screenName||first.parentName||first.name)||'Screen';
+      const lines=[name,single?first.name:first.parentName,Math.round(width)+' × '+Math.round(height)+' px'].filter((v,i,arr)=>v&&(i===0||v!==arr[i-1]));
+      return {name,width,height,outputX:Number(output.x)||0,outputY:Number(output.y)||0,inputX:Number(input.x)||0,inputY:Number(input.y)||0,lines};
+    });
+  }
+  function chaserCheckerOutputSizes(value) {
+    const checker=window.ShowaveOutputChecker,pixel=project.pixelMap;
+    return C.flatSlices(project.targetGrouping?.sourceMap||project.map).map(slice=>{
+      const output=slice.output||slice.input||{},points=output.vertices||[];
+      const width=Number(output.w||output.width)||(points.length?Math.max(1,Math.max(...points.map(p=>p.x))-Math.min(...points.map(p=>p.x))):1),height=Number(output.h||output.height)||(points.length?Math.max(1,Math.max(...points.map(p=>p.y))-Math.min(...points.map(p=>p.y))):1);
+      const spec=pixel.cabinetsBySlice?.[slice.parentId||slice.id],linked=value.tile.mode==='custom'?null:spec;
+      const grid=checker.panelGrid(width,height,linked,{columns:pixel.numX,rows:pixel.numY,auto:value.tile.mode==='auto',settings:value});
+      return {width,height,columns:grid.columns,rows:grid.rows,realCabinets:grid.kind==='cabinets',...(Array.isArray(linked?.cabinetRects)?{cabinetCount:linked.cabinetRects.length}:{})};
+    });
+  }
+  let checkerSharingBound=false,lastSharedCheckerSignature='',sharedCheckerError='';
+  function publishChaserCheckerSettings(value) {
+    const checker=window.ShowaveOutputChecker,checked=checker.normalizeSettings(value),existing=Hub?.get('checker.settings',null);
+    if(Hub?.set&&(!existing||JSON.stringify(checker.normalizeSettings(existing))!==JSON.stringify(checked)))Hub.set('checker.settings',checked,{reason:'checker-settings:chaser'});
+    return checked;
+  }
+  function applySharedChaserCheckerSettings(value,options={}) {
+    if(!value||typeof value!=='object'||Array.isArray(value))return false;
+    const checker=window.ShowaveOutputChecker,normalized=checker.normalizeSettings(value),signature=JSON.stringify(normalized),changedTopic=signature!==lastSharedCheckerSignature;
+    const mode={auto:'auto',cabinets:'cabinets',custom:'pattern'}[normalized.tile.mode]||'auto';
+    if(signature===JSON.stringify(checker.normalizeSettings(project.pixelMap.checkerSettings))&&(!changedTopic||project.pixelMap.reference!==false&&project.pixelMap.patternMode===mode&&project.pixelMap.showLabels===(normalized.text.mode!=='none'))){lastSharedCheckerSignature=signature;return false;}
+    try{
+      const checked=checker.validateSettings(normalized,chaserCheckerOutputSizes(normalized));lastSharedCheckerSignature=signature;sharedCheckerError='';
+      project.pixelMap.checkerSettings=checked;project.pixelMap.reference=true;project.pixelMap.patternMode=mode;project.pixelMap.showLabels=checked.text.mode!=='none';C.setProject(project);
+      if(options.persist!==false){Recovery?.save({schema:'showave.chaser.document/1',project:C.shareableProject(project),savedAt:new Date().toISOString(),library:{envelopes:project.envelopes}});scheduleProjectFileSave();}
+      if(options.render!==false){renderCheckerSettingsControls();requestPaint();if(exportOpen)exportRequestPaint();}return true;
+    }catch(error){sharedCheckerError='Shared checker settings: '+error.message;const hint=$('#chCheckerSpecHint');if(hint)hint.textContent=sharedCheckerError;return false;}
+  }
+  function preferSharedChaserCheckerSettings() {applySharedChaserCheckerSettings(Hub?.get('checker.settings',null),{render:false,persist:false});}
+  function bindChaserCheckerSharing() {
+    if(!Hub?.subscribe||checkerSharingBound)return;checkerSharingBound=true;
+    Hub.subscribe('checker.settings',(value,meta)=>applySharedChaserCheckerSettings(value,{render:meta?.type!=='initial',persist:meta?.type!=='initial'}));
+  }
+
+  function setChaserCheckerStyle(mode) {
+    let checked=project.pixelMap.checkerSettings;
+    if(mode!=='classic'){const checker=window.ShowaveOutputChecker,previous=checked||{},candidate=checker.normalizeSettings({...previous,tile:{...previous.tile,mode:{auto:'auto',cabinets:'cabinets',pattern:'custom'}[mode]||'auto'}});checked=checker.validateSettings(candidate,chaserCheckerOutputSizes(candidate));}
+    project.pixelMap.patternMode=mode;project.pixelMap.reference=mode!=='classic';project.pixelMap.checkerSettings=checked;if(mode!=='classic')publishChaserCheckerSettings(checked);commit('Set output checker style');
+  }
+  function renderCheckerSettingsControls() {
+    const host=$('#chCheckerControls');if(!host||!window.ShowaveCheckerControls)return;
+    const classic=project.pixelMap.patternMode==='classic'||project.pixelMap.reference===false;
+    host.hidden=classic;$('#chCheckerLegacyControls').hidden=!classic;
+    const checkerControlsMounting=!checkerControlView;
+    if(!checkerControlView)checkerControlView=window.ShowaveCheckerControls.mount({host,value:project.pixelMap.checkerSettings,onChange:(value,edit)=>{
+      const checked=window.ShowaveOutputChecker.validateSettings(value,chaserCheckerOutputSizes(value));
+      project.pixelMap.checkerSettings=checked;project.pixelMap.reference=true;
+      project.pixelMap.patternMode={auto:'auto',cabinets:'cabinets',custom:'pattern'}[checked.tile.mode]||'auto';
+      project.pixelMap.showLabels=checked.text.mode!=='none';publishChaserCheckerSettings(checked);
+      commit('Edit output checker settings');
+    }});
+    if(checkerControlsMounting)checkerControlView.setIdentities?.(chaserCheckerIdentities);
+    checkerControlView.update(project.pixelMap.checkerSettings);
+    if(sharedCheckerError)$('#chCheckerSpecHint').textContent=sharedCheckerError;
   }
 
   function renderInspector() {
@@ -968,17 +1111,18 @@
     $('#chMapSummary').textContent = `${project.map.screens.length} screen${project.map.screens.length === 1 ? '' : 's'} · ${slices.length} slices · ${composition.width} × ${composition.height}`;
     $('#chInspectorMap').textContent = mapName;
     $('#chInspectorSlices').textContent = slices.length;
+    $('#chInspectorDisplays').textContent=new Set(C.flatSlices(project.targetGrouping?.sourceMap||project.map).map(slice=>slice.parentId||slice.id)).size;
     $('#chInspectorStep').textContent = `${activeStepIndex() + 1} / ${sequence.steps.length}`;
     $('#chInspectorEnabled').textContent = `${step.sliceIds.length} slice${step.sliceIds.length === 1 ? '' : 's'}`;
     $('#chCanvasResolution').textContent = project.mode === 'envelope'
-      ? '0–1 time · 0–1 value' : `${composition.width} × ${composition.height} Input Map`;
+      ? '0–1 time · 0–1 value' : outputsOverview()?`${new Set(slices.map(slice=>slice.parentId||slice.id)).size} displays · proportional output pixels`:`${composition.width} × ${composition.height} Input Map`;
     $('#chCanvasSelection').textContent = project.mode === 'envelope'
       ? `${activeEnvelope().points.length} anchor${activeEnvelope().points.length === 1 ? '' : 's'}`
       : `${step.sliceIds.length} slice${step.sliceIds.length === 1 ? '' : 's'} active`;
     $('#chCanvasMode').textContent = project.mode === 'pixelmap' ? 'Pixel Map preview' : project.mode === 'envelope' ? 'Envelope editor' : 'Chase editor';
     $('#chCanvasMode').classList.toggle('active', true);
     $('#chStageBadge').innerHTML = project.mode === 'pixelmap'
-      ? '<strong>Pixel Map</strong> · Checkered raster aligned to the Input Map'
+      ? outputsOverview()?'<strong>Pixel Map</strong> · Outputs at one pixel scale':'<strong>Pixel Map</strong> · Input Map coordinates'
       : project.mode === 'envelope' ? `<strong>${htmlText(activeEnvelope().name)}</strong> · reusable animation curve`
       : `<strong>Step ${currentStepIndex() + 1}</strong> · drag across slices to paint them`;
     setField('#chProjectName', project.name);
@@ -987,6 +1131,12 @@
     setField('#chBpm', project.playback.bpm);
     setField('#chRate', project.playback.stepsPerBeat);
     setField('#chDirection', project.playback.direction);
+    setField('#chAutoScreenColors',project.pixelMap.autoScreenColors !== false);
+    setField('#chCheckerForeground',project.pixelMap.checkerForeground||'#b3d520');
+    setField('#chCheckerStyle',project.pixelMap.patternMode||(project.pixelMap.reference===false?'classic':'auto'));
+    const unlinked=C.flatSlices(project.targetGrouping?.sourceMap||project.map).filter(item=>{const linked=project.pixelMap.cabinetsBySlice?.[item.id];return !(linked?.pixelsW>0&&linked?.pixelsH>0);}).length;
+    $('#chCheckerSpecHint').textContent=project.pixelMap.patternMode==='classic'?'Classic checker uses the chosen colours.':project.pixelMap.patternMode==='pattern'?'Calibration divisions fit each output.':unlinked?unlinked+' outputs use a fitted calibration pattern. Link cabinets in Grid Tool for exact panel boundaries.':'Linked cabinet boundaries are exact. Amber marks show partial edge cabinets.';
+    for(const [id,key] of [['chCabinetWidth','cabinetWidthMm'],['chCabinetHeight','cabinetHeightMm'],['chCabinetPixelsW','cabinetPixelsW'],['chCabinetPixelsH','cabinetPixelsH'],['chCheckerBgA','backgroundA'],['chCheckerBgB','backgroundB']]) setField('#'+id,project.pixelMap[key] || (id==='chCheckerBgA'?'#ff5757':id==='chCheckerBgB'?'#8c52ff':key.endsWith('Mm')?500:''));
     setField('#chNumX', project.pixelMap.numX);
     setField('#chNumY', project.pixelMap.numY);
     setField('#chColor1', packedToHex(project.pixelMap.color1));
@@ -994,7 +1144,8 @@
     setField('#chGridColor', packedToHex(project.pixelMap.gridColor));
     setField('#chShowLabels', project.pixelMap.showLabels);
     setField('#chTransparent', project.pixelMap.transparent);
-    renderSliceList();
+    renderCheckerSettingsControls();
+    renderSliceList();renderChaseTargets();
   }
 
   function activeLevels() {
@@ -1113,12 +1264,12 @@
     envelopeLayout = null;
     layout = C.render(ctx, project, {
       width:canvas.width, height:canvas.height, padding:28 * Math.min(2, devicePixelRatio || 1),
-      levels:activeLevels(), mapMode:project.mode === 'pixelmap',
+      levels:activeLevels(), mapMode:project.mode === 'pixelmap', outputOverview:outputsOverview(), overviewRevision:project.updatedAt, previewDensity:Math.min(2, devicePixelRatio || 1),
       transparent:project.mode === 'pixelmap' && project.pixelMap.transparent,
       background:'#020304', showLabels:project.pixelMap.showLabels,
       zoom:canvasZoom, panX:canvasPanX, panY:canvasPanY, visibleIds:visibleSliceIds()
     });
-    interactionLayout = C.layoutMap(project.map, canvas.width, canvas.height, {
+    interactionLayout = outputsOverview() ? null : C.layoutMap(project.map, canvas.width, canvas.height, {
       padding:28 * Math.min(2, devicePixelRatio || 1),
       zoom:canvasZoom, panX:canvasPanX, panY:canvasPanY
     });
@@ -1153,12 +1304,12 @@
       ctx.strokeRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y)); ctx.restore();
     }
     paintFactoryGrid();
-    if (changed) {
+    if (changed && project.mode === 'chase') {
       [...document.querySelectorAll('#chSteps .ch-step')].forEach((button, index) =>
         button.classList.toggle('playhead', index === playhead));
       $('#chStageBadge').innerHTML = `<strong>Step ${playhead + 1}</strong> · playing ${htmlText(activeSequence().name)}`;
     }
-    if (project.playback.playing && operatorViewActive()) {
+    if (project.mode === 'chase' && project.playback.playing && operatorViewActive()) {
       if (reduceMotion.matches) {
         if (!reducedPaintTimer) reducedPaintTimer = setTimeout(() => {
           reducedPaintTimer = 0; requestPaint();
@@ -1172,6 +1323,9 @@
   }
 
   function renderAll() {
+    preferSharedChaserCheckerSettings();
+    C.invalidateOutputOverview?.(project.map);
+    const shared=Hub?.get('grid.screens',null);if(shared&&(sharedCabinetSnapshotReceived||Object.keys(shared).length))project.pixelMap.cabinetsBySlice=projectSharedCabinetSpecs(project.pixelMap.cabinetsBySlice,shared);
     if (project.mode === 'envelope') sidebarMode = 'envelopes';
     else if (sidebarMode === 'envelopes') sidebarMode = 'sequences';
     renderSidebar(); renderSteps(); renderInspector(); renderWorkspace(); requestPaint();
@@ -1198,6 +1352,7 @@
   }
 
   function hitSlice(event, includeHidden) {
+    if(outputsOverview())return null;
     const targetLayout = includeHidden ? interactionLayout : layout;
     if (!targetLayout) return null;
     const point = canvasPoint(event);
@@ -1205,6 +1360,7 @@
   }
 
   function hitSlicePoint(point, includeHidden) {
+    if(outputsOverview())return null;
     const targetLayout = includeHidden ? interactionLayout : layout;
     if (!targetLayout) return null;
     return [...targetLayout.slices].reverse().find(slice => pointInPolygon(point.x, point.y, slice.points)) || null;
@@ -1212,7 +1368,7 @@
 
   function setCanvasTool(tool) {
     canvasTool = tool === 'pan' ? 'pan' : 'select'; renderWorkspace();
-    canvas.style.cursor = canvasTool === 'pan' ? 'grab' : 'crosshair';
+    canvas.style.cursor = outputsOverview() || canvasTool === 'pan' ? 'grab' : 'crosshair';
   }
 
   function fitCanvas() {
@@ -1342,7 +1498,7 @@
     if (!gesture || gesture.type !== 'pan' || event && gesture.pointerId !== event.pointerId) return;
     canvasGesture = null;
     if (canvas.hasPointerCapture(gesture.pointerId)) canvas.releasePointerCapture(gesture.pointerId);
-    canvas.style.cursor = canvasTool === 'pan' ? 'grab' : 'crosshair';
+    canvas.style.cursor = outputsOverview() || canvasTool === 'pan' ? 'grab' : 'crosshair';
     renderWorkspace(); requestPaint();
   }
 
@@ -1921,6 +2077,7 @@
   }
 
   async function renderExportBlob(job, target) {
+    if(job.project.pixelMap?.reference !== false)await window.ShowaveOutputChecker?.ready;
     const plan = job.plans.find(item => item.targetId === target.id) ||
       E.exportPlan(target, job.settings.scale), output = document.createElement('canvas');
     output.width = plan.width; output.height = plan.height;
@@ -2027,6 +2184,7 @@
   function projectFileBlob(kind) {
     if (kind === 'native') {
       if (!Native) throw new Error('Native Chaser XML support is unavailable.');
+      if(C.flatSlices(project.map).some(s=>s.parentId)) throw new Error('Cabinet and Section targets are SHOWAVE chase targets. Use Whole display before exporting native Chaser XML.');
       return new Blob([Native.serializeDocument(project, project.nativeReference)], {type:'application/xml'});
     }
     return new Blob([JSON.stringify(projectDocument(), null, 2) + '\n'], {type:'application/json'});
@@ -2157,7 +2315,9 @@
     const reconciled = C.reconcileMap ? C.reconcileMap(project, nextMap)
       : {project:C.adoptMap(project, nextMap), report:{matchedIds:[], newIds:[], retiredIds:[], unmatchedIds:[]}};
     const loss = reconciliationLoss(reconciled.report), explicit = !!(options && options.explicit);
-    if (!explicit && loss.retired) {
+    const previousParents=C.flatSlices(project.targetGrouping?.sourceMap||project.map),incomingParents=new Set(C.flatSlices(nextMap).map(sl=>sl.id));
+    const onlyCabinetResize=!!project.targetGrouping&&previousParents.every(sl=>incomingParents.has(sl.id));
+    if (!explicit && loss.retired && !onlyCabinetResize) {
       pendingLiveMap = C.normaliseMap(nextMap); currentMapLive = false;
       $('#chConnection').textContent = `SHOWAVE Map changed · relink required (${loss.retired} retired)`;
       setSaveState('error', 'Live map needs relinking');
@@ -2167,12 +2327,12 @@
       const accepted = window.confirm(`The new map retires ${loss.retired} authored slice${loss.retired === 1 ? '' : 's'}. Relink anyway? You can Undo this change.`);
       if (!accepted) return false;
     }
-    const before = C.mapSignature(project.map);
+    const before = C.mapSignature(project.targetGrouping?.sourceMap || project.map);
     project = reconciled.project; pendingLiveMap = null; currentMapLive = true;
     sliceListSignature = '';
     const report = reconciled.report || {}, matched = (report.matchedIds || []).length;
     const fresh = (report.newIds || report.new || []).length;
-    if (C.mapSignature(project.map) !== before || explicit)
+    if (C.mapSignature(project.targetGrouping?.sourceMap || project.map) !== before || explicit)
       commit(options && options.reason || 'Relink SHOWAVE Map slices');
     else renderAll();
     $('#chConnection').textContent = `SHOWAVE Map live · ${C.flatSlices(project.map).length} slices${matched || fresh ? ` · ${matched} matched, ${fresh} new` : ''}`;
@@ -2410,6 +2570,7 @@
     $('#chReset').addEventListener('click', () => setStep(0, 'Reset chase'));
     $('#chFit').addEventListener('click', fitCanvas);
     $('#chOpenMap').addEventListener('click', openShowaveMap);
+    $('#chCheckerOpenGrid').addEventListener('click',()=>{try{const owner=window.top;if(typeof owner.__openliveOpenPanel==='function'){owner.__openliveOpenPanel('grid-tool.html');return;}}catch(error){}window.open('grid-tool.html','showave-grid-tool');});
     $('#chAddSequence').addEventListener('click', () => addSequence(false));
     $('#chDuplicateSequence').addEventListener('click', () => addSequence(true));
     $('#chRemoveSequence').addEventListener('click', removeSequence);
@@ -2479,6 +2640,8 @@
       commit(next ? 'Make Envelope segment linear' : 'Make Envelope segment Bezier');
     });
     $('#chEnvelopeReset').addEventListener('click', resetEnvelope);
+    $('#chMapOutputs').addEventListener('click',()=>setPixelMapView('outputs'));
+    $('#chMapInput').addEventListener('click',()=>setPixelMapView('input'));
     $('#chToolSelect').addEventListener('click', () => setCanvasTool('select'));
     $('#chToolPan').addEventListener('click', () => setCanvasTool('pan'));
     $('#chZoomOut').addEventListener('click', () => setCanvasZoom(canvasZoom / 1.25));
@@ -2589,9 +2752,17 @@
       project.playback.direction = event.target.value; playOrigin = null;
       if (project.playback.playing) startPlayback(); commit('Set Chaser direction');
     });
+    $('#chTargetsAllWhole').addEventListener('click',()=>applyChaseTargets('*','whole'));
+    $('#chTargetsAllCabinets').addEventListener('click',()=>applyChaseTargets('*','cabinets'));
+    $('#chTargetsAllSections').addEventListener('click',()=>applyChaseTargets('*','sections'));
+    $('#chAutoScreenColors').addEventListener('change',e=>{project.pixelMap.autoScreenColors=e.target.checked;commit('Set display colors');});
+    $('#chCheckerForeground').addEventListener('input',e=>{project.pixelMap.checkerForeground=e.target.value;commit('Set checker foreground');});
+    $('#chCheckerStyle').addEventListener('change',e=>{try{setChaserCheckerStyle(e.target.value);}catch(error){e.target.value=project.pixelMap.patternMode||(project.pixelMap.reference===false?'classic':'auto');$('#chCheckerSpecHint').textContent=error.message;}});
+    for(const [id,key] of [['chCabinetWidth','cabinetWidthMm'],['chCabinetHeight','cabinetHeightMm'],['chCabinetPixelsW','cabinetPixelsW'],['chCabinetPixelsH','cabinetPixelsH']]) $('#'+id).addEventListener('change',e=>{const value=Number(e.target.value);project.pixelMap[key]=Number.isFinite(value)?Math.max(key.endsWith('Mm')?1:0,Math.min(8192,value)):0;commit('Set cabinet measurements');});
+    for(const [id,key] of [['chCheckerBgA','backgroundA'],['chCheckerBgB','backgroundB']]) $('#'+id).addEventListener('input',e=>{project.pixelMap[key]=e.target.value;commit('Set checker background');});
     [['#chNumX','numX'],['#chNumY','numY']].forEach(([selector,key]) =>
       $(selector).addEventListener('change', event => {
-        project.pixelMap[key] = clamp(Math.round(Number(event.target.value) || 8), 1, 128); commit('Edit Checkered grid');
+        project.pixelMap[key] = clamp(Math.round(Number(event.target.value) || 8), 1, 128);project.pixelMap.patternMode='pattern';project.pixelMap.reference=true;commit('Edit Checkered grid');
       }));
     [['#chColor1','color1'],['#chColor2','color2'],['#chGridColor','gridColor']].forEach(([selector,key]) =>
       $(selector).addEventListener('input', event => { project.pixelMap[key] = hexToPacked(event.target.value); commit('Edit Pixel Map color'); }));
@@ -2610,7 +2781,7 @@
     });
     canvas.addEventListener('pointerdown', event => {
       if (event.button !== 0 && event.button !== 1) return;
-      const point = canvasPoint(event), wantsPan = event.button === 1 || canvasTool === 'pan' || spacePan;
+      const point = canvasPoint(event), wantsPan = event.button === 1 || canvasTool === 'pan' || spacePan || outputsOverview();
       if (wantsPan) {
         canvasGesture = {type:'pan',pointerId:event.pointerId,start:point,panX:canvasPanX,panY:canvasPanY};
         canvas.setPointerCapture(event.pointerId); canvas.style.cursor = 'grabbing'; event.preventDefault(); return;
@@ -2665,7 +2836,7 @@
       else if (canvasGesture && canvasGesture.type === 'pan') finishPanGesture(event);
       else if (canvasGesture && canvasGesture.type === 'factory-grid') finishFactoryGesture(event);
       else finishCanvasGesture(event);
-      canvas.style.cursor = canvasTool === 'pan' ? 'grab' : 'crosshair';
+      canvas.style.cursor = outputsOverview() || canvasTool === 'pan' ? 'grab' : 'crosshair';
     });
     canvas.addEventListener('pointerleave', () => { if (!canvasGesture && !envelopeGesture) { hoverId = null; requestPaint(); } });
     canvas.addEventListener('dblclick', envelopeDoubleClick);
@@ -2747,7 +2918,7 @@
       }
     });
     document.addEventListener('keyup', event => {
-      if (event.key === ' ') { spacePan = false; if (!canvasGesture) canvas.style.cursor = canvasTool === 'pan' ? 'grab' : 'crosshair'; }
+      if (event.key === ' ') { spacePan = false; if (!canvasGesture) canvas.style.cursor = outputsOverview() || canvasTool === 'pan' ? 'grab' : 'crosshair'; }
       if (event.key === 'Alt') { altVisibilityPreview = false; requestPaint(); }
     });
     window.addEventListener('resize', () => { requestPaint(); exportRequestPaint(); });
@@ -2773,9 +2944,11 @@
       }
     });
     window.addEventListener('openlive:appearancechange', () => { requestPaint(); exportRequestPaint(); });
+    window.addEventListener('showave-output-checker-ready', () => { requestPaint(); exportRequestPaint(); });
     bindMenus();
   }
 
+  if(Hub?.subscribe)Hub.subscribe('grid.screens',records=>{if(records==null)return;sharedCabinetSnapshotReceived=true;if(typeof noteChaserGridReceipt==='function')noteChaserGridReceipt(records);const next=projectSharedCabinetSpecs(project.pixelMap.cabinetsBySlice,records);if(JSON.stringify(next)===JSON.stringify(project.pixelMap.cabinetsBySlice||{}))return;project.pixelMap.cabinetsBySlice=next;commit('Update shared cabinet specifications');});
   if (Hub && Hub.subscribe) Hub.subscribe('chaser.project', value => {
     if (!value) return;
     const incoming = C.shareableProject(value);
@@ -2807,7 +2980,7 @@
   if (Bus && Bus.onSlices) Bus.onSlices(tree => {
     if (!tree || !tree.screens || !tree.screens.length) return;
     const live = C.normaliseMap(tree);
-    if (C.mapSignature(project.map) === C.mapSignature(live)) {
+    if (C.mapSignature(project.targetGrouping?.sourceMap || project.map) === C.mapSignature(live)) {
       currentMapLive = true; pendingLiveMap = null; renderAll();
       $('#chConnection').textContent = `SHOWAVE Map live · ${C.flatSlices(project.map).length} slices`;
     } else applyLiveMap(live, {explicit:false, reason:'SHOWAVE Map slices changed'});
@@ -2840,6 +3013,7 @@
         setSaveState('saved', 'Recovered last Chaser session');
       } else if (!restored.ok) setSaveState('error', 'Recovery unavailable · Save Project');
     }
+    bindChaserCheckerSharing();
     playhead = project.activeStep; bindControls(); renderAll();
     if (Bus?.sliceTree && !existing) adoptLiveMap(false);
     if (Bus?.hello) Bus.hello();

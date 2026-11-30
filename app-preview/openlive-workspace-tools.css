@@ -1,0 +1,119 @@
+#showave-workspace-tools-button,#showave-pinned-tools button{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:0 0 auto;height:24px;padding:0 7px;border:0;border-radius:3px;background:transparent;color:var(--txt,#c8c8c8);font:12px/1.4 "Segoe UI",system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+#showave-workspace-tools-button{margin-right:3px}
+#showave-workspace-tools-button:hover,#showave-pinned-tools button:hover{background:var(--btn-hi,#333);color:var(--txt-hi,#fff)}
+#showave-workspace-tools-button:focus-visible,#showave-pinned-tools button:focus-visible{outline:2px solid var(--theme-focus,#9bc7f1);outline-offset:-2px}
+#showave-workspace-tools-button svg,#showave-pinned-tools svg,#showave-panel-pin svg,#showave-workspace-tools-dialog svg{width:16px;height:16px;flex:0 0 16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#showave-pinned-tools{display:flex;align-items:center;max-width:28vw;min-width:0;overflow:auto;scrollbar-width:none;gap:1px}
+#showave-pinned-tools[hidden]{display:none}
+#showave-workspace-tools-status{position:fixed;z-index:990;right:12px;top:38px;max-width:360px;padding:9px 12px;margin:0;border:1px solid var(--line,#444);background:var(--panel,#202326);color:var(--txt,#ddd);font:12px/1.5 "Segoe UI",system-ui,sans-serif}
+#showave-workspace-tools-status[hidden]{display:none}
+#showave-panel-pin{display:inline-flex;align-items:center;gap:5px;margin-left:auto}
+#showave-panel-pin[hidden]{display:none}
+#showave-panel-pin:not([hidden])+#panelPop{margin-left:6px}
+#showave-workspace-tools-dialog{position:fixed;inset:0;margin:auto;width:650px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 60px);box-sizing:border-box;padding:18px;border:1px solid var(--line2,#484d54);border-radius:8px;background:var(--panel,#202326);color:var(--txt,#e6e8eb);font:12px/1.5 "Segoe UI",system-ui,sans-serif;white-space:normal;text-align:left;color-scheme:dark;overflow:hidden;box-shadow:0 14px 48px #0009}
+#showave-workspace-tools-dialog[open]{display:flex;flex-direction:column;gap:12px}
+#showave-workspace-tools-dialog::backdrop{background:#0006}
+#showave-workspace-tools-dialog header,#showave-workspace-tools-dialog footer{display:flex;justify-content:space-between;align-items:center;gap:12px;flex:0 0 auto}
+#showave-workspace-tools-dialog h2{margin:0;font-size:17px;font-weight:600}
+#showave-workspace-tools-dialog p{margin:0;color:var(--muted,#aeb6c0)}
+#showave-workspace-tools-dialog input{min-height:34px;flex:0 0 auto;width:100%;box-sizing:border-box;padding:6px 9px;border:1px solid var(--line2,#454b53);border-radius:4px;background:var(--bg,#16191d);color:inherit;font:inherit}
+#showave-workspace-tools-dialog button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:30px;flex:0 0 auto;padding:4px 9px;border:1px solid var(--line2,#454b53);border-radius:4px;background:var(--btn,#292e34);color:inherit;font:inherit;cursor:pointer}
+#showave-workspace-tools-dialog button:hover:not(:disabled){background:var(--btn-hi,#35404a)}
+#showave-workspace-tools-dialog button:disabled{opacity:.48;cursor:default}
+#showave-workspace-tools-dialog :is(button,input):focus-visible{outline:2px solid var(--theme-focus,#8bbcec);outline-offset:1px}
+#showave-workspace-tools-dialog .showave-tools-list{min-height:90px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#showave-workspace-tools-dialog .showave-tool-row{display:flex;align-items:center;gap:12px;padding:9px 2px;border-bottom:1px solid var(--line,#333)}
+#showave-workspace-tools-dialog .showave-tool-row>svg{color:var(--txt-hi,#d3e1ef)}
+#showave-workspace-tools-dialog .showave-tool-info{flex:1;min-width:0}
+#showave-workspace-tools-dialog .showave-tool-info strong{display:block;font-weight:600}
+#showave-workspace-tools-dialog .showave-tool-info span{display:block;color:var(--muted,#aeb6c0);font-size:11px}
+#showave-workspace-tools-dialog .showave-tool-pin{min-width:99px}
+#showave-workspace-tools-dialog .showave-tools-feedback{min-height:18px;color:var(--txt,#c8d8e8)}
+#showave-workspace-tools-dialog footer{border-top:1px solid var(--line,#3b4047);padding-top:10px}
+@media(max-width:600px){#showave-workspace-tools-dialog{padding:12px}#showave-workspace-tools-dialog .showave-tool-row{gap:7px}#showave-workspace-tools-dialog .showave-tool-info span{display:none}#showave-workspace-tools-dialog .showave-tool-pin{min-width:72px;font-size:11px}#showave-workspace-tools-dialog button{padding-inline:6px}#showave-pinned-tools{max-width:20vw}}
+
+#showave-workspace-tabs .showave-workspace-tab { display:inline-flex; align-items:center; gap:5px; }
+#showave-workspace-tabs .showave-workspace-tab > .showave-control-icon { width:15px; height:15px; flex:none; pointer-events:none; }
+
+html:root #menubar #showave-workspace-tabs .showave-workspace-tab:has(svg),
+#menubar #showave-pinned-tools button:has(svg),
+#menubar #showave-workspace-tools-button:has(svg) {
+  box-sizing:border-box; width:28px; flex:0 0 28px; padding-inline:0; gap:0; justify-content:center;
+}
+#showave-pinned-tools button:has(svg) span,
+#showave-workspace-tools-button:has(svg) span { display:none; }
+@media(max-width:900px) {
+  html:root #menubar #showave-workspace-tabs .showave-workspace-tab:has(svg) { width:24px; flex-basis:24px; }
+}
+
+@media (max-width:840px) {
+  html:root #app > #menubar {
+    position:relative; box-sizing:border-box; height:54px !important; min-height:54px; flex-basis:54px; padding-bottom:26px;
+  }
+  html:root #app > #menubar #showave-workspace-tabs {
+    position:absolute; left:0; right:0; bottom:0; height:26px; margin:0; padding:0 4px;
+    background:var(--panel,#202020); border-top:1px solid var(--line2,#383838);
+  }
+  #showave-start-backdrop { top:54px; }
+}
+
+/* Side rail actions share the workspace icon palette, including user-pinned tools. */
+#showave-source-rail [data-control-icon="playback"] { --tool-tile:#006271; --tool-ink:#ffffff; }
+#showave-source-rail [data-control-icon="microphone"] { --tool-tile:#d41367; --tool-ink:#ffffff; }
+#showave-source-rail [data-control-icon="brush"] { --tool-tile:#f7a81b; --tool-ink:#17458f; }
+#showave-source-rail [data-control-icon="frame"] { --tool-tile:#c6bcd0; --tool-ink:#572c5f; }
+#showave-source-rail [data-control-icon="crop"] { --tool-tile:#ff8f1c; --tool-ink:#572c5f; }
+#showave-source-rail [data-control-icon="plus"] { --tool-tile:#93d500; --tool-ink:#275d38; }
+#showave-source-rail [data-control-icon="mirror"] { --tool-tile:#00a2e0; --tool-ink:#17458f; }
+#showave-source-rail [data-control-icon="phone"] { --tool-tile:#5fd0df; --tool-ink:#17458f; }
+#showave-source-rail [data-control-icon="pin"] { --tool-tile:#901f93; --tool-ink:#ffffff; }
+#showave-source-rail .showave-source-rail-action { --tool-tile:#b9d9eb; --tool-ink:#17458f; }
+
+/* Solid palette tiles keep compact workspace symbols legible on both chrome themes. */
+[data-control-icon="layers"] { --tool-tile:#0067c8; --tool-ink:#ffffff; }
+[data-control-icon="camera"] { --tool-tile:#e02927; --tool-ink:#ffffff; }
+[data-control-icon="timeline"] { --tool-tile:#00a2e0; --tool-ink:#17458f; }
+[data-control-icon="nodes"] { --tool-tile:#901f93; --tool-ink:#ffffff; }
+[data-control-icon="map"] { --tool-tile:#17458f; --tool-ink:#ffffff; }
+[data-control-icon="stage"] { --tool-tile:#f7a81b; --tool-ink:#17458f; }
+[data-control-icon="book"] { --tool-tile:#d9c89e; --tool-ink:#572c5f; }
+[data-control-icon="film"] { --tool-tile:#006271; --tool-ink:#ffffff; }
+[data-control-icon="signing"] { --tool-tile:#d41367; --tool-ink:#ffffff; }
+[data-control-icon="grid"] { --tool-tile:#5fd0df; --tool-ink:#17458f; }
+[data-control-icon="animate"] { --tool-tile:#ff7600; --tool-ink:#572c5f; }
+[data-control-icon="lighting"] { --tool-tile:#ffd100; --tool-ink:#17458f; }
+[data-control-icon="folder"] { --tool-tile:#ffc56e; --tool-ink:#572c5f; }
+[data-control-icon="edit"] { --tool-tile:#e96bb0; --tool-ink:#572c5f; }
+[data-control-icon="sliders"] { --tool-tile:#b9d9eb; --tool-ink:#17458f; }
+[data-control-icon="playlist"] { --tool-tile:#c6bcd0; --tool-ink:#572c5f; }
+[data-control-icon="performance"] { --tool-tile:#93d500; --tool-ink:#275d38; }
+[data-control-icon="keyboard"] { --tool-tile:#afe2e3; --tool-ink:#006271; }
+[data-control-icon="gear"] { --tool-tile:#d0cfcd; --tool-ink:#54565a; }
+:is(#showave-workspace-tabs .showave-workspace-tab, #showave-pinned-tools button, #showave-workspace-tools-button, #showave-workspace-tools-dialog .showave-tool-row, #showave-source-rail .showave-source-rail-action) > svg.showave-control-icon {
+  box-sizing:border-box; width:19px; height:19px; flex:0 0 19px; padding:2px;
+  border-radius:4px; background-color:var(--tool-tile); color:var(--tool-ink);
+  stroke:currentColor; stroke-width:1.6; opacity:1;
+}
+:is(#showave-workspace-tabs, #showave-pinned-tools, #showave-workspace-tools-button, #showave-workspace-tools-dialog .showave-tool-row, #showave-source-rail) .showave-icon-tone {
+  display:none;
+}
+@media (forced-colors:active) {
+  :is(#showave-workspace-tabs .showave-workspace-tab, #showave-pinned-tools button, #showave-workspace-tools-button, #showave-workspace-tools-dialog .showave-tool-row, #showave-source-rail .showave-source-rail-action) > svg.showave-control-icon {
+    background:ButtonFace; color:ButtonText; outline:1px solid ButtonText;
+  }
+}
+
+/* The workspace in use shows its name beside its picture; the others are pictures with their name as a tip.
+   openlive-workspace-tools.js sets data-labels to "current", or to "none" when even that one name does not fit. */
+#showave-workspace-tabs .showave-workspace-tab-label { display:none; white-space:nowrap; pointer-events:none; }
+html:root #menubar #showave-workspace-tabs[data-labels="current"] .showave-workspace-tab[aria-current="page"]:has(svg) {
+  width:auto; flex:0 0 auto; padding-inline:5px 9px; gap:6px; justify-content:flex-start;
+}
+#showave-workspace-tabs[data-labels="current"] .showave-workspace-tab[aria-current="page"] .showave-workspace-tab-label { display:inline; }
+/* The row keeps its Show Grid place in a tool whose own menus are lifted into the bar: the tool's slot is at least
+   as wide as --showave-row-slot (measured in openlive-workspace-tools.js). Not in the two-row bar of a small window. */
+@media (min-width:841px) {
+  html[data-showave-tool-bar] #menubar #showave-tool-slot { flex-basis:max(var(--showave-tool-slot,0px), var(--showave-row-slot,0px)); }
+}
+/* The Grid Tool has its own picture and tile, so it is not mistaken for the Tools button. */
+[data-control-icon="gridwall"] { --tool-tile:#93d500; --tool-ink:#275d38; }

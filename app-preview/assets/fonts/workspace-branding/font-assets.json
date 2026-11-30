@@ -1,0 +1,112 @@
+{
+  "reviewedOn": "2026-10-23",
+  "bundled": [
+    {
+      "family": "League Spartan",
+      "reused": true,
+      "file": "../league-spartan-latin.woff2",
+      "bytes": 24020,
+      "sha256": "7d843a9fa4dcd050da68405d9093f8ab8298f8f60a97155e85ab84c9ed3040e2",
+      "format": "woff2",
+      "style": "normal",
+      "weight": "100 900",
+      "defaultWeight": 700,
+      "license": "OFL-1.1",
+      "licenseFile": "../OFL.txt",
+      "licenseSha256": "df7f6f04fd3f8ff4487597017f94913f44d7cc2745eba8de43ad030d8a422d96",
+      "source": "https://github.com/theleagueof/league-spartan",
+      "notes": "Existing app asset reused unchanged; existing app font catalog and font-face declare a100–900 variable range."
+    },
+    {
+      "family": "Poppins",
+      "reused": false,
+      "license": "OFL-1.1",
+      "licenseFile": "Poppins-OFL.txt",
+      "upstreamRepository": "https://github.com/itfoundry/Poppins",
+      "distributionRepository": "https://github.com/google/fonts/tree/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/poppins",
+      "commit": "8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5",
+      "styles": [
+        {
+          "file": "Poppins-Regular.ttf",
+          "weight": 400,
+          "style": "normal"
+        },
+        {
+          "file": "Poppins-Bold.ttf",
+          "weight": 700,
+          "style": "normal"
+        }
+      ],
+      "files": [
+        {
+          "file": "Poppins-Regular.ttf",
+          "bytes": 160316,
+          "sha256": "7e65201e9b79159e2300267cc885e16c8dcef2424cdfa09a29bfb0980a94a7ba",
+          "source": "https://raw.githubusercontent.com/google/fonts/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/poppins/Poppins-Regular.ttf",
+          "gitBlob": "0bda228ade88b0bb5aac7da2c881d0c3f64d0817",
+          "font": {
+            "0": "Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)",
+            "1": "Poppins",
+            "2": "Regular",
+            "4": "Poppins Regular",
+            "5": "4.004",
+            "6": "Poppins-Regular",
+            "13": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL",
+            "14": "https://scripts.sil.org/OFL",
+            "weight": 400,
+            "embeddingFlags": 0
+          }
+        },
+        {
+          "file": "Poppins-Bold.ttf",
+          "bytes": 155996,
+          "sha256": "983676516167748b74de6f4771fb384c664fd913acb8b471122ecacf5da5ea6c",
+          "source": "https://raw.githubusercontent.com/google/fonts/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/poppins/Poppins-Bold.ttf",
+          "gitBlob": "1982f38ab21303459aa1155265052ca599fa58d1",
+          "font": {
+            "0": "Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)",
+            "1": "Poppins",
+            "2": "Bold",
+            "4": "Poppins Bold",
+            "5": "4.004",
+            "6": "Poppins-Bold",
+            "13": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL",
+            "14": "https://scripts.sil.org/OFL",
+            "weight": 700,
+            "embeddingFlags": 0
+          }
+        },
+        {
+          "file": "Poppins-OFL.txt",
+          "bytes": 4385,
+          "sha256": "6be04893d770899a015649c7aa3b582f871b272f8747a92b78b17c3e5c8b2573",
+          "source": "https://raw.githubusercontent.com/google/fonts/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/poppins/OFL.txt",
+          "gitBlob": "76df3b565672e3248a5715339d092d4cb6c75019"
+        }
+      ]
+    }
+  ],
+  "notBundled": [
+    {
+      "family": "HK Modular",
+      "reason": "Commercial font; no redistribution license has been supplied. Current linked App EULA covers mobile platforms, requires extraction protection and excludes authoring uses. It does not grant the desktop/browser branding-editor distribution rights needed here.",
+      "required": "A written license explicitly covering SHOWAVE Windows desktop and browser embedding/distribution plus editable branding text. Standard Desktop or current mobile App wording is not sufficient for that combination.",
+      "sources": [
+        "https://hanken.co/products/hk-modular",
+        "https://www.myfonts.com/collections/hk-modular-font-hanken-design-co?tab=licensing",
+        "https://www.myfonts.com/pages/license-agreement?id=eula_2268"
+      ]
+    },
+    {
+      "family": "TT Octosquares",
+      "reason": "Commercial font; no redistribution license has been supplied. Current standard App EULA grants mobile iOS/Android embedding, requires extraction protection, and lists CSS web use as a separate license.",
+      "required": "TypeType license explicitly covering SHOWAVE Windows desktop/browser embedding and editable branding text; obtain the appropriate web rights too. Do not assume a Desktop purchase or trial authorizes bundling.",
+      "sources": [
+        "https://typetype.org/fonts/tt-octosquares/",
+        "https://typetype.org/licensing/",
+        "https://typetype.org/wp-content/uploads/License-for-Mobile-App.pdf"
+      ]
+    }
+  ],
+  "conditions": "Retain the unmodified OFL copyright notices and license texts with the bundled fonts. No commercial/trial font files were acquired. This metadata records the reviewed terms and actual files; it does not grant rights for user-supplied fonts."
+}

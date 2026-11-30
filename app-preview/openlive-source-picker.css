@@ -83,13 +83,22 @@
 .bc-source-dialog input[type=checkbox]{justify-self:start;min-height:0;width:13px;height:13px;padding:0;accent-color:var(--color-accent)}
 .bc-source-dialog textarea{width:100%;min-width:0;min-height:54px;resize:vertical;box-sizing:border-box;font:inherit;color:var(--txt);background:var(--inset);border:1px solid var(--line);padding:3px}
 .bc-source-dialog input[type=color]{padding:1px 2px}
-.bc-source-dialog input[type=file]{padding:0}
+.bc-source-dialog input[type=file]{padding:2px 0;height:calc(var(--step-9,18px) + 10px);line-height:calc(var(--step-9,18px) + 4px);cursor:pointer}
+/* A file button reads as a button (showave-stage-look-2026-11-22, the user: "some of our buttons are not seen not
+   clearly identified"): a whole outline, a tinted face and bold words, in the accent; where the row tells the file's
+   state (Local file) the button takes that state's colour: red while no file is connected, green once one is. There the
+   browser's own "No file chosen" words give way to the row's own line, which says it better. */
 .bc-source-dialog input[type=file]::file-selector-button{
-  height:var(--step-9,18px);margin:0 4px 0 0;padding:0 4px;font:inherit;
-  background:var(--ctl-face,var(--head));color:var(--ctl-text,var(--n400));
-  border:0;border-right:1px solid var(--ctl-edge,var(--line));cursor:pointer;
+  height:calc(var(--step-9,18px) + 4px);margin:0 8px 0 0;padding:0 10px;font:inherit;font-weight:600;
+  background:color-mix(in srgb,var(--color-accent,#3b82f6) 18%,var(--ctl-face,var(--head,#1c2027)));color:var(--txt,#e8eaed);
+  border:1px solid var(--color-accent,#3b82f6);border-radius:var(--radius-sm,4px);cursor:pointer;
 }
-.bc-source-dialog input[type=file]::file-selector-button:hover{background:var(--ctl-face-hi,var(--btn-hi))}
+.bc-source-dialog input[type=file]::file-selector-button:hover{background:color-mix(in srgb,var(--color-accent,#3b82f6) 32%,var(--ctl-face,var(--head,#1c2027)))}
+.bc-source-dialog input[type=file]:focus-visible{outline:2px solid var(--theme-focus,var(--color-accent,#3b82f6));outline-offset:2px}
+.bc-source-dialog label[data-file-state] input[type=file]{color:transparent}
+.bc-source-dialog label[data-file-state="missing"] input[type=file]::file-selector-button{border-color:#E5484D;background:color-mix(in srgb,#E5484D 24%,var(--ctl-face,var(--head,#1c2027)));color:#fff}
+.bc-source-dialog label[data-file-state="missing"] input[type=file]::file-selector-button:hover{background:color-mix(in srgb,#E5484D 38%,var(--ctl-face,var(--head,#1c2027)))}
+.bc-source-dialog label[data-file-state="connected"] input[type=file]::file-selector-button{border-color:#2FB463;background:color-mix(in srgb,#2FB463 22%,var(--ctl-face,var(--head,#1c2027)));color:#fff}
 .bc-source-dialog fieldset{min-width:0;border:0;margin:4px 0 0;padding:0}
 .bc-source-dialog legend{width:100%;margin-bottom:4px}
 .bc-source-dialog footer{flex-wrap:wrap;justify-content:flex-end;border-top:1px solid var(--line);padding:4px 6px}
@@ -102,3 +111,13 @@
 .bc-source-context button{display:block;width:100%;padding:6px 10px;background:none;border:0;color:inherit;text-align:left;font:inherit;cursor:pointer}
 .bc-source-context button:hover,.bc-source-context button:focus-visible{background:var(--color-accent,#245f91);color:#fff;outline:0}.bc-source-context button:disabled{opacity:.35;cursor:default;background:none}
 @media(max-width:360px){.bc-source-dialog label{grid-template-columns:90px minmax(0,1fr)}}
+
+/* Ordered local video playlist inside Add Source and Source properties. */
+.bc-source-dialog .bc-video-playlist{list-style:decimal;margin:6px 0 10px;padding:0 0 0 30px;max-height:220px;overflow:auto;counter-reset:none}
+.bc-source-dialog .bc-video-playlist-row{padding:4px 4px 4px 0;border-bottom:1px solid var(--line,#444);font-variant-numeric:tabular-nums}
+.bc-source-dialog .bc-video-playlist-name{display:inline-block;width:calc(100% - 130px);min-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.bc-source-dialog .bc-video-playlist-actions{display:inline-flex;gap:3px;margin-left:6px;vertical-align:middle}
+.bc-source-dialog .bc-video-playlist-actions button{min-width:24px;padding:3px 5px;height:auto;min-height:24px}
+.bc-source-dialog .bc-video-playlist-actions button:focus-visible{outline:2px solid var(--color-accent,#8fcaff);outline-offset:1px}
+.bc-source-dialog .bc-video-playlist-row.needs-reconnect .bc-video-playlist-name{width:100%;opacity:.75}
+.bc-source-dialog .bc-video-playlist-note{margin:6px 0}

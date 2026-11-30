@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 'unsafe-inline'; img-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'self'; form-action 'none'"><script src="demo-guard.js?v=actual-14-1"></script><script src="demo-data.js?v=actual-14-1"></script><link rel="stylesheet" href="demo-boundary.css?v=actual-14-1">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 'unsafe-inline'; img-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'self'; form-action 'none'"><script src="demo-guard.js?v=release-24"></script><script src="demo-data.js?v=release-24"></script><link rel="stylesheet" href="demo-boundary.css?v=release-24">
 <script src="openlive-session-policy.js?v=chaser-files-1" data-openlive-chaser></script>
 <script src="openlive-control-icons.js?v=vector-2"></script>
 <link rel="stylesheet" href="openlive-icon-polish.css?v=vector-2">
@@ -8,7 +8,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SHOWAVE Chaser / Mapper: Slice Sequencing</title>
-<link rel="icon" type="image/svg+xml" href="assets/brand/showave-mark.svg">
+<link rel="icon" type="image/svg+xml" href="assets/brand/showave-prism-wolf-small.svg">
 <script src="showave-brand.js"></script>
 <script src="openlive-interface-typography.js?v=interface-fonts-1"></script>
 <script src="openlive-appearance.js?v=interface-fonts-1"></script>
@@ -17,6 +17,9 @@
 <link rel="stylesheet" href="windows.css">
 <link rel="stylesheet" href="openlive-appearance.css?v=interface-fonts-1">
 <link rel="stylesheet" href="openlive-chaser.css">
+<link rel="stylesheet" href="openlive-depth-polish.css?v=depth-2">
+<script src="showave-output-checker.js?v=pixel-map-1"></script>
+<script src="showave-checker-controls.js?v=pixel-map-1"></script>
 </head>
 <body>
 <div id="chaserRoot">
@@ -31,12 +34,18 @@
     <div class="mb-right"><span id="chDocumentName">Untitled Chase</span></div>
   </header>
 
+  <div data-showave-show-header></div>
+
   <div id="chaserToolbar" role="toolbar" aria-label="Chaser playback and view controls">
     <div class="ch-toolbar-group" role="group" aria-label="Editor mode">
       <button type="button" class="btn ch-mode on" id="chModeChase" aria-pressed="true">Chase</button>
       <button type="button" class="btn ch-mode" id="chModeMap" aria-pressed="false">Pixel Map</button>
       <button type="button" class="btn ch-mode" id="chModeEnvelope" aria-pressed="false">Envelopes</button>
       <button type="button" class="btn ch-factory-toggle" id="chFactoryToggle" aria-pressed="false" title="Open the chase pattern factory">Factory</button>
+    </div>
+    <div class="ch-toolbar-group" id="chPixelMapView" role="group" aria-label="Pixel Map preview arrangement" hidden>
+      <button type="button" class="btn on" id="chMapOutputs" aria-pressed="true" title="Show every output separately at one pixel scale">Outputs</button>
+      <button type="button" class="btn" id="chMapInput" aria-pressed="false" title="Preview the original SHOWAVE Input Map coordinates">Input Map</button>
     </div>
     <span class="ch-toolbar-sep" aria-hidden="true"></span>
     <div class="ch-toolbar-group ch-history-tools" role="group" aria-label="Edit history">
@@ -155,22 +164,43 @@
         <div class="sect-body">
           <div class="prow"><label for="chProjectName">Name</label><input id="chProjectName" type="text" value="Untitled Chase"></div>
           <div class="prow"><label>Input Map</label><span class="ch-value" id="chInspectorMap">Checkered 8 × 8</span></div>
-          <div class="prow"><label>Slices</label><span class="ch-value" id="chInspectorSlices">64</span></div>
+          <div class="prow"><label>Displays</label><span class="ch-value" id="chInspectorDisplays">1</span></div>
+          <div class="prow"><label>Chase targets</label><span class="ch-value" id="chInspectorSlices">64</span></div>
         </div>
       </section>
       <section class="sect ch-pixelmap-inspector">
-        <h3>Checkered Pixel Map</h3>
+        <h3>Output Checker &amp; Cabinets</h3>
         <div class="sect-body">
-          <div class="prow"><label for="chNumX">Panels X</label><input id="chNumX" type="number" min="1" max="128" value="8"></div>
-          <div class="prow"><label for="chNumY">Panels Y</label><input id="chNumY" type="number" min="1" max="128" value="8"></div>
+          <div class="prow"><label for="chCheckerStyle">Checker style</label><select id="chCheckerStyle"><option value="auto">Auto: cabinets / pattern</option><option value="pattern">Calibration pattern</option><option value="cabinets">Cabinet map</option><option value="classic">Classic checker</option></select></div><p id="chCheckerSpecHint" class="ch-factory-auto-hint">Unlinked outputs use a fitted calibration pattern.</p>
+          <p class="ch-help">Actual cabinets are linked per screen from Grid Tool. Custom tiles are a visual calibration pattern.</p>
+          <div class="prow"><label></label><button type="button" class="btn" id="chCheckerOpenGrid">Screen cabinets in Grid Tool…</button></div>
+          <div id="chCheckerControls"></div>
+          <div id="chCheckerLegacyControls" hidden>
+          <div class="prow"><label for="chAutoScreenColors">Auto display colors</label><input id="chAutoScreenColors" type="checkbox" checked></div>
+          <div class="prow"><label for="chCheckerForeground">Checker foreground</label><input id="chCheckerForeground" type="color" value="#b3d520"></div>
+          <div class="prow"><label for="chCabinetWidth">Cabinet width mm</label><input id="chCabinetWidth" type="number" min="1" max="8192" value="500"></div>
+          <div class="prow"><label for="chCabinetHeight">Cabinet height mm</label><input id="chCabinetHeight" type="number" min="1" max="8192" value="500"></div>
+          <div class="prow"><label for="chCabinetPixelsW">Cabinet width px</label><input id="chCabinetPixelsW" type="number" min="0" max="8192" placeholder="From cabinet specification"></div>
+          <div class="prow"><label for="chCabinetPixelsH">Cabinet height px</label><input id="chCabinetPixelsH" type="number" min="0" max="8192" placeholder="From cabinet specification"></div>
+          <p class="ch-help">Enter the cabinet's exact pixel dimensions. Physical size is shown only when both are set. Until then, divisions below are a visual preview. Partial edge cabinets are clipped, never stretched.</p>
+          <div class="prow"><label for="chCheckerBgA">Background start</label><input id="chCheckerBgA" type="color" value="#ff5757"></div>
+          <div class="prow"><label for="chCheckerBgB">Background end</label><input id="chCheckerBgB" type="color" value="#8c52ff"></div>
+          <div class="prow"><label for="chNumX">Preview divisions X</label><input id="chNumX" type="number" min="1" max="128" value="8"></div>
+          <div class="prow"><label for="chNumY">Preview divisions Y</label><input id="chNumY" type="number" min="1" max="128" value="8"></div>
           <div class="prow"><label for="chColor1">Color A</label><input id="chColor1" type="color" value="#101010"></div>
           <div class="prow"><label for="chColor2">Color B</label><input id="chColor2" type="color" value="#e6e6e6"></div>
           <div class="prow"><label for="chGridColor">Grid</label><input id="chGridColor" type="color" value="#3d4652"></div>
           <div class="prow"><label for="chShowLabels">Labels</label><input id="chShowLabels" type="checkbox" checked></div>
+          </div>
           <div class="prow"><label for="chTransparent">Transparent</label><input id="chTransparent" type="checkbox"></div>
           <div class="prow"><label></label><button type="button" class="btn" id="chExportMap">Open Export Studio…</button></div>
         </div>
       </section>
+      <section class="sect"><h3>Chase targets per display</h3><div class="sect-body">
+      <div class="prow"><label for="chTargetCols">Section columns</label><input id="chTargetCols" type="number" min="1" max="64" value="2"></div>
+      <div class="prow"><label for="chTargetRows">Section rows</label><input id="chTargetRows" type="number" min="1" max="64" value="2"></div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap"><button type="button" class="btn" id="chTargetsAllWhole">All whole</button><button type="button" class="btn" id="chTargetsAllCabinets">All cabinets</button><button type="button" class="btn" id="chTargetsAllSections">All sections</button></div>
+      <div id="chTargetModes"></div><p id="chTargetModeStatus" role="status">Choose whole displays, individual cabinets, or sections. Cabinet mode uses linked Grid Tool dimensions. Grouping is undoable.</p></div></section>
       <section class="sect ch-step-inspector">
         <h3>Active Step</h3>
         <div class="sect-body">
@@ -451,11 +481,15 @@
 </div>
 
 <script src="openlive-hub.js"></script>
+<script src="openlive-show-info-legacy.js"></script>
+<script src="openlive-show-info.js"></script>
+<script src="showave-show-header.js?v=show-metadata-1"></script>
+<script src="showave-grid-layout.js?v=shared-screen-layout-2"></script>
 <script src="arena-bus.js"></script>
-<script src="openlive-chaser.js"></script>
+<script src="openlive-chaser.js?v=outputs-overview-1"></script>
 <script src="openlive-chaser-native.js"></script>
-<script src="openlive-chaser-export.js"></script>
-<script src="openlive-chaser-ui.js"></script>
+<script src="openlive-chaser-export.js?v=chase-targets-1"></script>
+<script src="openlive-chaser-ui.js?v=outputs-overview-1"></script>
 <script src="openlive-integrations.js"></script>
 </body>
 </html>

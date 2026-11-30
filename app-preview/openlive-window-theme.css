@@ -350,3 +350,1822 @@ html body #networkSpeedWindow[data-state="error"] #networkSpeedStart {
   border-color:var(--net-error) !important;
 }
 @media(max-width:540px) { :root { --showave-window-padding:16px; } }
+
+/* ---- Small windows in the Home card's language (2026-11-02) ----------------
+   Every dialog, panel window and utility popup takes the Home welcome card's
+   surface: #181818 card, #111 edge, 2px corners, Home's deep shadow, 12px Segoe
+   UI, 32px content inset and Home's inset footer rule. They also take its size
+   (500 px wide, at most Home's 601 px height) wherever the window is a small
+   form. The palette still colours the workspaces, but windows read as one family
+   with Home in both modes. New --showave-card-* names are used because
+   openlive-appearance.js writes the --showave-window-* colours inline from the
+   palette; redefining them on the surface itself wins over that inline root
+   value. */
+:root{
+  --showave-card-width:500px; --showave-card-height:601px; --showave-card-inset:32px;
+  --showave-card-bg:#181818; --showave-card-surface:#202020; --showave-card-edge:#111; --showave-card-line:#303030;
+  --showave-card-field:#252525; --showave-card-control:#494949;
+  --showave-card-text:#d4d4d4; --showave-card-muted:#ababab;
+  --showave-card-hover:#333; --showave-card-hover-text:#fff; --showave-card-focus:#b7cce3;
+  --showave-card-shadow:0 0 0 1px rgba(0,0,0,.5),0 30px 70px -20px rgba(0,0,0,.85),0 12px 28px -14px rgba(0,0,0,.7);
+  --showave-window-height:601px;
+}
+html[data-appearance-mode="light"]{
+  --showave-card-bg:#f3f3f3; --showave-card-surface:#ededed; --showave-card-edge:#bdbdbd; --showave-card-line:#d4d4d4;
+  --showave-card-field:#fff; --showave-card-control:#b8b8b8;
+  --showave-card-text:#292929; --showave-card-muted:#656565;
+  --showave-card-hover:#e1e1e1; --showave-card-hover-text:#000; --showave-card-focus:#436c96;
+  --showave-card-shadow:0 0 0 1px rgba(0,0,0,.14),0 30px 70px -20px rgba(0,0,0,.32),0 12px 28px -14px rgba(0,0,0,.22);
+}
+/* Surfaces: card colours and Home's shadow. */
+html body :is(dialog,.dialog,.floatwin,[role="dialog"],[role="alertdialog"],.network-speed-window):not(#showave-start-panel):not([role="region"]):not(.bc-source-embedded):not(.is-docked),
+html body.showave-utility-window, html body.ol-area-popup{
+  --showave-window-bg:var(--showave-card-bg); --showave-window-surface:var(--showave-card-surface);
+  --showave-window-field:var(--showave-card-field); --showave-window-line:var(--showave-card-line);
+  --showave-window-edge:var(--showave-card-edge); --showave-window-control-border:var(--showave-card-control);
+  --showave-window-text:var(--showave-card-text); --showave-window-muted:var(--showave-card-muted);
+  --showave-window-hover:var(--showave-card-hover); --showave-window-focus:var(--showave-card-focus);
+  --showave-window-shadow:var(--showave-card-shadow);
+}
+/* Small forms take Home's width and height limit. */
+html body :is(.composition-settings,.composition-change-confirm,#showave-workspace-tools-dialog,
+  .bc-source-dialog:not(.bc-source-embedded),.tl-modal:not(.tl-options-modal),.showave-wb-dialog){
+  box-sizing:border-box; width:min(var(--showave-card-width),calc(100vw - 24px)) !important;
+  min-width:0 !important; max-height:min(var(--showave-card-height),calc(100dvh - 52px)) !important;
+}
+html body #showave-workspace-tools-dialog{ padding:0 !important; overflow:auto; }
+html body #showave-workspace-tools-dialog > :is(p,input[type="search"],.showave-tools-list,.showave-tools-feedback){ margin-inline:var(--showave-card-inset); }
+html body #showave-workspace-tools-dialog > input[type="search"]{ width:calc(100% - 2 * var(--showave-card-inset)); box-sizing:border-box; }
+html body #showave-workspace-tools-dialog::backdrop{ background:rgba(0,0,0,.07); }
+html body #dlgPanel .panel-dialog:is([data-panel="preferences.html"],[data-panel="preferences-legacy.html"],[data-panel="wire-settings.html"]){
+  height:min(var(--showave-card-height),calc(100dvh - 52px)) !important;
+}
+/* Home's rhythm: quiet title row, 32px inset, inset footer rule, 25px buttons. */
+html body :is(.dialog,dialog,[role="dialog"],[role="alertdialog"]):not(#showave-start-panel):not([role="region"]):not(.bc-source-embedded):not(.is-docked):not(.panel-dialog)
+  > :is(.fw-title,header,.dialog-header){
+  min-height:42px; padding:12px 10px 7px var(--showave-card-inset) !important; border-bottom:0 !important;
+}
+html body :is(.dialog,dialog,[role="dialog"],[role="alertdialog"]):not(#showave-start-panel):not([role="region"]):not(.bc-source-embedded):not(.is-docked):not(.panel-dialog)
+  :is(.fw-body,.tl-modal-body,.bc-source-body,.dialog-body){ padding:12px var(--showave-card-inset) 12px !important; }
+html body :is(.dialog,dialog,[role="dialog"],[role="alertdialog"]):not(#showave-start-panel):not([role="region"]):not(.bc-source-embedded):not(.is-docked):not(.panel-dialog)
+  > :is(.btnrow,footer,.dialog-actions,.fw-foot){
+  margin:0 var(--showave-card-inset) !important; padding:15px 0 16px !important; gap:8px;
+  border-top:1px solid var(--showave-card-line) !important;
+}
+@media (max-width:540px){
+  :root{ --showave-card-inset:16px; }
+  html body :is(.composition-settings,.composition-change-confirm,#showave-workspace-tools-dialog,.bc-source-dialog:not(.bc-source-embedded),.tl-modal:not(.tl-options-modal),.showave-wb-dialog){
+    width:calc(100dvw - 16px) !important; max-height:calc(100dvh - 44px) !important; }
+}
+
+/* ---- SHOWAVE windows depth pass (2026-11-03): the utility windows in the same light model ----
+   Utility windows load openlive-window-theme.css but not openlive-depth-polish.css, so the shared tokens are
+   restated here with identical values (pro polish tokens, then the depth-pass tokens). */
+/* ---- Tokens -------------------------------------------------------------- */
+html:root{
+  --sw-key:color-mix(in srgb,var(--head) 91%,#fff 9%);
+  --sw-key-lo:color-mix(in srgb,var(--head) 84%,#000 16%);
+  --sw-edge:color-mix(in srgb,var(--line) 55%,#000 45%);
+  --sw-lip:rgba(255,255,255,.075);
+  --sw-shade:rgba(0,0,0,.5);
+  --sw-drop:0 1px 1.5px rgba(0,0,0,.55);
+  --sw-key-face:linear-gradient(180deg,var(--sw-key) 0,color-mix(in srgb,var(--sw-key) 50%,var(--sw-key-lo)) 52%,var(--sw-key-lo) 100%);
+  --sw-key-press:linear-gradient(180deg,var(--sw-key-lo) 0,color-mix(in srgb,var(--sw-key) 40%,var(--sw-key-lo)) 100%);
+  --sw-key-bevel:inset 0 1px 0 var(--sw-lip),inset 0 -1px 0 var(--sw-shade),var(--sw-drop);
+  --sw-key-sunk:inset 0 1px 2px rgba(0,0,0,.55),inset 0 -1px 0 var(--sw-lip);
+  --sw-glass:color-mix(in srgb,var(--inset) 88%,#000 12%);
+  --sw-deep:#000;
+  --sw-well:inset 0 1px 3px rgba(0,0,0,.6);
+  --sw-band:linear-gradient(180deg,color-mix(in srgb,var(--head) 96%,#fff 4%) 0,var(--head) 100%);
+  --sw-band-lip:rgba(255,255,255,.04);
+  --sw-ground:color-mix(in srgb,var(--panel) 65%,var(--sw-glass));
+  --sw-hover:color-mix(in srgb,var(--txt-hi) 8%,transparent);
+  --sw-press:color-mix(in srgb,var(--txt-hi) 13%,transparent);
+  --sw-divider:color-mix(in srgb,var(--txt-hi) 14%,transparent);
+  --sw-caret:linear-gradient(45deg,transparent 50%,var(--txt-dim) 50%),linear-gradient(135deg,var(--txt-dim) 50%,transparent 50%);
+  --sw-frame:color-mix(in srgb,var(--color-accent) 88%,#fff 12%);
+  --sw-led-ink:color-mix(in srgb,var(--color-accent) 70%,#fff 30%);
+  --sw-focus:var(--theme-focus,var(--txt-hi));
+}
+html:root:is([data-color-scheme="light"],[data-appearance-mode="light"]){
+  --sw-key:color-mix(in srgb,var(--head) 70%,#fff 30%);
+  --sw-key-lo:color-mix(in srgb,var(--head) 90%,#000 10%);
+  --sw-edge:color-mix(in srgb,var(--line2) 60%,#000 40%);
+  --sw-lip:rgba(255,255,255,.7);
+  --sw-shade:rgba(0,0,0,.14);
+  --sw-drop:0 1px 1.5px rgba(0,0,0,.18);
+  --sw-key-sunk:inset 0 1px 2px rgba(0,0,0,.16),inset 0 -1px 0 var(--sw-lip);
+  --sw-glass:color-mix(in srgb,var(--inset) 94%,#000 6%);
+  --sw-deep:color-mix(in srgb,var(--inset) 82%,#000 18%);
+  --sw-well:inset 0 1px 2px rgba(0,0,0,.16);
+  --sw-band:linear-gradient(180deg,color-mix(in srgb,var(--head) 70%,#fff 30%) 0,var(--head) 100%);
+  --sw-band-lip:rgba(255,255,255,.7);
+  --sw-frame:color-mix(in srgb,var(--color-accent) 78%,#000 22%);
+  --sw-led-ink:color-mix(in srgb,var(--color-accent) 70%,#000 30%);
+  /* a soft palette groove instead of a black hairline round every light key */
+  --monitor-edge:var(--sw-edge);
+}
+
+/* ---- SHOWAVE depth pass (2026-11-02): one light model for every tool ------
+   Light comes from straight above. Every surface sits on one of five tiers:
+     chassis  - the deepest level: gutters and seams between modules
+     plate    - a module's faceplate (panel), with a hairline bevel
+     raised   - keys, pads, cards, caps: lit lip on top, shade below, short drop
+     sunk     - wells, fields, readouts, monitors: inner shadow, dark glass
+     float    - menus, popovers, dialogs, tooltips: a deep soft shadow
+   LEDs (on / current / playing) are the only things that emit light.
+   These tokens build on the pro polish tokens (--sw-key, --sw-key-lo,
+   --sw-edge, --sw-lip, --sw-shade, --sw-glass, --sw-band, --sw-frame ...). */
+html:root{
+  --sw3-chassis:color-mix(in srgb,var(--line) 80%,#000);
+  --sw3-plate:var(--panel);
+  --sw3-plate-light:linear-gradient(180deg,color-mix(in srgb,var(--panel) 96%,#fff 4%) 0,var(--panel) 160px);
+  --sw3-plate-bevel:inset 0 1px 0 rgba(255,255,255,.035),inset 0 -1px 0 rgba(0,0,0,.45);
+  --sw3-ao:inset 0 6px 8px -8px rgba(0,0,0,.65);
+  --sw3-lip:rgba(255,255,255,.075);
+  --sw3-lip-strong:rgba(255,255,255,.12);
+  --sw3-shade:rgba(0,0,0,.5);
+  --sw3-raise-1:0 1px 1.5px rgba(0,0,0,.55);
+  --sw3-raise-2:0 1px 0 rgba(0,0,0,.5),0 3px 6px -2px rgba(0,0,0,.6);
+  --sw3-sink:inset 0 1px 3px rgba(0,0,0,.6),inset 0 0 0 1px rgba(0,0,0,.35);
+  --sw3-sink-deep:inset 0 2px 5px rgba(0,0,0,.75),inset 0 0 0 1px rgba(0,0,0,.45);
+  --sw3-float:0 0 0 1px rgba(0,0,0,.55),0 18px 40px -14px rgba(0,0,0,.8),0 6px 14px -6px rgba(0,0,0,.6);
+  --sw3-float-lip:inset 0 1px 0 rgba(255,255,255,.06);
+  --sw3-led:var(--color-accent);
+  --sw3-led-ink:color-mix(in srgb,var(--color-accent) 70%,#fff 30%);
+  --sw3-led-glow:0 0 6px -1px color-mix(in srgb,var(--color-accent) 75%,transparent);
+  --sw3-led-ring:inset 0 0 0 1px var(--sw-lit-edge,var(--color-accent));
+  --sw3-frame:color-mix(in srgb,var(--color-accent) 88%,#fff 12%);
+  --sw3-tint:color-mix(in srgb,var(--color-accent) 9%,transparent);
+  --sw3-ease:cubic-bezier(.2,.7,.2,1);
+  --sw3-fast:.12s;
+}
+html:root:is([data-color-scheme="light"],[data-appearance-mode="light"]){
+  --sw3-chassis:color-mix(in srgb,var(--line2) 70%,#000 8%);
+  --sw3-plate-light:linear-gradient(180deg,color-mix(in srgb,var(--panel) 80%,#fff 20%) 0,var(--panel) 160px);
+  --sw3-plate-bevel:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -1px 0 rgba(0,0,0,.1);
+  --sw3-ao:inset 0 6px 8px -8px rgba(0,0,0,.18);
+  --sw3-lip:rgba(255,255,255,.7);
+  --sw3-lip-strong:rgba(255,255,255,.9);
+  --sw3-shade:rgba(0,0,0,.14);
+  --sw3-raise-1:0 1px 1.5px rgba(0,0,0,.18);
+  --sw3-raise-2:0 1px 0 rgba(0,0,0,.12),0 3px 6px -2px rgba(0,0,0,.2);
+  --sw3-sink:inset 0 1px 2px rgba(0,0,0,.16),inset 0 0 0 1px rgba(0,0,0,.08);
+  --sw3-sink-deep:inset 0 2px 4px rgba(0,0,0,.22),inset 0 0 0 1px rgba(0,0,0,.1);
+  --sw3-float:0 0 0 1px rgba(0,0,0,.12),0 18px 40px -14px rgba(0,0,0,.35),0 6px 14px -6px rgba(0,0,0,.2);
+  --sw3-float-lip:inset 0 1px 0 rgba(255,255,255,.8);
+  --sw3-led-ink:color-mix(in srgb,var(--color-accent) 70%,#000 30%);
+  --sw3-frame:color-mix(in srgb,var(--color-accent) 78%,#000 22%);
+}
+
+/* ---- windows pass: win-chrome -------------------------------------------------- */
+/* ---- Windows depth pass: win-chrome (2026-11-03) -------------------------------
+   The shared frame of every utility window, built in the workspace's light model
+   so a utility window reads as a module of the same instrument:
+   - the title bar and every status line are anodised rails (satin face, lit lip on
+     top, a chassis seam below), the twins of the workspace top bar and #status;
+   - toolbars, list search rows and footer action bars are faceplates under the
+     rail, their top edge catching the light under the seam;
+   - tab strips are recessed trays; the current tab is a machined key lit by an
+     accent LED line (no colour flood), exactly like the workspace tabs;
+   - section and group header bands are the plate's lit cap; dividers are
+     engraved grooves (a dark cut with a lit lower lip);
+   - scrollbars are a sunk channel with a machined thumb.
+   Every seam is one line: where an element already has a 1px border, that border
+   is the chassis cut and the inset shadow only adds the lit lip.
+   Scope: utility windows (body.showave-utility-window) only; no rule reaches the
+   eight workspace pages or Sign. The GSL5 Lighting Library and the Panel window's
+   chips and status strip belong to the win-misc area and are left to it.
+   In hosted mode openlive-tool-bar.js lifts the Shortcuts title row into the
+   workspace top bar and hides every lockup and back link: the lifted row takes
+   the same opaque rail as the other lifted tool bars (round 2), on the workspace
+   head colour, because the host colour it copies reads transparent when the
+   previous tab was another lifted tool.
+   Paint, box-shadow, type colour and inner padding only: no element changes its
+   height or display. */
+
+/* ---- Tokens ------------------------------------------------------------------- */
+/* Defined on the window body so --head, --panel and --line are the window's own
+   card surfaces, not the workspace palette on :root. */
+html:root body.showave-utility-window{
+  --sw3-win-chrome-rail:linear-gradient(180deg,color-mix(in srgb,var(--head) 93%,#fff 7%) 0,var(--head) 55%,color-mix(in srgb,var(--head) 93%,#000 7%) 100%);
+  --sw3-win-chrome-rail-edge:inset 0 1px 0 rgba(255,255,255,.055),inset 0 -1px 0 var(--sw3-chassis);
+  --sw3-win-chrome-rail-low-edge:inset 0 1px 0 rgba(255,255,255,.04),inset 0 -1px 0 rgba(0,0,0,.3);
+  --sw3-win-chrome-channel-shade:rgba(0,0,0,.45);
+  --sw3-win-chrome-plate:linear-gradient(180deg,color-mix(in srgb,var(--head) 95%,#fff 5%) 0,var(--head) 100%);
+  --sw3-win-chrome-plate-edge:inset 0 1px 0 var(--sw3-lip);
+  --sw3-win-chrome-cap:linear-gradient(180deg,color-mix(in srgb,var(--head) 90%,#fff 10%) 0,color-mix(in srgb,var(--head) 96%,#fff 4%) 50%,color-mix(in srgb,var(--head) 97%,#000 3%) 100%);
+  /* caps sit on their own 1px bottom border (the chassis cut): lit lip only */
+  --sw3-win-chrome-cap-edge:inset 0 1px 0 var(--sw3-lip);
+  --sw3-win-chrome-band:linear-gradient(180deg,rgba(255,255,255,.045) 0,rgba(255,255,255,.008) 100%),var(--head);
+  --sw3-win-chrome-tray:color-mix(in srgb,var(--panel) 75%,#000 25%);
+  /* trays sit on their own border: the shade is the inner top only */
+  --sw3-win-chrome-tray-shade:inset 0 1px 2px rgba(0,0,0,.55);
+  --sw3-win-chrome-well:var(--sw-glass);
+  --sw3-win-chrome-tab-face:linear-gradient(180deg,var(--sw-key),var(--sw-key-lo));
+  --sw3-win-chrome-groove:var(--sw3-chassis);
+  --sw3-win-chrome-groove-lit:rgba(255,255,255,.06);
+  --sw3-win-chrome-sep:linear-gradient(90deg,var(--sw3-chassis) 0 1px,rgba(255,255,255,.05) 1px 2px);
+  --sw3-win-chrome-engrave:0 1px 0 rgba(0,0,0,.6);
+  --sw3-win-chrome-tab-on:inset 1px 0 0 var(--sw-edge),inset -1px 0 0 var(--sw-edge),inset 0 1px 0 var(--sw3-lip-strong),
+    inset 0 -2px 0 var(--sw3-led),inset 0 -8px 8px -8px var(--sw3-led);
+  --sw3-win-chrome-key-edge:inset 0 0 0 1px var(--sw-edge),inset 0 2px 0 var(--sw-lip),inset 0 -2px 0 var(--sw-shade),var(--sw-drop);
+  --sw3-win-chrome-thumb:color-mix(in srgb,var(--txt-dim) 46%,var(--head));
+  --sw3-win-chrome-thumb-hi:color-mix(in srgb,var(--txt-dim) 62%,var(--head));
+}
+html:root:is([data-color-scheme="light"],[data-appearance-mode="light"]) body.showave-utility-window{
+  --sw3-win-chrome-rail:linear-gradient(180deg,color-mix(in srgb,var(--head) 62%,#fff 38%) 0,color-mix(in srgb,var(--head) 88%,#fff 12%) 55%,var(--head) 100%);
+  --sw3-win-chrome-rail-edge:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(0,0,0,.14);
+  --sw3-win-chrome-rail-low-edge:inset 0 1px 0 rgba(255,255,255,.8),inset 0 -1px 0 rgba(0,0,0,.06);
+  --sw3-win-chrome-channel-shade:rgba(0,0,0,.12);
+  --sw3-win-chrome-plate:linear-gradient(180deg,color-mix(in srgb,var(--head) 70%,#fff 30%) 0,var(--head) 100%);
+  --sw3-win-chrome-cap:linear-gradient(180deg,color-mix(in srgb,var(--head) 55%,#fff 45%) 0,color-mix(in srgb,var(--head) 80%,#fff 20%) 55%,var(--head) 100%);
+  --sw3-win-chrome-band:linear-gradient(180deg,rgba(255,255,255,.6) 0,rgba(255,255,255,.12) 100%),var(--head);
+  --sw3-win-chrome-tray:color-mix(in srgb,var(--panel) 95%,#000 5%);
+  --sw3-win-chrome-tray-shade:inset 0 1px 2px rgba(0,0,0,.14);
+  --sw3-win-chrome-well:color-mix(in srgb,var(--panel) 90%,#000 10%);
+  --sw3-win-chrome-tab-face:linear-gradient(180deg,color-mix(in srgb,var(--sw-key) 55%,#fff 45%),var(--sw-key));
+  --sw3-win-chrome-groove:rgba(0,0,0,.16);
+  --sw3-win-chrome-groove-lit:rgba(255,255,255,.75);
+  --sw3-win-chrome-sep:linear-gradient(90deg,rgba(0,0,0,.18) 0 1px,rgba(255,255,255,.75) 1px 2px);
+  --sw3-win-chrome-engrave:0 1px 0 rgba(255,255,255,.6);
+  --sw3-win-chrome-thumb:color-mix(in srgb,var(--txt-dim) 42%,var(--head));
+  --sw3-win-chrome-thumb-hi:color-mix(in srgb,var(--txt-dim) 58%,var(--head));
+}
+/* The lifted Shortcuts bar needs the workspace head colour, which only its page
+   root still carries (the window body swaps --head for the card surface). The
+   value resolves here and is inherited as a colour. */
+html:root[data-showave-hosted="shortcuts"]{ --sw3-win-chrome-host-head:var(--head); }
+
+/* ---- Title bar: the upper rail ---------------------------------------------------- */
+/* On its own (undocked or desktop) the title row is the window's top rail. A
+   legacy embedded panel title (data-openlive-title-owner="embedded") stays as it
+   was, because its container paints a flat patch over the row's right end. */
+html:root:not([data-showave-hosted-bar="lift"],[data-openlive-title-owner="embedded"]) body.showave-utility-window .win-title.openlive-glass-header{
+  background-color:var(--head) !important;
+  background-image:var(--sw3-win-chrome-rail) !important;
+  box-shadow:var(--sw3-win-chrome-rail-edge) !important;
+  border-bottom-color:var(--sw3-chassis) !important;
+  text-shadow:var(--sw3-win-chrome-engrave);
+}
+/* Hosted and lifted into the workspace top bar (Shortcuts): the same opaque rail,
+   edge and seam as the other lifted tool bars, on the workspace head colour.
+   Height, padding and layout stay the tool bar's. */
+html:root[data-showave-hosted-bar="lift"] body.showave-utility-window .win-title.win-title.win-title{
+  background-color:var(--sw3-win-chrome-host-head,var(--showave-host-bar-bg)) !important;
+  background-image:linear-gradient(180deg,color-mix(in srgb,var(--sw3-win-chrome-host-head,var(--showave-host-bar-bg)) 95%,#fff 5%) 0,var(--sw3-win-chrome-host-head,var(--showave-host-bar-bg)) 55%,color-mix(in srgb,var(--sw3-win-chrome-host-head,var(--showave-host-bar-bg)) 95%,#000 5%) 100%) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),inset 0 -1px 0 rgba(0,0,0,.3) !important;
+  border-bottom-color:var(--sw3-chassis) !important;
+}
+html:root[data-showave-hosted-bar="lift"]:is([data-color-scheme="light"],[data-appearance-mode="light"]) body.showave-utility-window .win-title.win-title.win-title{
+  background-image:linear-gradient(180deg,color-mix(in srgb,var(--sw3-win-chrome-host-head,var(--showave-host-bar-bg)) 72%,#fff 28%) 0,color-mix(in srgb,var(--sw3-win-chrome-host-head,var(--showave-host-bar-bg)) 90%,#fff 10%) 55%,var(--sw3-win-chrome-host-head,var(--showave-host-bar-bg)) 100%) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 -1px 0 rgba(0,0,0,.06) !important;
+}
+/* Window title ink: the name a step brighter than its subtitle. */
+html:root body.showave-utility-window .win-title :is(.cmp,.sub,.fe-sub,.t-dim,#winMode,#psub){ color:var(--txt-dim); }
+
+/* Module badge (MAP, FORGE): a sunk nameplate with a backlit legend. */
+html:root body.showave-utility-window .win-title .showave-module{
+  background:var(--sw3-win-chrome-well) !important;
+  border-color:color-mix(in srgb,var(--sw3-led) 38%,transparent) !important;
+  color:var(--sw3-led-ink) !important;
+  box-shadow:var(--sw3-sink) !important;
+  text-shadow:none;
+}
+
+/* "Back to SHOWAVE ..." links: a quiet machined return key, not a blue web link. */
+html:root body.showave-utility-window .win-title a.plainlink{ padding:2px 9px; }
+html:root body.showave-utility-window .win-title button.plainlink{ padding-inline:8px; }
+html:root body.showave-utility-window .win-title .plainlink{
+  border-color:transparent !important; border-radius:3px;
+  color:var(--txt) !important; text-decoration:none !important;
+  background-color:var(--sw-key-lo) !important;
+  background-image:var(--sw-key-face) !important;
+  background-clip:padding-box !important;
+  box-shadow:var(--sw3-win-chrome-key-edge) !important;
+  text-shadow:var(--sw3-win-chrome-engrave);
+}
+html:root body.showave-utility-window .win-title .plainlink:hover{
+  color:var(--txt-hi) !important;
+  background-image:linear-gradient(180deg,color-mix(in srgb,var(--sw-key) 90%,#fff 10%) 0,var(--sw-key) 55%,var(--sw-key-lo) 100%) !important;
+}
+html:root body.showave-utility-window .win-title .plainlink:active{
+  background-image:var(--sw-key-press) !important;
+  box-shadow:inset 0 0 0 1px var(--sw-edge),var(--sw-key-sunk) !important;
+}
+html:root body.showave-utility-window .win-title .plainlink:focus-visible{
+  outline:2px solid var(--sw-focus) !important; outline-offset:1px;
+}
+
+/* Title chips (Shortcut Mode): a dark sunk capsule; "on" is lit by the LED ink
+   and ring, never an accent fill or a halo. The Panel window's chips belong to
+   win-misc. */
+html:root body.showave-utility-window:not(.ws-popout) .win-title .win-chip{
+  background:var(--sw3-win-chrome-well) !important;
+  border-color:var(--sw-edge) !important;
+  color:var(--txt-dim) !important;
+  box-shadow:var(--sw3-sink) !important;
+  text-shadow:none;
+}
+html:root body.showave-utility-window:not(.ws-popout) .win-title .win-chip:hover{ color:var(--txt) !important; }
+html:root body.showave-utility-window:not(.ws-popout) .win-title .win-chip.on{
+  background:linear-gradient(var(--sw3-tint),var(--sw3-tint)),var(--sw3-win-chrome-well) !important;
+  border-color:color-mix(in srgb,var(--sw3-led) 70%,transparent) !important;
+  color:var(--sw3-led-ink) !important;
+  box-shadow:var(--sw3-sink) !important;
+}
+/* Light: the dim ink measures 4.2:1 on the light well, so an idle chip reads
+   in the normal ink (10:1) and brightens to the high ink on hover. */
+html:root:is([data-color-scheme="light"],[data-appearance-mode="light"]) body.showave-utility-window:not(.ws-popout) .win-title .win-chip:not(.on){ color:var(--txt) !important; }
+html:root:is([data-color-scheme="light"],[data-appearance-mode="light"]) body.showave-utility-window:not(.ws-popout) .win-title .win-chip:not(.on):hover{ color:var(--txt-hi) !important; }
+
+/* Engraved dividers between the title tools and the window keys. */
+html:root body.showave-utility-window .win-title :is(.appearance-mode-divider,.openlive-window-divider){
+  background:var(--sw3-win-chrome-groove) !important;
+  box-shadow:1px 0 0 var(--sw3-win-chrome-groove-lit);
+}
+
+/* ---- Toolbars, list search rows and footer action bars: faceplates ------------------- */
+html:root body.showave-utility-window :is(.win-toolbar,[data-openlive-utility-toolbar]:not(.win-title),.browser-tools){
+  background-color:var(--head) !important;
+  background-image:var(--sw3-win-chrome-plate) !important;
+  border-bottom-color:var(--sw3-chassis) !important;
+  box-shadow:var(--sw3-win-chrome-plate-edge) !important;
+}
+/* Footers sit on their own 1px top border: that border is the seam, the plate's
+   lit lip runs just under it (one dark line, one light line). */
+html:root body.showave-utility-window :is(.mm-foot,.fe-foot,.p-list > .foot){
+  background-color:var(--head) !important;
+  background-image:var(--sw3-win-chrome-plate) !important;
+  border-top-color:var(--sw3-chassis) !important;
+  box-shadow:var(--sw3-win-chrome-plate-edge) !important;
+}
+/* Engraved separators and legends on the bars. */
+html:root body.showave-utility-window .tb-sep{
+  background:var(--sw3-win-chrome-groove) !important;
+  box-shadow:1px 0 0 var(--sw3-win-chrome-groove-lit) !important;
+}
+html:root body.showave-utility-window :is(.win-toolbar,.browser-tools,.mm-foot,.fe-foot,.foot,.s-listhead) .tb-label{
+  text-shadow:var(--sw3-win-chrome-engrave);
+}
+
+/* ---- Tab strips: a recessed tray, the current tab a key lit by an LED line -------------- */
+html:root body.showave-utility-window .win-tabs.win-tabs{
+  background:var(--sw3-win-chrome-tray) !important;
+  border-bottom-color:var(--sw3-chassis) !important;
+  box-shadow:var(--sw3-win-chrome-tray-shade) !important;
+}
+html:root body.showave-utility-window .win-tabs > .win-tab{
+  border-radius:0 !important; border-right-color:transparent !important;
+  color:var(--txt-dim) !important;
+  background:var(--sw3-win-chrome-sep) right center / 2px 10px no-repeat !important;
+  box-shadow:none !important;
+  text-shadow:var(--sw3-win-chrome-engrave);
+}
+html:root body.showave-utility-window .win-tabs > .win-tab:is(:last-child,:has(+ :is(.active,.on))){ background-size:0 0 !important; }
+html:root body.showave-utility-window .win-tabs > .win-tab:not(.active,.on):hover{
+  color:var(--txt-hi) !important; background-color:var(--sw-hover) !important;
+}
+html:root body.showave-utility-window .win-tabs > .win-tab:is(.active,.on){
+  color:var(--txt-hi) !important;
+  background:var(--sw-key-lo) var(--sw3-win-chrome-tab-face) !important;
+  box-shadow:var(--sw3-win-chrome-tab-on) !important;
+}
+html:root body.showave-utility-window .win-tabs > .win-tab:focus-visible{
+  outline:2px solid var(--sw-focus) !important; outline-offset:-2px;
+}
+
+/* Segmented row (Preferences > Appearance mode): the same tray and lit key. */
+html:root body.showave-settings-window .appearance-segments{
+  background:var(--sw3-win-chrome-tray) !important;
+  border-color:var(--sw-edge) !important;
+  box-shadow:var(--sw3-win-chrome-tray-shade) !important;
+}
+html:root body.showave-settings-window .appearance-segment + .appearance-segment{ border-left-color:var(--sw3-chassis); }
+html:root body.showave-settings-window .appearance-segment span{ color:var(--txt-dim); text-shadow:var(--sw3-win-chrome-engrave); }
+html:root body.showave-settings-window .appearance-segment:hover input:not(:checked) + span{ color:var(--txt-hi); background-color:var(--sw-hover); }
+html:root body.showave-settings-window .appearance-segment input:checked + span{
+  color:var(--txt-hi) !important;
+  background:var(--sw-key-lo) var(--sw3-win-chrome-tab-face) !important;
+  box-shadow:var(--sw3-win-chrome-tab-on) !important;
+}
+
+/* ---- Status lines: the lower rail ------------------------------------------------- */
+/* The Panel window's status strip is a recessed strip in win-misc. */
+html:root body.showave-utility-window:not(.ws-popout) .statusline{
+  background-color:var(--head) !important;
+  background-image:var(--sw3-win-chrome-rail) !important;
+  border-top-color:var(--sw3-chassis) !important;
+  box-shadow:var(--sw3-win-chrome-rail-low-edge) !important;
+  color:var(--txt-dim) !important;
+  text-shadow:var(--sw3-win-chrome-engrave);
+}
+html:root body.showave-utility-window:not(.ws-popout) .statusline .v{ color:var(--txt-hi) !important; }
+
+/* ---- Section and group header bands: the plate's lit cap --------------------------- */
+html:root body.showave-utility-window .sect > h3,
+html:root body.showave-utility-window .s-list > .s-listhead{
+  background:var(--sw3-win-chrome-cap) !important;
+  box-shadow:var(--sw3-win-chrome-cap-edge) !important;
+  border-color:var(--sw3-chassis) !important;
+  color:var(--txt) !important;
+  text-shadow:var(--sw3-win-chrome-engrave);
+}
+/* List group headings (Presets, Fixtures, Shortcut targets) and tab-rail groups:
+   a quieter band, one background and one dark and one lit line per row. The ink
+   is not !important, so a list's own hover ink still applies. */
+html:root body.showave-utility-window .tgroup{
+  background:var(--sw3-win-chrome-band) !important;
+  box-shadow:inset 0 1px 0 var(--sw3-lip),inset 0 -1px 0 var(--sw3-chassis) !important;
+  color:var(--txt-dim);
+  text-shadow:var(--sw3-win-chrome-engrave);
+}
+/* Tab-rail groups already carry a 1px bottom border: it becomes the seam. */
+html:root body.showave-utility-window .side-tabs > .side-group{
+  background:var(--sw3-win-chrome-band) !important;
+  border-bottom-color:var(--sw3-chassis) !important;
+  box-shadow:inset 0 1px 0 var(--sw3-lip) !important;
+  color:var(--txt-dim);
+  text-shadow:var(--sw3-win-chrome-engrave);
+}
+
+/* ---- Pane seams: an engraved groove between modules ---------------------------------- */
+/* The 1px pane borders become the chassis cut; the plate beside it catches a
+   hairline of light (colour only: every border keeps its width). */
+html:root body.showave-utility-window :is(.fe-left,.p-list,.s-tree){
+  border-right-color:var(--sw3-chassis) !important;
+  box-shadow:inset -1px 0 0 var(--sw3-win-chrome-groove-lit);
+}
+html:root body.showave-utility-window :is(.fe-right,.e-right){
+  border-left-color:var(--sw3-chassis) !important;
+  box-shadow:inset 1px 0 0 var(--sw3-win-chrome-groove-lit);
+}
+html:root body.showave-utility-window .s-list > .s-opts{
+  border-top-color:var(--sw3-chassis) !important;
+  box-shadow:inset 0 1px 0 var(--sw3-win-chrome-groove-lit);
+}
+html:root body.showave-utility-window .win-main > .side-tabs{ border-right-color:var(--sw3-chassis) !important; }
+/* Shortcuts' learn bar is an action bar: the plate face; its LED line stays. */
+html:root body.showave-utility-window .win-root > .learn{
+  background-color:var(--head) !important;
+  background-image:var(--sw3-win-chrome-plate) !important;
+  border-bottom-color:var(--sw3-chassis) !important;
+}
+html:root body.showave-settings-window.showave-utility-window .pref-help{
+  border-top-color:var(--sw3-chassis) !important;
+  box-shadow:inset 0 1px 0 var(--sw3-win-chrome-groove-lit) !important;
+}
+
+/* ---- Scrollbars: a sunk channel with a machined thumb (widths unchanged) ------------- */
+html:root body.showave-utility-window ::-webkit-scrollbar-track{ background:var(--sw3-win-chrome-tray); }
+html:root body.showave-utility-window ::-webkit-scrollbar-track:vertical{ box-shadow:inset 1px 0 0 var(--sw3-chassis),inset 3px 0 3px -2px var(--sw3-win-chrome-channel-shade); }
+html:root body.showave-utility-window ::-webkit-scrollbar-track:horizontal{ box-shadow:inset 0 1px 0 var(--sw3-chassis),inset 0 3px 3px -2px var(--sw3-win-chrome-channel-shade); }
+html:root body.showave-utility-window ::-webkit-scrollbar-corner{ background:var(--sw3-win-chrome-tray); }
+html:root body.showave-utility-window ::-webkit-scrollbar-thumb{
+  background:var(--sw3-win-chrome-thumb) padding-box;
+  border:2px solid transparent; border-radius:5px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -1px 0 rgba(0,0,0,.35);
+}
+html:root body.showave-utility-window ::-webkit-scrollbar-thumb:hover{ background-color:var(--sw3-win-chrome-thumb-hi); }
+html:root body.showave-utility-window ::-webkit-scrollbar-thumb:active{ background-color:var(--sw3-win-chrome-thumb-hi); box-shadow:inset 0 1px 2px rgba(0,0,0,.35); }
+/* Scrollers that already use the standard thin scrollbar (settings windows) take
+   the same channel and thumb colours; their scrollbar-width is untouched, so
+   nothing reflows. */
+html:root body.showave-settings-window.showave-utility-window :is(.side-tabs,.pref-help,.pref-help-b,.win-content){ scrollbar-color:var(--sw3-win-chrome-thumb) var(--sw3-win-chrome-tray); }
+
+/* ---- Forced colours and motion ----------------------------------------------------- */
+@media (forced-colors:active){
+  html:root:not([data-showave-hosted-bar="lift"],[data-openlive-title-owner="embedded"]) body.showave-utility-window .win-title.openlive-glass-header,
+  html:root[data-showave-hosted-bar="lift"] body.showave-utility-window .win-title.win-title.win-title,
+  html:root body.showave-utility-window .win-title .plainlink,
+  html:root body.showave-utility-window :is(.win-toolbar,[data-openlive-utility-toolbar]:not(.win-title),.browser-tools),
+  html:root body.showave-utility-window :is(.mm-foot,.fe-foot,.p-list > .foot),
+  html:root body.showave-utility-window:not(.ws-popout) .statusline,
+  html:root body.showave-utility-window .win-root > .learn,
+  html:root body.showave-utility-window .sect > h3,
+  html:root body.showave-utility-window .s-list > .s-listhead,
+  html:root body.showave-utility-window .tgroup,
+  html:root body.showave-utility-window .side-tabs > .side-group,
+  html:root body.showave-utility-window .win-tabs > .win-tab{ background-image:none !important; }
+  html:root body.showave-utility-window .win-tabs > .win-tab:is(.active,.on),
+  html:root body.showave-settings-window .appearance-segment input:checked + span{
+    background:Canvas !important; color:Highlight !important; outline:2px solid Highlight; outline-offset:-2px;
+  }
+  html:root body.showave-utility-window:not(.ws-popout) .win-title .win-chip.on{ border-color:Highlight !important; color:Highlight !important; }
+}
+
+/* ---- windows pass: win-lists --------------------------------------------------- */
+/* ---- windows depth pass: lists, trees and tables (2026-11-03) ---------------
+   Presets, Shortcuts, Media Manager and Reference content on the five-tier light
+   model. Lists sit in a shallow well under a plate; group captions and column
+   headers are engraved bands sealed by a chassis seam; rows answer the pointer
+   with a neutral wash; the selected row is the Layers frame over a quiet tint
+   (never an accent flood); action keys are machined keys on a plate. Rows carry
+   only backgrounds and 1px inset shadows (hundreds of rows: no blur, no filter,
+   no transitions). Scoped to body.showave-utility-window plus each page's own
+   containers, so the workspace pages and GSL5 are untouched. Paint only: no
+   size, position or display changes. */
+
+/* ---- Local tokens (resolved on the utility body, so they follow the window
+   surfaces: --panel, --head, --inset, --line are the Home card values here) -- */
+html:root body.showave-utility-window{
+  --sw3-lists-ground:color-mix(in srgb,var(--panel) 80%,#000);
+  --sw3-lists-plate:linear-gradient(180deg,color-mix(in srgb,var(--head) 93%,#fff 7%) 0,var(--head) 100%);
+  --sw3-lists-plate-edge:inset 0 1px 0 var(--sw3-lip);
+  --sw3-lists-pane:linear-gradient(180deg,color-mix(in srgb,var(--panel) 95%,#fff 5%) 0,var(--panel) 200px);
+  --sw3-lists-band:linear-gradient(180deg,rgba(255,255,255,.055) 0,rgba(255,255,255,.012) 100%),var(--head);
+  --sw3-lists-band-edge:inset 0 1px 0 var(--sw3-lip),inset 0 -1px 0 var(--sw3-chassis);
+  --sw3-lists-band-hi:linear-gradient(180deg,rgba(255,255,255,.085) 0,rgba(255,255,255,.02) 100%),var(--head);
+  --sw3-lists-engrave:0 1px 0 rgba(0,0,0,.6);
+  --sw3-lists-seam:var(--sw3-chassis);
+  --sw3-lists-rule:color-mix(in srgb,var(--txt-hi) 7%,transparent);
+  --sw3-lists-guide:color-mix(in srgb,var(--txt-hi) 10%,transparent);
+  --sw3-lists-hover:color-mix(in srgb,var(--txt-hi) 6%,transparent);
+  --sw3-lists-press:color-mix(in srgb,var(--txt-hi) 10%,transparent);
+  --sw3-lists-sel:inset 0 0 0 1px var(--sw3-frame),inset 0 0 0 2px color-mix(in srgb,var(--color-accent) 26%,transparent);
+  --sw3-lists-sep:linear-gradient(90deg,rgba(0,0,0,.6) 0 1px,rgba(255,255,255,.05) 1px 2px);
+  --sw3-lists-well:linear-gradient(180deg,rgba(0,0,0,.22) 0,rgba(255,255,255,.02) 100%),color-mix(in srgb,var(--inset) 58%,#000);
+  --sw3-lists-well-edge:color-mix(in srgb,var(--line) 45%,#000);
+  --sw3-lists-well-shade:var(--sw3-sink),0 1px 0 rgba(255,255,255,.045);
+  --sw3-lists-key-face:linear-gradient(180deg,color-mix(in srgb,var(--head) 85%,#fff 15%) 0,color-mix(in srgb,var(--head) 92%,#fff 8%) 48%,color-mix(in srgb,var(--head) 94%,#000 6%) 100%);
+  --sw3-lists-key-hover:linear-gradient(180deg,color-mix(in srgb,var(--head) 80%,#fff 20%) 0,color-mix(in srgb,var(--head) 88%,#fff 12%) 48%,color-mix(in srgb,var(--head) 96%,#fff 4%) 100%);
+  --sw3-lists-key-press:linear-gradient(180deg,color-mix(in srgb,var(--head) 88%,#000 12%) 0,color-mix(in srgb,var(--head) 96%,#fff 4%) 100%);
+  --sw3-lists-key-flat:color-mix(in srgb,var(--head) 96%,#fff 4%);
+  --sw3-lists-key-edge:color-mix(in srgb,var(--line) 40%,#000);
+  --sw3-lists-card-line:var(--sw3-lists-key-edge);
+  --sw3-lists-alarm-ink:var(--red);
+  --sw3-lists-key-bevel:inset 0 1px 0 rgba(255,255,255,.085),inset 0 -1px 0 rgba(0,0,0,.35),0 1px 1.5px rgba(0,0,0,.55);
+  --sw3-lists-key-sunk:inset 0 1px 2px rgba(0,0,0,.55),inset 0 -1px 0 rgba(255,255,255,.04);
+  --sw3-lists-key-off-ink:color-mix(in srgb,var(--txt-dim) 64%,var(--head));
+  --sw3-lists-key-off-edge:color-mix(in srgb,var(--sw3-lists-key-edge) 60%,var(--head));
+  --sw3-lists-card:linear-gradient(180deg,rgba(255,255,255,.05) 0,rgba(255,255,255,0) 70%),var(--head);
+  --sw3-lists-card-edge:inset 0 1px 0 var(--sw3-lip),0 1px 0 rgba(0,0,0,.5),0 3px 6px -2px rgba(0,0,0,.6);
+}
+html:root:is([data-color-scheme="light"],[data-appearance-mode="light"]) body.showave-utility-window{
+  --sw3-lists-ground:color-mix(in srgb,var(--inset) 72%,var(--panel));
+  --sw3-lists-plate:linear-gradient(180deg,color-mix(in srgb,var(--head) 55%,#fff 45%) 0,var(--head) 100%);
+  --sw3-lists-pane:linear-gradient(180deg,color-mix(in srgb,var(--panel) 70%,#fff 30%) 0,var(--panel) 200px);
+  --sw3-lists-band:linear-gradient(180deg,rgba(255,255,255,.6) 0,rgba(255,255,255,.1) 100%),var(--head);
+  --sw3-lists-band-hi:linear-gradient(180deg,rgba(255,255,255,.9) 0,rgba(255,255,255,.3) 100%),var(--head);
+  --sw3-lists-engrave:0 1px 0 rgba(255,255,255,.7);
+  --sw3-lists-rule:color-mix(in srgb,var(--txt-hi) 9%,transparent);
+  --sw3-lists-guide:color-mix(in srgb,var(--txt-hi) 16%,transparent);
+  --sw3-lists-hover:color-mix(in srgb,var(--txt-hi) 6%,transparent);
+  --sw3-lists-press:color-mix(in srgb,var(--txt-hi) 10%,transparent);
+  --sw3-lists-sep:linear-gradient(90deg,rgba(0,0,0,.18) 0 1px,rgba(255,255,255,.8) 1px 2px);
+  --sw3-lists-well:linear-gradient(180deg,rgba(0,0,0,.035) 0,rgba(255,255,255,0) 100%),var(--inset);
+  --sw3-lists-well-edge:color-mix(in srgb,var(--line2) 85%,#000);
+  --sw3-lists-well-shade:var(--sw3-sink),0 1px 0 rgba(255,255,255,.8);
+  --sw3-lists-key-face:linear-gradient(180deg,color-mix(in srgb,var(--head) 35%,#fff 65%) 0,color-mix(in srgb,var(--head) 70%,#fff 30%) 48%,color-mix(in srgb,var(--head) 96%,#000 4%) 100%);
+  --sw3-lists-key-hover:linear-gradient(180deg,#fff 0,color-mix(in srgb,var(--head) 50%,#fff 50%) 48%,var(--head) 100%);
+  --sw3-lists-key-press:linear-gradient(180deg,color-mix(in srgb,var(--head) 90%,#000 10%) 0,var(--head) 100%);
+  /* unlit keys recede: barely above the plate, never the brightest thing on it */
+  --sw3-lists-key-flat:color-mix(in srgb,var(--head) 86%,#fff 14%);
+  --sw3-lists-key-edge:color-mix(in srgb,var(--line2) 90%,#000);
+  --sw3-lists-card-line:var(--line2);
+  /* the light theme's --red reads under 3:1 on white rows; shade it for 4.5:1 */
+  --sw3-lists-alarm-ink:color-mix(in srgb,var(--red) 62%,#000);
+  --sw3-lists-key-bevel:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(0,0,0,.07),0 1px 1.5px rgba(0,0,0,.16);
+  --sw3-lists-key-sunk:inset 0 1px 2px rgba(0,0,0,.16),inset 0 -1px 0 rgba(255,255,255,.6);
+  --sw3-lists-key-off-ink:color-mix(in srgb,var(--txt-dim) 78%,var(--head));
+  --sw3-lists-card:linear-gradient(180deg,rgba(255,255,255,.7) 0,rgba(255,255,255,.15) 70%),var(--head);
+  --sw3-lists-card-edge:inset 0 1px 0 rgba(255,255,255,.8),0 1px 0 rgba(0,0,0,.1),0 3px 6px -2px rgba(0,0,0,.18);
+}
+
+/* ---- Columns and wells: the list is a shallow well, sealed by chassis seams - */
+html:root body.showave-utility-window .p-main > .p-list,
+html:root body.showave-utility-window .win-main > .s-tree{
+  border-right-color:var(--sw3-lists-seam) !important;
+}
+html:root body.showave-utility-window .p-main > .p-list > #plist,
+html:root body.showave-utility-window .win-main > .s-tree > #targets,
+html:root body.showave-utility-window .win-main > .s-list > .s-body,
+html:root body.showave-utility-window .win-root > .mm-body{
+  background:var(--sw3-lists-ground) !important;
+}
+
+/* ---- Search strip (plate) and search fields (sunk glass) ------------------- */
+html:root body.showave-utility-window :is(.p-main > .p-list,.win-main > .s-tree) > .browser-tools{
+  background:var(--sw3-lists-plate) !important;
+  box-shadow:var(--sw3-lists-plate-edge);
+  border-bottom-color:var(--sw3-lists-seam) !important;
+}
+html:root body.showave-utility-window :is(#pSearch,#tSearch,#q.mm-search,#rsearch){
+  background:var(--sw3-lists-well) !important;
+  border-color:var(--sw3-lists-well-edge) !important;
+  box-shadow:var(--sw3-lists-well-shade) !important;
+  color:var(--txt-hi);
+  caret-color:var(--sw3-led-ink);
+}
+html:root body.showave-utility-window #rsearch{ border-radius:3px; }
+html:root body.showave-utility-window :is(#pSearch,#tSearch,#q.mm-search,#rsearch)::placeholder{
+  color:var(--txt-dim); opacity:1;
+}
+html:root body.showave-utility-window :is(#pSearch,#tSearch,#q.mm-search,#rsearch):hover:not(:disabled,:focus){
+  border-color:color-mix(in srgb,var(--sw3-lists-well-edge) 60%,var(--txt-dim)) !important;
+}
+html:root body.showave-utility-window :is(#pSearch,#tSearch,#q.mm-search,#rsearch):focus{
+  border-color:var(--sw3-frame) !important;
+}
+html:root body.showave-utility-window :is(#pSearch,#tSearch,#q.mm-search,#rsearch):focus-visible{
+  outline:2px solid var(--sw-focus); outline-offset:1px;
+}
+html:root body.showave-utility-window :is(#pSearch,#tSearch,#q.mm-search,#rsearch):disabled{
+  color:var(--txt-dim); box-shadow:var(--sw3-sink) !important;
+}
+
+/* ---- Trees: engraved group bands, rows on a quiet guide -------------------- */
+html:root body.showave-utility-window :is(#plist,#targets) > .tgroup{
+  background:var(--sw3-lists-band) !important;
+  box-shadow:var(--sw3-lists-band-edge) !important;
+  color:var(--txt-dim);
+  font-weight:600; letter-spacing:.03em;
+  text-shadow:var(--sw3-lists-engrave);
+}
+html:root body.showave-utility-window :is(#plist,#targets) > .tgroup:hover{ color:var(--txt); }
+html:root body.showave-utility-window :is(#plist,#targets) > .titem{
+  color:var(--txt);
+  background:linear-gradient(var(--sw3-lists-guide),var(--sw3-lists-guide)) 11px 0 / 1px 100% no-repeat;
+  border-radius:4px;
+}
+html:root body.showave-utility-window #plist > .titem[data-origin="user"]{ color:var(--txt-hi); }
+html:root body.showave-utility-window :is(#plist,#targets) > .titem:not(.sel):hover{
+  color:var(--txt-hi);
+  background:linear-gradient(var(--sw3-lists-guide),var(--sw3-lists-guide)) 11px 0 / 1px 100% no-repeat,var(--sw3-lists-hover);
+}
+html:root body.showave-utility-window :is(#plist,#targets) > .titem:not(.sel):active{
+  color:var(--txt-hi);
+  background:linear-gradient(var(--sw3-lists-guide),var(--sw3-lists-guide)) 11px 0 / 1px 100% no-repeat,var(--sw3-lists-press);
+}
+html:root body.showave-utility-window :is(#plist,#targets) > .titem.sel{
+  background:var(--sw3-tint) !important;
+  color:var(--txt-hi) !important;
+  box-shadow:var(--sw3-lists-sel) !important;
+  border-radius:4px !important;
+  text-shadow:none;
+}
+html:root body.showave-utility-window :is(#plist,#targets) > :is(.titem,.tgroup):focus-visible{
+  outline:2px solid var(--sw-focus); outline-offset:-2px;
+}
+/* Empty and help text: an engraved caption, never a bright paragraph. */
+html:root body.showave-utility-window :is(#plist,#targets) > .hint,
+html:root body.showave-utility-window .p-main > #detail > .hint:only-child,
+html:root body.showave-utility-window .win-main > .s-tree > .hint{
+  color:var(--txt-dim);
+  text-shadow:var(--sw3-lists-engrave);
+}
+html:root body.showave-utility-window .win-main > .s-tree > .hint{
+  background:var(--sw3-lists-plate);
+  border-top-color:var(--sw3-lists-seam) !important;
+  box-shadow:var(--sw3-lists-plate-edge);
+}
+
+/* ---- Detail / inspector panes: plates lit from above ----------------------- */
+html:root body.showave-utility-window .p-main > #detail{
+  background:var(--sw3-lists-pane) !important;
+}
+html:root body.showave-utility-window .p-main > #detail > .hint:only-child{ font-weight:500; }
+html:root body.showave-utility-window .p-main > #detail > h2{ color:var(--txt-hi); text-shadow:var(--sw3-lists-engrave); }
+/* Read-only inspector rows: engraved captions, dim labels, bright values. */
+html:root body.showave-utility-window .p-main > #detail > .formgroup > h3{ color:var(--txt-dim); font-weight:600; text-shadow:var(--sw3-lists-engrave); }
+html:root body.showave-utility-window .p-main > #detail > .formgroup > .formrow > label{ color:var(--txt-dim); }
+html:root body.showave-utility-window .p-main > #detail > .formgroup > .formrow > span.filepath{ color:var(--txt-hi); }
+html:root body.showave-utility-window .win-main > .s-list > .s-listhead{
+  background:var(--sw3-lists-band) !important;
+  box-shadow:var(--sw3-lists-plate-edge);
+  border-bottom-color:var(--sw3-lists-seam) !important;
+}
+/* Colour and engraving only: the label shares a flex line with the hint, so
+   its weight and tracking stay as they are. */
+html:root body.showave-utility-window .win-main > .s-list > .s-listhead > .tb-label{
+  color:var(--txt); text-shadow:var(--sw3-lists-engrave);
+}
+html:root body.showave-utility-window .win-main > .s-list > .s-listhead > .hint{ color:var(--txt-dim); }
+html:root body.showave-utility-window .win-main > .s-list > .s-opts{
+  background:var(--sw3-lists-pane) !important;
+  border-top-color:var(--sw3-lists-seam) !important;
+  box-shadow:var(--sw3-lists-plate-edge);
+}
+
+/* ---- Tables: engraved column headers, hairline rules, framed selection ----- */
+/* Header weight and tracking stay as they are: the Shortcut List table lays
+   its columns out from content, so a wider caption would move every column. */
+html:root body.showave-utility-window :is(.s-body,.mm-body,#rbody) table.datatable th{
+  background:var(--sw3-lists-sep) right center / 2px 10px no-repeat,var(--sw3-lists-band) !important;
+  box-shadow:var(--sw3-lists-plate-edge);
+  border-bottom-color:var(--sw3-lists-seam) !important;
+  color:var(--txt-dim);
+  text-shadow:var(--sw3-lists-engrave);
+}
+html:root body.showave-utility-window :is(.s-body,.mm-body,#rbody) table.datatable th:last-child{
+  background:var(--sw3-lists-band) !important;
+}
+html:root body.showave-utility-window :is(.s-body,.mm-body,#rbody) table.datatable td{
+  border-bottom-color:var(--sw3-lists-rule) !important;
+  color:var(--txt);
+}
+html:root body.showave-utility-window :is(.s-body,.mm-body,#rbody) table.datatable tr:not(.sel,.selected):hover > td{
+  background:var(--sw3-lists-hover) !important;
+  color:var(--txt-hi);
+}
+html:root body.showave-utility-window :is(.s-body,.mm-body,#rbody) table.datatable tr:is(.sel,.selected) > td{
+  background:var(--sw3-tint) !important;
+  color:var(--txt-hi) !important;
+  box-shadow:inset 0 1px 0 var(--sw3-frame),inset 0 -1px 0 var(--sw3-frame);
+}
+html:root body.showave-utility-window :is(.s-body,.mm-body,#rbody) table.datatable tr:is(.sel,.selected) > td:first-child{
+  box-shadow:inset 1px 0 0 var(--sw3-frame),inset 0 1px 0 var(--sw3-frame),inset 0 -1px 0 var(--sw3-frame);
+}
+html:root body.showave-utility-window :is(.s-body,.mm-body,#rbody) table.datatable tr:is(.sel,.selected) > td:last-child{
+  box-shadow:inset -1px 0 0 var(--sw3-frame),inset 0 1px 0 var(--sw3-frame),inset 0 -1px 0 var(--sw3-frame);
+}
+/* Duplicate / missing rows keep their alarm ink even while selected. */
+html:root body.showave-utility-window :is(.s-body,.mm-body) > table#tbl.datatable tr.missing > td{ color:var(--sw3-lists-alarm-ink) !important; }
+html:root body.showave-utility-window .mm-body #tbl .pathcell > .miss{ color:var(--sw3-lists-alarm-ink); }
+html:root body.showave-utility-window .mm-body #tbl td.deck{ color:var(--txt-dim); }
+html:root body.showave-utility-window :is(.s-body,.mm-body) table.datatable :is(td.num,th.num){ font-variant-numeric:tabular-nums; }
+
+/* ---- Reference: section bands, stat cards, search hits --------------------- */
+html:root body.showave-utility-window #rbody .grp{
+  background:var(--sw3-lists-band-hi) !important;
+  box-shadow:var(--sw3-lists-plate-edge);
+  border-bottom-color:var(--sw3-lists-seam) !important;
+  color:var(--txt);
+  font-weight:600; letter-spacing:.03em;
+  text-shadow:var(--sw3-lists-engrave);
+}
+html:root body.showave-utility-window #rbody .grp > span{ color:var(--txt-dim); font-weight:400; }
+html:root body.showave-utility-window #rbody .stat{
+  background:var(--sw3-lists-card) !important;
+  border-color:var(--sw3-lists-card-line) !important;
+  box-shadow:var(--sw3-lists-card-edge);
+}
+html:root body.showave-utility-window #rbody .stat > b{ color:var(--txt-hi); text-shadow:var(--sw3-lists-engrave); }
+html:root body.showave-utility-window #rbody .stat > span{ color:var(--txt-dim); }
+html:root body.showave-utility-window #rbody .hit{
+  background:color-mix(in srgb,var(--color-accent) 14%,transparent);
+  box-shadow:inset 0 -1px 0 var(--sw3-frame);
+  color:var(--txt-hi);
+}
+html:root body.showave-utility-window #rbody pre{
+  background:var(--sw3-lists-well) !important;
+  border-color:var(--sw3-lists-well-edge) !important;
+  box-shadow:var(--sw3-lists-well-shade);
+}
+
+/* ---- Action key rows: plates carrying machined keys ------------------------ */
+html:root body.showave-utility-window .p-main > .p-list > .foot,
+html:root body.showave-utility-window .win-root > .mm-foot{
+  background:var(--sw3-lists-plate) !important;
+  border-top-color:var(--sw3-lists-seam) !important;
+  box-shadow:var(--sw3-lists-plate-edge);
+}
+/* Every key selector below weighs exactly one id (contexts sit in :where), so
+   the state rules (hover, press, disabled, on) always outrank the base key. */
+html:root body.showave-utility-window :is(
+  .p-main > .p-list > .foot > .tb-btn,
+  #learnBtn,#clearOne,#clearAll,#dupBtn,
+  :where(#learnBar) > #learnStop,
+  .win-root > .mm-foot > .tb-btn,
+  .s-body td > .tb-btn,
+  .mm-body .pathcell > .tb-btn,
+  :where(#rcol > .win-toolbar) > #rclear){
+  background:var(--sw3-lists-key-face) !important;
+  border-color:var(--sw3-lists-key-edge) !important;
+  box-shadow:var(--sw3-lists-key-bevel) !important;
+  color:var(--txt);
+  text-shadow:var(--sw3-lists-engrave);
+}
+html:root body.showave-utility-window :is(
+  .p-main > .p-list > .foot > .tb-btn,
+  #learnBtn,#clearOne,#clearAll,#dupBtn,
+  :where(#learnBar) > #learnStop,
+  .win-root > .mm-foot > .tb-btn,
+  .s-body td > .tb-btn,
+  .mm-body .pathcell > .tb-btn,
+  :where(#rcol > .win-toolbar) > #rclear):hover:not(:disabled){
+  background:var(--sw3-lists-key-hover) !important;
+  color:var(--txt-hi);
+}
+html:root body.showave-utility-window :is(
+  .p-main > .p-list > .foot > .tb-btn,
+  #learnBtn,#clearOne,#clearAll,#dupBtn,
+  :where(#learnBar) > #learnStop,
+  .win-root > .mm-foot > .tb-btn,
+  .s-body td > .tb-btn,
+  .mm-body .pathcell > .tb-btn,
+  :where(#rcol > .win-toolbar) > #rclear):active:not(:disabled){
+  background:var(--sw3-lists-key-press) !important;
+  box-shadow:var(--sw3-lists-key-sunk) !important;
+}
+/* Disabled: an unlit, flush key with a dim legend (no wash-out). */
+html:root body.showave-utility-window :is(
+  .p-main > .p-list > .foot > .tb-btn,
+  #learnBtn,#clearOne,#clearAll,#dupBtn,
+  :where(#learnBar) > #learnStop,
+  .win-root > .mm-foot > .tb-btn,
+  .s-body td > .tb-btn,
+  .mm-body .pathcell > .tb-btn,
+  :where(#rcol > .win-toolbar) > #rclear):disabled{
+  opacity:1;
+  background:var(--sw3-lists-key-flat) !important;
+  border-color:var(--sw3-lists-key-off-edge) !important;
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--sw3-lip) 50%,transparent) !important;
+  color:var(--sw3-lists-key-off-ink) !important;
+  text-shadow:none;
+}
+/* On / default keys: the LED ring and LED ink, not an accent face. */
+html:root body.showave-utility-window :is(#learnBtn,:where(.win-root > .mm-foot) > #closeBtn).on:not(:disabled){
+  box-shadow:var(--sw3-lists-key-bevel),var(--sw3-led-ring) !important;
+  border-color:var(--sw3-frame) !important;
+  color:var(--sw3-led-ink) !important;
+}
+html:root body.showave-utility-window :is(#learnBtn,:where(.win-root > .mm-foot) > #closeBtn).on:active:not(:disabled){
+  box-shadow:var(--sw3-lists-key-sunk),var(--sw3-led-ring) !important;
+}
+html:root body.showave-utility-window :where(.win-root > .mm-foot) > #closeBtn.on:disabled{
+  border-color:color-mix(in srgb,var(--sw3-frame) 40%,var(--sw3-lists-key-off-edge)) !important;
+}
+html:root body.showave-utility-window :is(
+  .p-main > .p-list > .foot > .tb-btn,
+  #learnBtn,#clearOne,#clearAll,#dupBtn,
+  :where(#learnBar) > #learnStop,
+  .win-root > .mm-foot > .tb-btn,
+  .s-body td > .tb-btn,
+  .mm-body .pathcell > .tb-btn,
+  :where(#rcol > .win-toolbar) > #rclear):focus-visible{
+  outline:2px solid var(--sw-focus); outline-offset:1px;
+}
+
+/* ---- Forced colours: frames become system outlines ------------------------- */
+@media (forced-colors:active){
+  html:root body.showave-utility-window :is(#plist,#targets) > .titem.sel{ outline:2px solid Highlight; outline-offset:-2px; }
+  html:root body.showave-utility-window :is(.s-body,.mm-body,#rbody) table.datatable tr:is(.sel,.selected){ outline:2px solid Highlight; outline-offset:-2px; }
+  html:root body.showave-utility-window :is(#plist,#targets) > .titem{ background:none; }
+  html:root body.showave-utility-window :is(#learnBtn,.win-root > .mm-foot > #closeBtn).on{ outline:2px solid Highlight; outline-offset:-2px; }
+}
+
+/* ---- windows pass: win-forms --------------------------------------------------- */
+/* ---- Windows depth pass: forms (2026-11-03) ---------------------------------
+   Content of Preferences and Forge Settings (body.showave-settings-window) and of
+   the Encoder, Fixture and Envelope editors (their own content columns inside
+   body.showave-utility-window). Same light model as the workspace: fields are
+   sunk glass wells, dropdowns and keys are raised machined caps with a drawn
+   caret, booleans are glass sockets with an LED pad, selection is a frame with
+   a quiet tint. Paint, type and inner padding only: every box keeps its size. */
+
+/* ---- Scoped tokens ---------------------------------------------------------- */
+html:root body.showave-settings-window,
+html:root body.showave-utility-window :is(.win-main > .fe-left,.fe-left ~ .win-content,.fe-left ~ .fe-right,.win-root > .e-bar,.e-center,.e-right){
+  /* a well one step below the card, so a field reads as cut into it */
+  --sw3-forms-well:color-mix(in srgb,var(--bg) 62%,#000);
+  /* its rim: the top edge in shadow, the sides a quiet groove, the bottom edge
+     catching the light from above */
+  --sw3-forms-well-top:color-mix(in srgb,var(--bg) 40%,#000);
+  /* sides and lit bottom keep at least the baseline field edge (about 1.6:1 and
+     2:1 on the card), so a field is still found at a glance */
+  --sw3-forms-well-ring:color-mix(in srgb,var(--txt-dim) 24%,var(--bg));
+  --sw3-forms-well-low:color-mix(in srgb,var(--txt-dim) 36%,var(--bg));
+  --sw3-forms-well-rim:var(--sw3-forms-well-top) var(--sw3-forms-well-ring) var(--sw3-forms-well-low);
+  /* a boolean socket keeps a 3:1 ring so an unchecked box is always seen */
+  --sw3-forms-socket-ring:color-mix(in srgb,var(--txt-dim) 55%,var(--bg));
+  /* a module plate one step above the card, lit at its top edge */
+  --sw3-forms-plate:linear-gradient(180deg,color-mix(in srgb,var(--head) 93%,#fff 7%) 0,var(--head) 56px);
+  --sw3-forms-plate-rim:color-mix(in srgb,var(--bg) 55%,#000);
+  --sw3-forms-engrave:0 1px 0 rgba(0,0,0,.55);
+  --sw3-forms-caret-hi:linear-gradient(45deg,transparent 50%,var(--txt-hi) 50%),linear-gradient(135deg,var(--txt-hi) 50%,transparent 50%);
+}
+html:root:is([data-color-scheme="light"],[data-appearance-mode="light"]) body.showave-settings-window,
+html:root:is([data-color-scheme="light"],[data-appearance-mode="light"]) body.showave-utility-window :is(.win-main > .fe-left,.fe-left ~ .win-content,.fe-left ~ .fe-right,.win-root > .e-bar,.e-center,.e-right){
+  --sw3-forms-well:color-mix(in srgb,var(--inset) 97%,#000);
+  --sw3-forms-well-top:color-mix(in srgb,var(--txt-dim) 62%,var(--bg));
+  --sw3-forms-well-ring:color-mix(in srgb,var(--txt-dim) 42%,var(--bg));
+  --sw3-forms-well-low:color-mix(in srgb,var(--txt-dim) 30%,var(--bg));
+  --sw3-forms-socket-ring:color-mix(in srgb,var(--txt-dim) 75%,var(--bg));
+  --sw3-forms-plate:linear-gradient(180deg,color-mix(in srgb,var(--head) 40%,#fff 60%) 0,color-mix(in srgb,var(--head) 75%,#fff 25%) 56px);
+  --sw3-forms-plate-rim:color-mix(in srgb,var(--line2) 93%,#000);
+  --sw3-forms-engrave:0 1px 0 rgba(255,255,255,.8);
+}
+
+/* ---- Settings navigation: quiet list, the current page framed ---------------- */
+html:root body.showave-settings-window .side-tabs > .side-tab{
+  padding-inline:6px 0 !important;
+  color:var(--txt-dim) !important;
+}
+html:root body.showave-settings-window .side-tabs > .side-tab:hover:not(.active){
+  background:var(--sw-hover) !important; color:var(--txt) !important; box-shadow:none !important;
+}
+html:root body.showave-settings-window .side-tabs > .side-tab.active{
+  background:var(--sw3-tint) !important;
+  box-shadow:inset 0 0 0 1px var(--sw3-frame) !important;
+  color:var(--txt-hi) !important; font-weight:500 !important;
+}
+html:root body.showave-settings-window .side-tabs > .side-tab:focus-visible{ outline:2px solid var(--sw-focus); outline-offset:-2px; }
+
+/* The editors' libraries (Fixture, Encoder) are the same kind of navigation: a
+   neutral wash under the pointer and the Layers frame over a quiet tint for the
+   open record, never the accent flood. Rows carry one background and 1px inset
+   shadows only (a user library can run to hundreds of rows). */
+html:root body.showave-utility-window .fe-left > #fixList > .titem{ border-radius:4px; }
+html:root body.showave-utility-window .fe-left > #fixList > .titem:not(.sel):hover,
+html:root body.showave-utility-window .fe-left > #encList > .fe-item:not(.on):hover{
+  background:var(--sw-hover) !important; color:var(--txt-hi);
+}
+html:root body.showave-utility-window .fe-left > #fixList > .titem.sel,
+html:root body.showave-utility-window .fe-left > #encList > .fe-item.on{
+  background:var(--sw3-tint) !important;
+  box-shadow:inset 0 0 0 1px var(--sw3-frame),inset 0 0 0 2px color-mix(in srgb,var(--color-accent) 26%,transparent) !important;
+  color:var(--txt-hi) !important;
+}
+html:root body.showave-utility-window .fe-left > #fixList > .titem.sel > .cnt{ color:var(--txt-dim) !important; }
+html:root body.showave-utility-window .fe-left > #encList > .fe-item.on > .sub{ color:var(--txt) !important; }
+html:root body.showave-utility-window .fe-left > :is(#fixList > .titem,#encList > .fe-item):focus-visible{ outline:2px solid var(--sw-focus); outline-offset:-2px; }
+/* Library search: the same glass well as every field; the foot keys are caps. */
+html:root body.showave-utility-window .fe-left > .browser-tools > input[type="text"]{
+  background:var(--sw3-forms-well) !important; background-image:none !important;
+  border-color:var(--sw3-forms-well-rim) !important;
+  box-shadow:var(--sw-well),0 1px 0 var(--sw-band-lip) !important;
+  color:var(--txt-hi) !important;
+}
+html:root body.showave-utility-window .fe-left > .browser-tools > input[type="text"]::placeholder{ color:var(--txt-dim); opacity:1; }
+html:root body.showave-utility-window .fe-left > .browser-tools > input[type="text"]:focus{ border-color:var(--sw3-frame) !important; }
+html:root body.showave-utility-window .fe-left > .fe-foot > .tb-btn{
+  border-color:var(--sw-edge) !important; background:var(--sw-key-face) !important;
+  box-shadow:var(--sw-key-bevel) !important; color:var(--txt) !important;
+}
+html:root body.showave-utility-window .fe-left > .fe-foot > .tb-btn:hover:not(:disabled){ color:var(--txt-hi) !important; }
+html:root body.showave-utility-window .fe-left > .fe-foot > .tb-btn:active:not(:disabled){
+  background:var(--sw-key-press) !important; box-shadow:var(--sw-key-sunk) !important;
+}
+html:root body.showave-utility-window .fe-left :is(input,.tb-btn):focus-visible{ outline:2px solid var(--sw-focus) !important; outline-offset:1px; }
+
+/* ---- Section titles and group captions --------------------------------------- */
+/* The page title is the brightest line, set over a hairline rule (Home's rule). */
+html:root body.showave-settings-window .win-content > section > h2,
+html:root body.showave-settings-window .win-content > h2{
+  color:var(--txt-hi) !important; font-weight:600;
+  box-shadow:0 1px 0 var(--sw-divider);
+}
+/* A group caption recedes like Home's "New / Workspaces" caption: dim and
+   engraved. Row labels keep their dim colour so a read-out row (Connected /
+   No channel connected yet, Installed version / Wire 7.4.0) still reads as a
+   dim label beside a bright value.
+   (Weight and tracking stay: captions share a line with inline badges and
+   flex siblings, so a wider word would move them.) */
+html:root body.showave-settings-window .formgroup > h3,
+html:root body.showave-settings-window .formgroup > .fg-head > h3{
+  color:var(--txt-dim) !important;
+  text-shadow:var(--sw3-forms-engrave);
+}
+
+/* Editors: the record title leads; each group is a machined plate. */
+html:root body.showave-utility-window .fe-left ~ .win-content > h2{
+  color:var(--txt-hi); font-weight:600;
+}
+html:root body.showave-utility-window .fe-left ~ .win-content > .formgroup{
+  background:var(--sw3-forms-plate) !important;
+  border-color:var(--sw3-forms-plate-rim) !important;
+  border-radius:4px;
+  box-shadow:inset 0 1px 0 var(--sw3-lip),inset 0 -1px 0 var(--sw3-shade),var(--sw3-raise-2) !important;
+}
+html:root body.showave-utility-window .fe-left ~ .win-content > .formgroup > h3{
+  color:var(--txt) !important; font-weight:600; letter-spacing:.02em;
+  text-shadow:var(--sw3-forms-engrave);
+}
+html:root body.showave-utility-window .fe-left ~ :is(.win-content,.fe-right) .formrow > label{ color:var(--txt-dim); }
+
+/* Inspector section bands (.sect > h3) belong to the shared window chrome; here
+   only their rows: dim captions beside bright values. */
+html:root body.showave-utility-window :is(.fe-left ~ .fe-right,.e-right) .prow > label{ color:var(--txt-dim); }
+
+/* ---- Fields: sunk glass wells ------------------------------------------------- */
+html:root body.showave-settings-window :is(input[type="text"],input[type="number"],input[type="search"],input[type="password"],input[type="url"],input[type="email"],textarea),
+html:root body.showave-utility-window :is(.fe-left ~ .win-content,.fe-left ~ .fe-right,.e-right) :is(input[type="text"],input[type="number"],input[type="search"],textarea){
+  background:var(--sw3-forms-well) !important; background-image:none !important;
+  border-color:var(--sw3-forms-well-rim) !important;
+  box-shadow:var(--sw-well),0 1px 0 var(--sw-band-lip) !important;
+  color:var(--txt-hi) !important;
+  font-variant-numeric:tabular-nums;
+}
+html:root body.showave-settings-window :is(input[type="text"],input[type="number"],input[type="search"],input[type="password"],input[type="url"],input[type="email"],textarea):hover:not(:disabled):not(:focus),
+html:root body.showave-utility-window :is(.fe-left ~ .win-content,.fe-left ~ .fe-right,.e-right) :is(input[type="text"],input[type="number"],input[type="search"],textarea):hover:not(:disabled):not(:focus){
+  border-color:color-mix(in srgb,var(--color-accent) 40%,var(--sw3-forms-well-ring)) !important;
+}
+html:root body.showave-settings-window :is(input[type="text"],input[type="number"],input[type="search"],input[type="password"],input[type="url"],input[type="email"],textarea):focus,
+html:root body.showave-utility-window :is(.fe-left ~ .win-content,.fe-left ~ .fe-right,.e-right) :is(input[type="text"],input[type="number"],input[type="search"],textarea):focus{
+  border-color:var(--sw3-frame) !important;
+}
+html:root body.showave-settings-window :is(input,textarea)::placeholder,
+html:root body.showave-utility-window :is(.fe-left ~ .win-content,.fe-left ~ .fe-right,.e-right) :is(input,textarea)::placeholder{ color:var(--txt-dim); opacity:1; }
+html:root body.showave-settings-window :is(input,textarea):disabled,
+html:root body.showave-utility-window :is(.fe-left ~ .win-content,.fe-left ~ .fe-right,.e-right) :is(input,textarea):disabled{ color:var(--txt-dim) !important; }
+
+/* Read-outs: the same glass, quieter, with a bright value. */
+html:root body.showave-settings-window :is(.pval,.dirlist,.monlog),
+html:root body.showave-utility-window :is(.fe-left ~ .win-content,.fe-left ~ .fe-right,.e-right) .pval{
+  background:var(--sw3-forms-well) !important; background-image:none !important;
+  border-color:var(--sw3-forms-well-rim) !important;
+  box-shadow:var(--sw3-sink) !important;
+  color:var(--txt-hi) !important;
+}
+/* The envelope output meter is a small monitor slot. */
+html:root body.showave-utility-window .e-right .pslider{
+  background:var(--sw3-forms-well); border-color:var(--sw3-forms-well-rim);
+  box-shadow:var(--sw3-sink);
+}
+
+/* ---- Dropdowns: raised caps with a drawn caret --------------------------------- */
+/* (.audio-inline-select > select: flex-sized with min-width:0 from .formrow
+   select, so their width never depends on their content.) */
+html:root body.showave-settings-window :is(.formrow > select,.audio-inline-select > select,.appearance-font-picker > select,.appearance-font-setting > select):not([multiple]):not([size]),
+html:root body.showave-utility-window :is(.fe-left ~ .win-content,.fe-left ~ .fe-right) .formrow > select:not([multiple]):not([size]),
+html:root body.showave-utility-window .e-right :is(.prow > select,.prow > .wide > select){
+  -webkit-appearance:none; appearance:none; cursor:pointer;
+  padding-right:22px !important; text-overflow:ellipsis; white-space:nowrap;
+  border-color:var(--sw-edge) !important;
+  background-color:var(--sw-key-lo) !important;
+  background-image:var(--sw-caret),var(--sw-key-face) !important;
+  background-size:4px 4px,4px 4px,100% 100% !important;
+  background-position:calc(100% - 12px) 50%,calc(100% - 8px) 50%,0 0 !important;
+  background-repeat:no-repeat !important;
+  box-shadow:var(--sw-key-bevel) !important;
+  color:var(--txt) !important;
+}
+html:root body.showave-settings-window :is(.formrow > select,.audio-inline-select > select,.appearance-font-picker > select,.appearance-font-setting > select):not([multiple]):not([size]):hover:not(:disabled),
+html:root body.showave-utility-window :is(.fe-left ~ .win-content,.fe-left ~ .fe-right) .formrow > select:not([multiple]):not([size]):hover:not(:disabled),
+html:root body.showave-utility-window .e-right :is(.prow > select,.prow > .wide > select):hover:not(:disabled){
+  color:var(--txt-hi) !important;
+  border-color:color-mix(in srgb,var(--color-accent) 35%,var(--sw-edge)) !important;
+  background-image:var(--sw3-forms-caret-hi),var(--sw-key-face) !important;
+}
+html:root body.showave-settings-window :is(.formrow > select,.audio-inline-select > select,.appearance-font-picker > select,.appearance-font-setting > select):disabled,
+html:root body.showave-utility-window :is(.fe-left ~ .win-content,.fe-left ~ .fe-right) .formrow > select:disabled,
+html:root body.showave-utility-window .e-right :is(.prow > select,.prow > .wide > select):disabled{ cursor:default; color:var(--txt-dim) !important; }
+
+/* ---- Booleans: a 13px glass socket; on lights a square LED pad ------------------ */
+/* Every boolean in a settings window takes the socket, so table cells (DMX
+   inputs, MIDI, OSC) and the font Italic box match the form rows (all of them
+   measured 13x13 before, so no box changes). */
+html:root body.showave-settings-window :is(.formrow,td,.appearance-font-italic) > input[type="checkbox"],
+html:root body.showave-utility-window :is(.fe-left ~ .win-content,.fe-left ~ .fe-right) .formrow > input[type="checkbox"],
+html:root body.showave-utility-window .e-right .prow .wide > input[type="checkbox"]{
+  -webkit-appearance:none; appearance:none; box-sizing:border-box; width:13px; height:13px; cursor:pointer;
+  border:1px solid var(--sw3-forms-socket-ring); border-radius:3px;
+  background:var(--sw3-forms-well);
+  box-shadow:var(--sw3-sink),0 1px 0 var(--sw-band-lip);
+}
+html:root body.showave-settings-window :is(.formrow,td,.appearance-font-italic) > input[type="checkbox"]:hover:not(:disabled),
+html:root body.showave-utility-window :is(.fe-left ~ .win-content,.fe-left ~ .fe-right) .formrow > input[type="checkbox"]:hover:not(:disabled),
+html:root body.showave-utility-window .e-right .prow .wide > input[type="checkbox"]:hover:not(:disabled){
+  border-color:color-mix(in srgb,var(--color-accent) 55%,var(--sw3-forms-socket-ring));
+}
+html:root body.showave-settings-window :is(.formrow,td,.appearance-font-italic) > input[type="checkbox"]:checked,
+html:root body.showave-utility-window :is(.fe-left ~ .win-content,.fe-left ~ .fe-right) .formrow > input[type="checkbox"]:checked,
+html:root body.showave-utility-window .e-right .prow .wide > input[type="checkbox"]:checked{
+  border-color:color-mix(in srgb,var(--color-accent) 75%,var(--sw3-forms-socket-ring));
+  background:var(--sw3-led);
+  box-shadow:inset 0 0 0 2px var(--sw3-forms-well),inset 0 0 0 3px rgba(0,0,0,.35),var(--sw3-led-glow);
+}
+html:root body.showave-settings-window :is(.formrow,td,.appearance-font-italic) > input[type="checkbox"]:disabled,
+html:root body.showave-utility-window :is(.fe-left ~ .win-content,.fe-left ~ .fe-right) .formrow > input[type="checkbox"]:disabled{ cursor:default; }
+
+/* ---- Segmented choices (Forge "Version for PC / Mac") --------------------------- */
+html:root body.showave-settings-window .fg-head .win-chip{
+  background:var(--sw-key-face) !important; border-color:var(--sw-edge) !important;
+  box-shadow:var(--sw-key-bevel) !important; color:var(--txt-dim) !important;
+}
+html:root body.showave-settings-window .fg-head .win-chip:hover{ color:var(--txt-hi) !important; }
+html:root body.showave-settings-window .fg-head .win-chip.on{
+  background:var(--sw3-tint) !important; border-color:var(--sw3-frame) !important;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.35) !important;
+  color:var(--sw3-led-ink) !important;
+}
+
+/* ---- Sliders: a glass slot and a lit value line ----------------------------------- */
+html:root body.showave-settings-window input[type="range"]::-webkit-slider-runnable-track,
+html:root body.showave-utility-window .e-right input[type="range"]::-webkit-slider-runnable-track{
+  background:var(--sw3-forms-well) !important; border-color:var(--sw3-forms-well-rim) !important;
+  box-shadow:var(--sw-well);
+}
+html:root body.showave-settings-window input[type="range"]::-webkit-slider-thumb,
+html:root body.showave-utility-window .e-right input[type="range"]::-webkit-slider-thumb{
+  background:var(--sw-lit-edge,var(--color-accent));
+  box-shadow:0 0 4px color-mix(in srgb,var(--color-accent) 70%,transparent);
+}
+html:root body.showave-settings-window input[type="range"]:hover::-webkit-slider-thumb,
+html:root body.showave-utility-window .e-right input[type="range"]:hover::-webkit-slider-thumb{ background:var(--txt-hi); }
+html:root body.showave-utility-window .e-right .prow output{ color:var(--txt); font-variant-numeric:tabular-nums; }
+
+/* ---- Colour swatches: a chip with a dark collar and a faint top lip -------------- */
+/* (The lip stays at the strength of the other lit edges: a brighter glint read
+   as gloss on a saturated swatch.) */
+html:root body.showave-settings-window input[type="color"]::-webkit-color-swatch{
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12);
+}
+/* The Appearance colour field (swatch + hex read-out) is a read-out well like
+   every other field, instead of the grey glass pill. Its focus ring stays. */
+html:root body.showave-settings-window .appearance-color-control{
+  background:var(--sw3-forms-well) !important; background-image:none !important;
+  border-color:var(--sw3-forms-well-rim) !important;
+  box-shadow:var(--sw-well),0 1px 0 var(--sw-band-lip) !important;
+}
+html:root body.showave-settings-window .appearance-color-control:hover{
+  border-color:color-mix(in srgb,var(--color-accent) 40%,var(--sw3-forms-well-ring)) !important;
+}
+html:root body.showave-settings-window .appearance-color-control:focus-within{
+  border-color:var(--sw3-frame) !important;
+  box-shadow:var(--sw-well),0 0 0 2px var(--sw-focus) !important;
+}
+html:root body.showave-settings-window .appearance-color-control > .appearance-color-value{ color:var(--txt-hi); }
+
+/* ---- Keys in the editors' content (Apply-type actions) --------------------------- */
+html:root body.showave-utility-window :is(.fe-left ~ .win-content,.fe-left ~ .fe-right,.e-right) .tb-btn{
+  border-color:var(--sw-edge) !important;
+  background:var(--sw-key-face) !important;
+  box-shadow:var(--sw-key-bevel) !important;
+  color:var(--txt) !important;
+}
+html:root body.showave-utility-window :is(.fe-left ~ .win-content,.fe-left ~ .fe-right,.e-right) .tb-btn:hover:not(:disabled){
+  color:var(--txt-hi) !important;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--sw-key) 88%,#fff 12%),var(--sw-key-lo)) !important;
+}
+html:root body.showave-utility-window :is(.fe-left ~ .win-content,.fe-left ~ .fe-right,.e-right) .tb-btn:active:not(:disabled){
+  background:var(--sw-key-press) !important; box-shadow:var(--sw-key-sunk) !important;
+}
+/* Preferences keeps Home's quiet text actions; a pressed one sinks, and a
+   confirming or primary action (.on: Apply, Copy Feedback Package, Open SHOWAVE
+   Map, Send) reads in LED ink rather than as a flood. Without this the .on key
+   kept the near-black on-accent text colour over no accent face and could not
+   be read (measured 1.1:1). Content and its dialogs only: title bar and toolbar
+   keys belong to the window chrome. */
+html:root body.showave-settings-window :is(.win-content,.btnrow) .tb-btn:active:not(:disabled){ background:var(--sw-press) !important; }
+html:root body.showave-settings-window :is(.win-content,.btnrow) .tb-btn.on:not(:disabled){ color:var(--sw3-led-ink) !important; }
+
+/* ---- Envelope editor's own keys and dropdowns (the bar itself is window chrome) --- */
+html:root body.showave-utility-window .win-root > .e-bar .tb-btn{
+  border-color:var(--sw-edge) !important;
+  background:var(--sw-key-face) !important;
+  box-shadow:var(--sw-key-bevel) !important;
+  color:var(--txt) !important;
+}
+html:root body.showave-utility-window .win-root > .e-bar .tb-btn:hover:not(:disabled){
+  color:var(--txt-hi) !important;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--sw-key) 88%,#fff 12%),var(--sw-key-lo)) !important;
+}
+html:root body.showave-utility-window .win-root > .e-bar .tb-btn:active:not(:disabled){
+  background:var(--sw-key-press) !important; box-shadow:var(--sw-key-sunk) !important;
+}
+html:root body.showave-utility-window .win-root > .e-bar .tb-btn.on{
+  background:var(--sw3-tint) !important; border-color:var(--sw3-frame) !important;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.35) !important; color:var(--sw3-led-ink) !important;
+}
+html:root body.showave-utility-window .win-root > .e-bar #target.pval{
+  background:var(--sw3-forms-well) !important; border-color:var(--sw3-forms-well-rim) !important;
+  box-shadow:var(--sw3-sink) !important; color:var(--txt-hi) !important;
+}
+/* Content-sized dropdowns: the native inner box (4px before the text, a 16px
+   arrow box after it) becomes inner padding, so each key keeps its exact width
+   and its label stays where the native one sat. */
+html:root body.showave-utility-window .win-root > .e-bar select.tb-select,
+html:root body.showave-settings-window #isf > .isf-code > .win-toolbar > select.tb-select{
+  -webkit-appearance:none; appearance:none; cursor:pointer;
+  padding-left:calc(var(--space-2,5.6px) + 4px) !important; padding-right:calc(var(--space-2,5.6px) + 16px) !important;
+  text-overflow:ellipsis; white-space:nowrap;
+  border-color:var(--sw-edge) !important;
+  background-color:var(--sw-key-lo) !important;
+  background-image:var(--sw-caret),var(--sw-key-face) !important;
+  background-size:4px 4px,4px 4px,100% 100% !important;
+  background-position:calc(100% - 12px) 50%,calc(100% - 8px) 50%,0 0 !important;
+  background-repeat:no-repeat !important;
+  box-shadow:var(--sw-key-bevel) !important;
+  color:var(--txt) !important;
+}
+html:root body.showave-utility-window .win-root > .e-bar select.tb-select:hover:not(:disabled),
+html:root body.showave-settings-window #isf > .isf-code > .win-toolbar > select.tb-select:hover:not(:disabled){
+  color:var(--txt-hi) !important;
+  background-image:var(--sw3-forms-caret-hi),var(--sw-key-face) !important;
+}
+html:root body.showave-utility-window .win-root > .e-bar :is(.tb-btn,select,.pval):focus-visible,
+html:root body.showave-settings-window #isf > .isf-code > .win-toolbar > select.tb-select:focus-visible{ outline:2px solid var(--sw-focus) !important; outline-offset:1px; }
+
+/* ---- Editor canvases: monitor wells ---------------------------------------------- */
+html:root body.showave-utility-window .e-center > .e-canvas::after{
+  content:''; position:absolute; inset:0; pointer-events:none;
+  box-shadow:var(--sw3-sink-deep),var(--sw3-ao);
+}
+html:root body.showave-utility-window .fe-left ~ .fe-right #pixPrev{
+  border-color:var(--sw3-forms-well-ring);
+  box-shadow:0 1px 0 var(--sw3-lip),0 -1px 0 rgba(0,0,0,.45);
+}
+html:root body.showave-utility-window .e-canvas > .p-btn{
+  border-color:var(--sw-edge); background:var(--sw-key-face); box-shadow:var(--sw-key-bevel); color:var(--txt-dim);
+}
+html:root body.showave-utility-window .e-canvas > .p-btn:hover{ color:var(--txt-hi); }
+html:root body.showave-utility-window .e-canvas > .p-btn.on{
+  color:var(--sw3-led-ink); border-color:var(--sw3-frame); background:var(--sw3-tint);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.35);
+}
+
+/* ---- Fixture channel table -------------------------------------------------------- */
+html:root body.showave-utility-window .fe-left ~ .win-content .chan-list{
+  background:var(--sw3-forms-well) !important; border-color:var(--sw3-forms-well-rim) !important;
+  box-shadow:var(--sw3-sink);
+}
+html:root body.showave-utility-window .fe-left ~ .win-content .chan-list .chan-hd{
+  background:var(--sw-band); box-shadow:inset 0 1px 0 var(--sw-band-lip),inset 0 -1px 0 var(--sw-edge);
+  color:var(--txt-dim);
+}
+/* One caption colour for every column head; the Default head is a caption, not
+   a field, so it loses the box it borrowed from the value fields. */
+html:root body.showave-utility-window .fe-left ~ .win-content .chan-list .chan-hd > span{ color:var(--txt-dim) !important; }
+html:root body.showave-utility-window .fe-left ~ .win-content .chan-list .chan-hd > span.dv{
+  background:transparent !important; border-color:transparent !important; box-shadow:none !important;
+}
+html:root body.showave-utility-window .fe-left ~ .win-content .chan-list .dvx{ color:var(--txt-dim); }
+/* Parameter names are edited in place inside the table's well (the page's own
+   design): no second well inside the first. The rim appears under the pointer
+   and while typing; the read-only pixel row stays dim. */
+html:root body.showave-utility-window .fe-left ~ .win-content .chan-list input.nm{
+  background:transparent !important; border-color:transparent !important; box-shadow:none !important;
+}
+html:root body.showave-utility-window .fe-left ~ .win-content .chan-list input.nm:not([readonly]):is(:hover,:focus){
+  background:var(--sw3-forms-well) !important; border-color:var(--sw3-forms-well-rim) !important;
+  box-shadow:var(--sw-well) !important;
+}
+html:root body.showave-utility-window .fe-left ~ .win-content .chan-list input.nm:not([readonly]):focus{ border-color:var(--sw3-frame) !important; }
+html:root body.showave-utility-window .fe-left ~ .win-content .chan-list input.nm[readonly]:not(#sw3-forms-ro){
+  border-color:transparent !important; color:var(--txt-dim) !important;
+}
+/* Default values: the rim and inner shadow only, on the table's own glass. */
+html:root body.showave-utility-window .fe-left ~ .win-content .chan-list input.dv{
+  background:transparent !important; box-shadow:var(--sw-well) !important;
+}
+
+/* ---- Encoder validation read-out -------------------------------------------------- */
+html:root body.showave-utility-window .fe-left ~ .fe-right > h3{ color:var(--txt-hi); font-weight:600; }
+html:root body.showave-utility-window .fe-left ~ .fe-right .vrow{
+  border-bottom-color:var(--sw-edge) !important; box-shadow:0 1px 0 var(--sw3-lip);
+}
+html:root body.showave-utility-window .fe-left ~ .fe-right .vrow > .k{ color:var(--txt-dim); }
+html:root body.showave-utility-window .fe-left ~ .fe-right .vrow > .v{ font-variant-numeric:tabular-nums; }
+
+/* ---- Focus, forced colours ------------------------------------------------------- */
+html:root body.showave-settings-window :is(input,select,textarea,.win-chip):focus-visible,
+html:root body.showave-utility-window :is(.fe-left ~ .win-content,.fe-left ~ .fe-right,.e-center,.e-right) :is(input,select,textarea,button):focus-visible{
+  outline:2px solid var(--sw-focus) !important; outline-offset:1px;
+}
+@media (forced-colors:active){
+  html:root body.showave-settings-window :is(.formrow > select,.audio-inline-select > select,.appearance-font-picker > select,.appearance-font-setting > select):not([multiple]):not([size]),
+  html:root body.showave-utility-window :is(.fe-left ~ .win-content,.fe-left ~ .fe-right) .formrow > select:not([multiple]):not([size]),
+  html:root body.showave-utility-window .e-right :is(.prow > select,.prow > .wide > select),
+  html:root body.showave-utility-window .win-root > .e-bar select.tb-select,
+  html:root body.showave-settings-window #isf > .isf-code > .win-toolbar > select.tb-select,
+  html:root body.showave-settings-window :is(.formrow,td,.appearance-font-italic) > input[type="checkbox"],
+  html:root body.showave-utility-window :is(.fe-left ~ .win-content,.fe-left ~ .fe-right) .formrow > input[type="checkbox"],
+  html:root body.showave-utility-window .e-right .prow .wide > input[type="checkbox"]{
+    -webkit-appearance:auto; appearance:auto; background-image:none !important; box-shadow:none !important;
+  }
+  html:root body.showave-settings-window .side-tabs > .side-tab.active,
+  html:root body.showave-settings-window .fg-head .win-chip.on,
+  html:root body.showave-utility-window .e-canvas > .p-btn.on,
+  html:root body.showave-utility-window .fe-left > :is(#fixList > .titem.sel,#encList > .fe-item.on){ outline:2px solid Highlight; outline-offset:-2px; }
+  html:root body.showave-utility-window .win-root > .e-bar select.tb-select,
+  html:root body.showave-settings-window #isf > .isf-code > .win-toolbar > select.tb-select{ padding-inline:var(--space-2,5.6px) !important; }
+  html:root body.showave-utility-window .e-center > .e-canvas::after{ content:none; }
+}
+
+/* ---- windows pass: win-misc ---------------------------------------------------- */
+/* ---- Windows depth pass: Panel, GSL5 Lighting Library, Tools browser, Panels menu (2026-11-03) ----
+   Same light model as the workspaces: a faceplate (the Home card surface), sunk trays and glass wells,
+   machined keys, and LEDs as the only emitters. Paint, borders-as-box-shadow, type and inner padding only.
+   Scopes (nothing else on the workspace pages changes):
+     Panel window     body.ws-popout.showave-utility-window (panel.html only)
+     GSL5 Library     #gsl5Root > #gslLibraryShell (shown only in the Library view)
+     Tools browser    #menubar > #showave-workspace-tools-dialog
+     Panels menu      .ol-area-menu.ol-area-panel-picker (its own classes; the two :not(#..) ids only lift
+                      it over the shared dialog button paint, they match every picker)
+   Lists here can be long (GSL5 runs to hundreds of rows): rows use backgrounds and 1px inset shadows only. */
+
+/* ---- Area tokens ------------------------------------------------------------ */
+html:root #menubar > #showave-workspace-tools-dialog,
+html:root .ol-area-menu.ol-area-panel-picker,
+html:root #gsl5Root > #gslLibraryShell,
+html:root body.ws-popout.showave-utility-window{
+  --sw3-misc-tray:color-mix(in srgb,var(--showave-card-bg) 40%,#000);
+  --sw3-misc-tile:var(--showave-card-surface);
+  --sw3-misc-tile-face:linear-gradient(180deg,rgba(255,255,255,.03) 0,rgba(255,255,255,0) 55%,rgba(0,0,0,.1) 100%);
+  --sw3-misc-well:var(--sw3-misc-tray);
+  --sw3-misc-strip-bg:var(--sw3-misc-tray);
+  --sw3-misc-row:color-mix(in srgb,var(--showave-card-bg) 74%,#000);
+  --sw3-misc-row-face:linear-gradient(180deg,rgba(255,255,255,.022) 0,rgba(255,255,255,0) 70%);
+  --sw3-misc-seam:color-mix(in srgb,var(--showave-card-bg) 18%,#000);
+  --sw3-misc-socket:rgba(0,0,0,.34);
+  --sw3-misc-engrave:0 -1px 0 rgba(0,0,0,.55);
+  --sw3-misc-well-edge:rgba(0,0,0,.6);
+  --sw3-misc-rim-edge:rgba(0,0,0,.25);
+  --sw3-misc-pip-off:radial-gradient(circle at 7px 50%,rgba(0,0,0,.7) 0 2px,color-mix(in srgb,var(--txt-hi) 16%,transparent) 2.5px 3px,transparent 3.5px);
+  --sw3-misc-pip-on:radial-gradient(circle at 7px 50%,var(--sw3-led-ink) 0 1px,var(--sw3-led) 1.6px 2.6px,color-mix(in srgb,var(--sw3-led) 30%,transparent) 3.2px,transparent 6px);
+  --sw3-misc-pip-steady:radial-gradient(circle at 7px 50%,color-mix(in srgb,var(--sw3-led) 72%,transparent) 0 2.3px,transparent 2.8px);
+  --sw3-misc-key-hover:linear-gradient(var(--sw-hover),var(--sw-hover));
+  /* empty-state lines that sit directly on a tray */
+  --sw3-misc-tray-ink:var(--showave-card-muted);
+  /* the Panel window's faceplate is the Home card surface lit from above (the shared
+     --sw3-plate-light resolves the palette's --panel on :root, a tinted plate here) */
+  --sw3-misc-plate:linear-gradient(180deg,color-mix(in srgb,var(--showave-card-bg) 96%,#fff) 0,var(--showave-card-bg) 160px);
+  --sw3-misc-strip-shade:inset 0 1px 2px rgba(0,0,0,.5);
+}
+html:root:is([data-color-scheme="light"],[data-appearance-mode="light"]) :is(#menubar > #showave-workspace-tools-dialog,.ol-area-menu.ol-area-panel-picker,#gsl5Root > #gslLibraryShell),
+html:root:is([data-color-scheme="light"],[data-appearance-mode="light"]) body.ws-popout.showave-utility-window{
+  --sw3-misc-tray:color-mix(in srgb,var(--showave-card-bg) 87%,#000);
+  --sw3-misc-tile:color-mix(in srgb,var(--showave-card-bg) 55%,#fff);
+  --sw3-misc-tile-face:linear-gradient(180deg,rgba(255,255,255,.7) 0,rgba(255,255,255,0) 60%,rgba(0,0,0,.025) 100%);
+  --sw3-misc-row:var(--showave-card-bg);
+  --sw3-misc-well:var(--showave-card-field);
+  /* strips that carry muted text (tab tray, status line) stay light enough for 4.5:1 */
+  --sw3-misc-strip-bg:var(--showave-card-surface);
+  --sw3-misc-row-face:linear-gradient(180deg,rgba(255,255,255,.6) 0,rgba(255,255,255,0) 70%);
+  --sw3-misc-seam:color-mix(in srgb,var(--showave-card-bg) 78%,#000);
+  --sw3-misc-socket:rgba(0,0,0,.07);
+  --sw3-misc-engrave:0 1px 0 rgba(255,255,255,.7);
+  --sw3-misc-well-edge:rgba(0,0,0,.2);
+  --sw3-misc-rim-edge:rgba(0,0,0,.1);
+  --sw3-misc-pip-off:radial-gradient(circle at 7px 50%,rgba(0,0,0,.28) 0 2px,rgba(255,255,255,.9) 2.5px 3px,transparent 3.5px);
+  --sw3-misc-pip-on:radial-gradient(circle at 7px 50%,var(--sw3-led) 0 2.6px,color-mix(in srgb,var(--sw3-led) 28%,transparent) 3.2px,transparent 5.5px);
+  /* the light tray is mid grey: the muted ink would drop to 4:1 there */
+  --sw3-misc-tray-ink:color-mix(in srgb,var(--showave-card-muted) 50%,var(--showave-card-text));
+  --sw3-misc-plate:linear-gradient(180deg,color-mix(in srgb,var(--showave-card-bg) 80%,#fff) 0,var(--showave-card-bg) 160px);
+  --sw3-misc-strip-shade:inset 0 1px 2px rgba(0,0,0,.12);
+}
+
+/* =============================================================================
+   Tools browser: a launcher card. The card stays Home's surface; the list is a
+   sunk tray of machined tiles, each icon seated in a socket, Open a machined
+   key, and Pin a latching key with an LED pip (lit = pinned to the top bar).
+   ============================================================================= */
+/* The dialog keeps the shadow the window theme already paints on every dialog
+   (--showave-window-shadow, Home's card shadow); only the 1px float lip is added. */
+html:root #menubar > #showave-workspace-tools-dialog{
+  box-shadow:var(--showave-window-shadow),var(--sw3-float-lip) !important;
+}
+html:root #menubar > #showave-workspace-tools-dialog > header h2{
+  font-weight:600; letter-spacing:.02em; color:var(--showave-card-text);
+}
+html:root #menubar > #showave-workspace-tools-dialog > p:not(.showave-tools-feedback){ color:var(--showave-card-muted); }
+/* Search: a glass well cut into the card. */
+html:root #menubar > #showave-workspace-tools-dialog > input[type="search"]{
+  border-color:var(--sw3-misc-well-edge) var(--sw3-misc-well-edge) var(--sw3-lip) !important;
+  background:var(--sw3-misc-well) !important;
+  box-shadow:var(--sw3-sink) !important;
+}
+/* The tray: a recess whose 3px rim is drawn outside the list, so nothing moves. */
+html:root #menubar > #showave-workspace-tools-dialog > .showave-tools-list{
+  border-radius:2px;
+  background:var(--sw3-misc-tray);
+  box-shadow:0 0 0 3px var(--sw3-misc-tray),0 -4px 0 0 var(--sw3-misc-well-edge),0 4px 0 0 var(--sw3-lip),0 0 0 4px var(--sw3-misc-rim-edge);
+  scrollbar-color:color-mix(in srgb,var(--txt-hi) 22%,transparent) transparent;
+}
+/* "No matching tools": the line sits on the tray itself (its own fallback ink is a fixed blue-grey). */
+html:root #menubar > #showave-workspace-tools-dialog > .showave-tools-list > p{ color:var(--sw3-misc-tray-ink); }
+/* Tiles: the icon stays in the tray's left channel as a crisp legend, and the
+   tile plate starts right of it (23px in: with the tray's 3px rim the icon sits
+   centred in its channel, and the title keeps a 7px inset on the plate) with a
+   lit lip on top and the row's own border as the seam below. Painted only: the
+   row keeps its padding, so no title or description wraps differently. */
+html:root #menubar > #showave-workspace-tools-dialog .showave-tool-row{
+  border-bottom-color:var(--sw3-misc-seam);
+  background:
+    linear-gradient(var(--sw3-lip),var(--sw3-lip)) 23px 0 / 100% 1px no-repeat,
+    var(--sw3-misc-tile-face) 23px 0 / 100% 100% no-repeat,
+    linear-gradient(90deg,var(--sw3-misc-tray) 0 22px,var(--sw3-misc-well-edge) 22px 23px,transparent 23px),
+    var(--sw3-misc-tile);
+}
+html:root #menubar > #showave-workspace-tools-dialog .showave-tool-row:hover{
+  background:
+    linear-gradient(var(--sw3-lip),var(--sw3-lip)) 23px 0 / 100% 1px no-repeat,
+    var(--sw3-misc-key-hover) 23px 0 / 100% 100% no-repeat,
+    var(--sw3-misc-tile-face) 23px 0 / 100% 100% no-repeat,
+    linear-gradient(90deg,var(--sw3-misc-tray) 0 22px,var(--sw3-misc-well-edge) 22px 23px,transparent 23px),
+    var(--sw3-misc-tile);
+}
+html:root #menubar > #showave-workspace-tools-dialog .showave-tool-row > svg{ color:var(--showave-card-hover-text); }
+html:root #menubar > #showave-workspace-tools-dialog .showave-tool-info strong{
+  color:var(--showave-card-text); text-shadow:var(--sw3-misc-engrave);
+}
+html:root #menubar > #showave-workspace-tools-dialog .showave-tool-info span{ color:var(--showave-card-muted); }
+/* Keys: one machined key for Close, Open, Pin, Reset pins and Done. */
+html:root #menubar > #showave-workspace-tools-dialog button{
+  border-color:var(--sw-edge) !important;
+  background-color:var(--sw-key-lo) !important;
+  background-image:var(--sw-key-face) !important;
+  box-shadow:var(--sw-key-bevel) !important;
+  color:var(--showave-card-text);
+  text-shadow:var(--sw3-misc-engrave);
+}
+html:root #menubar > #showave-workspace-tools-dialog button:hover:not(:disabled){
+  background-image:var(--sw3-misc-key-hover),var(--sw-key-face) !important;
+  color:var(--showave-card-hover-text);
+}
+html:root #menubar > #showave-workspace-tools-dialog button:active:not(:disabled){
+  background-image:var(--sw-key-press) !important;
+  box-shadow:var(--sw-key-sunk) !important;
+}
+html:root #menubar > #showave-workspace-tools-dialog button:disabled{
+  background-image:none !important;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.15) !important;
+}
+/* Pin: a latching key. The pip sits in its left padding (padding moved, not
+   added, so the key keeps its 99px). */
+html:root #menubar > #showave-workspace-tools-dialog .showave-tool-pin{
+  padding-left:14px; padding-right:4px;
+  background-image:var(--sw3-misc-pip-off),var(--sw-key-face) !important;
+}
+html:root #menubar > #showave-workspace-tools-dialog .showave-tool-pin:hover:not(:disabled){
+  background-image:var(--sw3-misc-pip-off),var(--sw3-misc-key-hover),var(--sw-key-face) !important;
+}
+/* While pins save (every Pin key briefly disabled) the unlit pip stays in its seat. */
+html:root #menubar > #showave-workspace-tools-dialog .showave-tool-pin:disabled:not([aria-pressed="true"]){
+  background-image:var(--sw3-misc-pip-off) !important;
+}
+/* Narrow dialog: the base sheet drops key padding to 6/6 there; keep that 12px total. */
+@media (max-width:600px){
+  html:root #menubar > #showave-workspace-tools-dialog .showave-tool-pin{ padding-left:11px; padding-right:1px; }
+}
+/* Pinned: the key stays latched down (pressed face, sunk shade) with its LED lit. */
+html:root #menubar > #showave-workspace-tools-dialog .showave-tool-pin[aria-pressed="true"]{
+  color:var(--sw3-led-ink);
+  background-image:var(--sw3-misc-pip-on),var(--sw-key-press) !important;
+  box-shadow:var(--sw-key-sunk),0 1px 0 var(--sw3-lip) !important;
+}
+html:root #menubar > #showave-workspace-tools-dialog .showave-tool-pin[aria-pressed="true"]:hover:not(:disabled){
+  background-image:var(--sw3-misc-pip-on),var(--sw3-misc-key-hover),var(--sw-key-press) !important;
+}
+/* Light keys are pale: the legend keeps the card ink (contrast), the icon carries the LED ink. */
+html:root:is([data-color-scheme="light"],[data-appearance-mode="light"]) #menubar > #showave-workspace-tools-dialog .showave-tool-pin[aria-pressed="true"]:not(:disabled){
+  color:var(--showave-card-text);
+}
+html:root:is([data-color-scheme="light"],[data-appearance-mode="light"]) #menubar > #showave-workspace-tools-dialog .showave-tool-pin[aria-pressed="true"]:not(:disabled) > svg{
+  color:var(--sw3-led-ink);
+}
+/* Always shown: not a key at all, a flat engraved legend with a steady LED. */
+html:root #menubar > #showave-workspace-tools-dialog .showave-tool-pin:disabled[aria-label$=" is always available"]{
+  opacity:1;
+  border-color:transparent !important;
+  background-color:transparent !important;
+  background-image:var(--sw3-misc-pip-steady) !important;
+  box-shadow:none !important;
+  color:var(--showave-card-muted);
+}
+/* Footer: Home's inset rule as an engraved seam. */
+html:root #menubar > #showave-workspace-tools-dialog > footer{
+  border-top-color:var(--sw3-misc-seam) !important;
+  box-shadow:inset 0 1px 0 var(--sw3-lip) !important;
+}
+
+/* =============================================================================
+   Panels menu: the same card family - machined bulk keys, a glass search well,
+   a tray of panel tiles with an LED for panels that are open (docked or in a
+   window), small machined action keys, and a quiet Reset action.
+   ============================================================================= */
+html:root .ol-area-menu.ol-area-panel-picker:not(#sw3-misc-a):not(#sw3-misc-b){
+  box-shadow:var(--showave-window-shadow),var(--sw3-float-lip) !important;
+}
+html:root .ol-area-menu.ol-area-panel-picker:not(#sw3-misc-a):not(#sw3-misc-b) .ol-area-picker-heading strong{
+  letter-spacing:.02em; color:var(--showave-card-text);
+}
+html:root .ol-area-menu.ol-area-panel-picker:not(#sw3-misc-a):not(#sw3-misc-b) button{
+  border-color:var(--sw-edge) !important;
+  background-color:var(--sw-key-lo) !important;
+  background-image:var(--sw-key-face) !important;
+  box-shadow:var(--sw-key-bevel) !important;
+  color:var(--showave-card-text) !important;
+  text-shadow:var(--sw3-misc-engrave);
+}
+html:root .ol-area-menu.ol-area-panel-picker:not(#sw3-misc-a):not(#sw3-misc-b) button:is(:hover,:focus-visible):not(:disabled){
+  background-image:var(--sw3-misc-key-hover),var(--sw-key-face) !important;
+  color:var(--showave-card-hover-text) !important;
+}
+html:root .ol-area-menu.ol-area-panel-picker:not(#sw3-misc-a):not(#sw3-misc-b) button:active:not(:disabled){
+  background-image:var(--sw-key-press) !important;
+  box-shadow:var(--sw-key-sunk) !important;
+}
+html:root .ol-area-menu.ol-area-panel-picker:not(#sw3-misc-a):not(#sw3-misc-b) button:disabled{
+  background-image:none !important;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.15) !important;
+}
+/* Close and Reset are quiet text actions on the card, not keys. */
+html:root .ol-area-menu.ol-area-panel-picker:not(#sw3-misc-a):not(#sw3-misc-b) :is(.ol-area-picker-heading button,.ol-area-picker-reset){
+  border-color:transparent !important;
+  background-color:transparent !important;
+  background-image:none !important;
+  box-shadow:none !important;
+  color:var(--showave-card-muted) !important;
+  text-shadow:none;
+}
+html:root .ol-area-menu.ol-area-panel-picker:not(#sw3-misc-a):not(#sw3-misc-b) :is(.ol-area-picker-heading button,.ol-area-picker-reset):is(:hover,:focus-visible){
+  background-color:var(--showave-card-hover) !important;
+  color:var(--showave-card-hover-text) !important;
+}
+/* Fields: glass wells. */
+html:root .ol-area-menu.ol-area-panel-picker:not(#sw3-misc-a):not(#sw3-misc-b) :is(.ol-area-picker-search,.ol-area-picker-add select){
+  border-color:var(--sw3-misc-well-edge) var(--sw3-misc-well-edge) var(--sw3-lip) !important;
+  background-color:var(--sw3-misc-well) !important;
+  box-shadow:var(--sw3-sink) !important;
+}
+/* The list: a tray (rim drawn outside, so the menu keeps its height) of tiles. */
+html:root .ol-area-menu.ol-area-panel-picker:not(#sw3-misc-a):not(#sw3-misc-b) .ol-area-picker-list{
+  border-radius:2px;
+  background:var(--sw3-misc-tray);
+  box-shadow:0 0 0 3px var(--sw3-misc-tray),0 -4px 0 0 var(--sw3-misc-well-edge),0 4px 0 0 var(--sw3-lip),0 0 0 4px var(--sw3-misc-rim-edge);
+  scrollbar-color:color-mix(in srgb,var(--txt-hi) 22%,transparent) transparent;
+}
+html:root .ol-area-menu.ol-area-panel-picker:not(#sw3-misc-a):not(#sw3-misc-b) .ol-area-picker-row{
+  padding:4px 4px 4px 9px;
+  border-bottom-color:var(--sw3-misc-seam);
+  background-color:var(--sw3-misc-tile);
+  background-image:var(--sw3-misc-tile-face);
+  box-shadow:inset 0 1px 0 var(--sw3-lip);
+}
+html:root .ol-area-menu.ol-area-panel-picker:not(#sw3-misc-a):not(#sw3-misc-b) .ol-area-picker-row:hover{
+  background-image:var(--sw3-misc-key-hover),var(--sw3-misc-tile-face);
+}
+html:root .ol-area-menu.ol-area-panel-picker:not(#sw3-misc-a):not(#sw3-misc-b) .ol-area-picker-label span{
+  color:var(--showave-card-text); text-shadow:var(--sw3-misc-engrave);
+}
+/* A hidden panel keeps its dimmed name (the base state cue), beside the unlit LED. */
+html:root .ol-area-menu.ol-area-panel-picker:not(#sw3-misc-a):not(#sw3-misc-b) .ol-area-picker-row[data-area-state="hidden"] .ol-area-picker-label span{
+  color:var(--showave-card-muted);
+}
+/* "No matching panels." sits on the tray itself. */
+html:root .ol-area-menu.ol-area-panel-picker:not(#sw3-misc-a):not(#sw3-misc-b) .ol-area-picker-list > p{ color:var(--sw3-misc-tray-ink); }
+/* State LED: lit while the panel is open (in the workspace or its own window). */
+html:root .ol-area-menu.ol-area-panel-picker:not(#sw3-misc-a):not(#sw3-misc-b) .ol-area-picker-label small{
+  padding-left:13px;
+  color:var(--showave-card-muted);
+  background:var(--sw3-misc-pip-steady) -3px 0 no-repeat;
+}
+html:root .ol-area-menu.ol-area-panel-picker:not(#sw3-misc-a):not(#sw3-misc-b) .ol-area-picker-row[data-area-state="hidden"] .ol-area-picker-label small{
+  background-image:var(--sw3-misc-pip-off);
+}
+/* The tray's own rim now closes the list, so the Add row's rule would stack a
+   second and third line 3px under the tray's lip: the rule goes quiet. */
+html:root .ol-area-menu.ol-area-panel-picker:not(#sw3-misc-a):not(#sw3-misc-b) .ol-area-picker-add{
+  border-top-color:transparent;
+  box-shadow:none;
+}
+
+/* =============================================================================
+   GSL5 Lighting Library: a console library. Faceplate title and tool rows,
+   a sunk tab tray whose current tab is a key lit by an LED line, a glass
+   search well, machined keys, and a dark bay of row plates; the selected Light
+   is a frame and a quiet tint.
+   ============================================================================= */
+html:root #gsl5Root > #gslLibraryShell > .gsl-library-titlebar{
+  border-bottom-color:var(--sw3-misc-seam) !important;
+  box-shadow:inset 0 1px 0 var(--sw3-lip) !important;
+}
+html:root #gsl5Root > #gslLibraryShell .gsl-library-identity strong{ text-shadow:var(--sw3-misc-engrave); }
+/* Keys: title actions, the tool row and the Output tab's two actions. */
+html:root #gsl5Root > #gslLibraryShell :is(.gsl-library-titlebar > .gsl-library-mapper,.gsl-library-actions > :is(button,a),.gsl-library-output-actions > button){
+  border-color:var(--sw-edge) !important;
+  background-color:var(--sw-key-lo) !important;
+  background-image:var(--sw-key-face) !important;
+  box-shadow:var(--sw-key-bevel) !important;
+  color:var(--txt);
+  text-shadow:var(--sw3-misc-engrave);
+}
+html:root #gsl5Root > #gslLibraryShell :is(.gsl-library-titlebar > .gsl-library-mapper,.gsl-library-actions > :is(button,a),.gsl-library-output-actions > button):hover:not(:disabled){
+  background-image:var(--sw3-misc-key-hover),var(--sw-key-face) !important;
+  color:var(--txt-hi);
+}
+html:root #gsl5Root > #gslLibraryShell :is(.gsl-library-titlebar > .gsl-library-mapper,.gsl-library-actions > :is(button,a),.gsl-library-output-actions > button):active:not(:disabled){
+  background-image:var(--sw-key-press) !important;
+  box-shadow:var(--sw-key-sunk) !important;
+}
+html:root #gsl5Root > #gslLibraryShell :is(.gsl-library-titlebar > .gsl-library-mapper,.gsl-library-actions > button):disabled{
+  background-image:none !important;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.2) !important;
+  color:var(--txt-dim);
+  text-shadow:none;
+}
+html:root #gsl5Root > #gslLibraryShell > .gsl-library-titlebar > .gsl-library-close:hover{
+  background:var(--showave-card-hover) !important; color:var(--showave-card-hover-text) !important;
+}
+/* Tab tray: sunk, engraved separators; the current tab a key with an LED line
+   (its own 2px bottom border) over no flood. */
+html:root #gsl5Root > #gslLibraryShell > #gslLibraryTabs{
+  background:var(--sw3-misc-strip-bg) !important;
+  border-bottom-color:var(--sw3-misc-seam);
+  box-shadow:var(--sw3-sink);
+}
+html:root #gsl5Root > #gslLibraryShell > #gslLibraryTabs > .win-tab{
+  border-right-color:rgba(0,0,0,.6);
+  box-shadow:inset -1px 0 0 color-mix(in srgb,var(--txt-hi) 5%,transparent);
+  background:transparent;
+  color:var(--txt-dim);
+  text-shadow:var(--sw3-misc-engrave);
+}
+html:root #gsl5Root > #gslLibraryShell > #gslLibraryTabs > .win-tab:hover{
+  background:var(--sw-hover); color:var(--txt-hi);
+}
+html:root #gsl5Root > #gslLibraryShell > #gslLibraryTabs > .win-tab[aria-selected="true"]{
+  color:var(--txt-hi);
+  border-bottom-color:var(--color-accent);
+  background:var(--sw-key-lo) linear-gradient(180deg,var(--sw-key),var(--sw-key-lo));
+  box-shadow:inset 0 1px 0 var(--sw-lip),inset 1px 0 0 var(--sw3-lip),inset -1px 0 0 rgba(0,0,0,.35),inset 0 -6px 8px -6px var(--sw3-led);
+  font-weight:600;
+}
+/* Focus: the shared 2px ring (the library's own 1px ring was too close to the new
+   1px selection frame to tell apart). */
+html:root #gsl5Root > #gslLibraryShell :is(#gslLibraryTabs > .win-tab,.gsl-library-row):focus-visible{
+  outline:2px solid var(--sw-focus); outline-offset:-2px;
+}
+html:root #gsl5Root > #gslLibraryShell :is(.gsl-library-titlebar > button,.gsl-library-actions > :is(button,a),.gsl-library-output-actions > button):focus-visible{
+  outline:2px solid var(--sw-focus); outline-offset:1px;
+}
+/* Light: a soft engraved groove between tabs, not a black hairline. */
+html:root:is([data-color-scheme="light"],[data-appearance-mode="light"]) #gsl5Root > #gslLibraryShell > #gslLibraryTabs > .win-tab{
+  border-right-color:var(--sw3-misc-seam);
+  box-shadow:inset -1px 0 0 var(--sw3-lip);
+}
+html:root:is([data-color-scheme="light"],[data-appearance-mode="light"]) #gsl5Root > #gslLibraryShell > #gslLibraryTabs > .win-tab[aria-selected="true"]{
+  box-shadow:inset 0 1px 0 var(--sw-lip),inset 1px 0 0 var(--sw3-lip),inset -1px 0 0 rgba(0,0,0,.08),inset 0 -6px 8px -6px var(--sw3-led);
+}
+/* Search: a glass well. */
+html:root #gsl5Root > #gslLibraryShell > .gsl-library-search{
+  border-color:var(--sw3-misc-well-edge) var(--sw3-misc-well-edge) var(--sw3-lip);
+  background:var(--sw3-misc-well);
+  box-shadow:var(--sw3-sink);
+}
+html:root #gsl5Root > #gslLibraryShell > .gsl-library-search:focus-within{ border-color:var(--gsl-focus); }
+/* Tool row: part of the faceplate, a seam before the bay. */
+html:root #gsl5Root > #gslLibraryShell > .gsl-library-actions{
+  background:transparent;
+  border-bottom-color:var(--sw3-misc-seam);
+}
+html:root #gsl5Root > #gslLibraryShell > .gsl-library-actions > span{ color:var(--txt-dim); }
+/* The bay and its row plates. */
+html:root #gsl5Root > #gslLibraryShell > .gsl-library-content{
+  background:var(--sw3-misc-tray);
+  box-shadow:inset 0 1px 0 var(--sw3-misc-seam);
+  scrollbar-color:color-mix(in srgb,var(--txt-hi) 22%,transparent) transparent;
+}
+html:root #gsl5Root > #gslLibraryShell .gsl-library-heading{
+  color:var(--sw3-led-ink);
+  background:var(--sw-band);
+  border-bottom-color:var(--sw3-misc-seam);
+  box-shadow:inset 0 1px 0 var(--sw-band-lip);
+  letter-spacing:.06em;
+  text-shadow:var(--sw3-misc-engrave);
+}
+html:root #gsl5Root > #gslLibraryShell .gsl-library-heading span{ color:var(--txt-dim); letter-spacing:.04em; }
+/* Light: the band ends on the palette head (about #d8d8dd), where the muted ink is 4.2:1. */
+html:root:is([data-color-scheme="light"],[data-appearance-mode="light"]) #gsl5Root > #gslLibraryShell .gsl-library-heading span{
+  color:color-mix(in srgb,var(--txt-dim) 55%,var(--txt-hi));
+}
+html:root #gsl5Root > #gslLibraryShell .gsl-library-row{
+  border-bottom-color:var(--sw3-misc-seam);
+  background-color:var(--sw3-misc-row);
+  background-image:var(--sw3-misc-row-face);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--txt-hi) 4%,transparent);
+}
+html:root #gsl5Root > #gslLibraryShell .gsl-library-row:hover{
+  background-image:var(--sw3-misc-key-hover),var(--sw3-misc-row-face);
+}
+html:root #gsl5Root > #gslLibraryShell .gsl-library-row[draggable="true"]:active{
+  background-color:var(--sw3-misc-tray); background-image:none;
+}
+html:root #gsl5Root > #gslLibraryShell .gsl-library-row[aria-selected="true"]{
+  background-image:linear-gradient(var(--sw3-tint),var(--sw3-tint)),var(--sw3-misc-row-face);
+  box-shadow:inset 0 0 0 1px var(--sw3-frame);
+}
+/* Tags: small machined caps (the grab handle of a draggable Light). */
+html:root #gsl5Root > #gslLibraryShell .gsl-library-tag{
+  border-color:var(--sw-edge);
+  background:var(--sw-key-lo) var(--sw-key-face);
+  box-shadow:inset 0 1px 0 var(--sw-lip);
+}
+html:root #gsl5Root > #gslLibraryShell .gsl-library-tag.drag{ color:var(--sw3-led-ink); border-color:var(--sw-edge); }
+/* Light: a paler cap, so the accent legend keeps 4.5:1 down to its lower edge. */
+html:root:is([data-color-scheme="light"],[data-appearance-mode="light"]) #gsl5Root > #gslLibraryShell .gsl-library-tag{
+  background:var(--sw-key) linear-gradient(180deg,var(--sw-key),color-mix(in srgb,var(--sw-key) 65%,var(--sw-key-lo)));
+}
+/* Output tab: three read-only status modules, each a raised plate in the bay
+   with its state in a sunk readout (the well is drawn round the text with
+   spread shadows, so nothing moves). */
+html:root #gsl5Root > #gslLibraryShell .gsl-library-output-card{
+  border-color:var(--sw3-misc-seam);
+  background-color:var(--sw3-misc-row);
+  background-image:var(--sw3-misc-row-face);
+  box-shadow:inset 0 1px 0 var(--sw3-lip),var(--sw3-raise-1);
+}
+html:root #gsl5Root > #gslLibraryShell .gsl-library-output-card strong{ color:var(--txt-hi); text-shadow:var(--sw3-misc-engrave); }
+html:root #gsl5Root > #gslLibraryShell .gsl-library-output-card small{ color:var(--txt-dim); }
+html:root #gsl5Root > #gslLibraryShell .gsl-library-output-card > output{
+  border-radius:1px;
+  background:var(--sw3-misc-tray);
+  box-shadow:0 0 0 4px var(--sw3-misc-tray),0 -1px 0 4px var(--sw3-misc-well-edge),0 1px 0 4px var(--sw3-lip);
+  color:var(--txt);
+}
+html:root #gsl5Root > #gslLibraryShell .gsl-library-state{ color:var(--txt-dim); }
+html:root #gsl5Root > #gslLibraryShell > .gsl-library-footer{
+  background:transparent;
+  border-top-color:var(--sw3-misc-seam);
+  box-shadow:inset 0 1px 0 var(--sw3-lip);
+}
+
+/* =============================================================================
+   Panel window (an undocked panel): the panel is the faceplate (no glass haze),
+   title keys are machined, the chips are sunk readouts, the status line a
+   recessed strip, and the empty-state line is readable.
+   ============================================================================= */
+html:root body.ws-popout.showave-utility-window > #winTitle{
+  border-bottom-color:var(--sw3-misc-seam) !important;
+  box-shadow:inset 0 1px 0 var(--sw3-lip),inset 0 -1px 0 var(--sw3-misc-seam) !important;
+}
+html:root body.ws-popout.showave-utility-window > #winTitle > .tb-btn:not(.on){
+  border-color:var(--sw-edge) !important;
+  background-color:var(--sw-key-lo) !important;
+  background-image:var(--sw-key-face) !important;
+  box-shadow:var(--sw-key-bevel) !important;
+  color:var(--txt);
+  text-shadow:var(--sw3-misc-engrave);
+}
+html:root body.ws-popout.showave-utility-window > #winTitle > .tb-btn:not(.on):hover:not(:disabled){
+  background-image:var(--sw3-misc-key-hover),var(--sw-key-face) !important;
+  color:var(--txt-hi);
+}
+html:root body.ws-popout.showave-utility-window > #winTitle > .tb-btn:not(.on):active:not(:disabled){
+  background-image:var(--sw-key-press) !important;
+  box-shadow:var(--sw-key-sunk) !important;
+}
+/* Latched (Restore Size while maximised). The utility sheet already paints it on
+   the plain field (no accent face), so it becomes a held-down key with an LED
+   ring and a lit legend - no new flood. The legend colour must beat the
+   appearance sheet's !important --mint-t ink, which on this field was dark on dark. */
+html:root body.ws-popout.showave-utility-window > #winTitle > .tb-btn.on{
+  border-color:var(--sw-edge) !important;
+  background-color:var(--sw-key-lo) !important;
+  background-image:var(--sw-key-press) !important;
+  box-shadow:var(--sw-key-sunk),var(--sw3-led-ring) !important;
+  color:var(--sw3-led-ink) !important;
+}
+html:root body.ws-popout.showave-utility-window > #winTitle > .tb-btn.on:hover:not(:disabled){
+  background-image:var(--sw3-misc-key-hover),var(--sw-key-press) !important;
+}
+/* Light keys are pale: the legend keeps full ink, the ring carries the state. */
+html:root:is([data-color-scheme="light"],[data-appearance-mode="light"]) body.ws-popout.showave-utility-window > #winTitle > .tb-btn.on{
+  color:var(--txt-hi) !important;
+}
+html:root body.ws-popout.showave-utility-window > #winTitle > .tb-btn:not(.on):disabled{
+  background-image:none !important;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.2) !important;
+  text-shadow:none;
+}
+html:root body.ws-popout.showave-utility-window :is(#winTitle > .win-chip,.statusline > .conn){
+  border-color:var(--sw3-misc-well-edge) var(--sw3-misc-well-edge) var(--sw3-lip) !important;
+  background:var(--sw3-misc-well) !important;
+  box-shadow:var(--sw3-sink) !important;
+  color:var(--txt-dim) !important;
+  font-weight:400;
+}
+html:root body.ws-popout.showave-utility-window :is(#winTitle > .win-chip.on,.statusline > .conn.live){
+  color:var(--sw3-led-ink) !important;
+  box-shadow:var(--sw3-sink),inset 0 0 0 1px color-mix(in srgb,var(--sw3-led) 35%,transparent) !important;
+}
+html:root body.ws-popout.showave-utility-window > #wsPop > .ws-panel{
+  border-color:transparent !important;
+  background:var(--sw3-misc-plate) !important;
+  box-shadow:inset 0 1px 0 var(--sw3-lip) !important;
+}
+html:root body.ws-popout.showave-utility-window > #wsPop .p-empty{ color:var(--txt-dim); }
+html:root body.ws-popout.showave-utility-window > .statusline{
+  background:var(--sw3-misc-strip-bg);
+  border-top-color:var(--sw3-misc-seam);
+  box-shadow:var(--sw3-misc-strip-shade);
+}
+
+/* ---- Forced colours: drop the paint, keep real borders and state outlines. ---- */
+@media (forced-colors:active){
+  html:root :is(#menubar > #showave-workspace-tools-dialog,.ol-area-menu.ol-area-panel-picker,#gsl5Root > #gslLibraryShell,body.ws-popout.showave-utility-window) :is(button,input,select,.showave-tool-row,.showave-tool-row > svg,.showave-tools-list,.ol-area-picker-row,.ol-area-picker-list,.gsl-library-row,.gsl-library-tag,.gsl-library-output-card,.gsl-library-output-card > output,.win-tab,.win-chip,.conn,.tb-btn){
+    box-shadow:none !important; text-shadow:none !important; background-image:none !important;
+  }
+  html:root .ol-area-menu.ol-area-panel-picker .ol-area-picker-label small{ background-image:none !important; }
+  html:root #gsl5Root > #gslLibraryShell .gsl-library-row[aria-selected="true"]{ outline:1px solid Highlight; outline-offset:-1px; }
+  html:root #menubar > #showave-workspace-tools-dialog .showave-tool-pin[aria-pressed="true"]{ border-color:Highlight !important; }
+  html:root body.ws-popout.showave-utility-window > #winTitle > .tb-btn.on{ border-color:Highlight !important; color:ButtonText !important; }
+}
+
+/* ---- No coloured strips on controls (showave-strip-lines-2026-11-22) ------------------------------------------
+   The user, 2026-11-22, did not want the 2-3px coloured lines (and their glow) that mark a selected tab or a lit
+   button along one edge - "those common strip colors in our system those that appear in buttons ... and many more".
+   Chosen: "Soft accent fill". A selected tab, key, segment, toggle, row or menu item is now shown by a soft fill of
+   the colour its line had (the interface accent for selection, the state colour for state keys and notes); monitors,
+   page areas and the T-fader plates just lose the line. Kept: drag-and-drop insertion lines, colours the user or
+   the data picks, the brand line, meters, handles, bevels, forced-colours rules and the Show Grid's live tallies.
+   GENERATED by .showave-launcher/strip-lines-20261122/build-sheet.cjs from the installed sheets: each rule is the
+   original selector one id heavier (:not(#_)), with the original's !important and @media, standing aside while the
+   item has keyboard focus. Edit the generator, not this block. */
+/* openlive-window-theme.css:550 */
+html:root body.showave-utility-window:not(#_){ --sw3-win-chrome-tab-on:inset 1px 0 0 var(--sw-edge),inset -1px 0 0 var(--sw-edge),inset 0 1px 0 var(--sw3-lip-strong),inset 0 0 0 999px color-mix(in srgb,var(--sw3-led) 18%,transparent); }
+/* openlive-window-theme.css:1970 */
+html:root #gsl5Root > #gslLibraryShell > #gslLibraryTabs > .win-tab[aria-selected="true"]:not(#_):not(:focus-visible){ border-bottom-color:transparent; }

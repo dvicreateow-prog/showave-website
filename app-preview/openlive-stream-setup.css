@@ -34,6 +34,8 @@
 .bc-stream-setup-checks li{display:flex;flex-direction:column;gap:4px}
 .bc-stream-setup-checks strong{font-size:11px;font-weight:600}
 .bc-stream-setup-checks span{font-size:11px;color:var(--txt-dim,#aaa);line-height:1.45}
+.bc-stream-setup-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.bc-stream-setup-actions .tb-btn{min-height:28px;padding:5px 10px}
 .bc-stream-setup-status{padding:0 18px 10px;font-size:11px;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere;color:var(--txt-dim,#aaa)}
 .bc-stream-setup-body .bc-stream-setup-status{padding:0;margin-bottom:8px}
 .bc-stream-setup-status:empty{display:none}

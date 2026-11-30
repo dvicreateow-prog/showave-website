@@ -78,7 +78,7 @@ function createStore(storage, options) {
       const key = storage.key(i);
       if (typeof key === 'string' && key.startsWith(PREFIX)) {
         const id = key.slice(PREFIX.length);
-        if (validId(id)) ids.add(id);
+        if (validId(id) && !/^sign-/.test(id)) ids.add(id);   // sign-*: Sign's own Studios (sign-own-studio-2026-11-22)
       }
     }
     return [...ids].map(get).filter(Boolean)

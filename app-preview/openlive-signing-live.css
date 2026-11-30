@@ -1,0 +1,422 @@
+/* SHOWAVE Sign: the Show layout (live module). Scenes, Preview, Take, Outputs, plus the Show-layout touches on the
+   core toolbar and the reused Programme. Scoped under #signingRoot (or .sg-root in an undocked window). Monitors and
+   thumbnails are content: they stay on --content-black in both modes. Motion is compositor-only (transform, opacity)
+   apart from the one-off TAKE sweep, which the scenes strip uses too. */
+
+:is(#signingRoot,.sg-root) .sg-lv [hidden] { display:none !important; }
+:is(#signingRoot,.sg-root) .sg-lv {
+  flex:1 1 auto; display:flex; flex-direction:column; min-width:0; min-height:0; width:100%; height:100%;
+  box-sizing:border-box; background:var(--panel); color:var(--n200); font-size:11px;
+}
+:is(#signingRoot,.sg-root) .sg-lv-spacer { flex:1 1 auto; min-width:4px; }
+:is(#signingRoot,.sg-root) .sg-lv-scroll { flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; }
+:is(#signingRoot,.sg-root) .sg-lv-scroll::-webkit-scrollbar { width:6px; height:6px; }
+:is(#signingRoot,.sg-root) .sg-lv-scroll::-webkit-scrollbar-track { background:transparent; }
+:is(#signingRoot,.sg-root) .sg-lv-scroll::-webkit-scrollbar-thumb { background:var(--n800); border-radius:3px; }
+:is(#signingRoot,.sg-root) .sg-lv-scroll::-webkit-scrollbar-thumb:hover { background:var(--n700); }
+
+/* ================================================================ toolbar: Design | Show */
+#signingRoot .sg-lv-mode-seg .sg-seg-btn { height:23px; min-width:74px; padding:0 10px; gap:5px; font-size:11.5px; }
+#signingRoot .sg-lv-mode-seg .sg-seg-btn .sg-icon { width:15px; height:15px; }
+#signingRoot .sg-lv-mode-seg .sg-seg-btn[data-value="show"][aria-checked="true"] {
+  color:#fff; border-color:color-mix(in srgb,var(--color-accent) 70%,#000);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--color-accent) 46%,var(--head)),color-mix(in srgb,var(--color-accent) 30%,var(--head)));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -2px 0 var(--color-accent);
+}
+/* The Show layout runs the event: the document tools wait in Design. Templates stay in reach in both layouts
+   (Design | Show, a divider, then Templates). */
+#signingRoot[data-sg-layout="show"] .sg-toolbar > :is(.sg-tools,.sg-tb-group[aria-label="History"],.sg-tb-group[aria-label="Snapping"],.sg-zoom,.sg-doc-chip) { display:none !important; }
+#signingRoot[data-sg-layout="show"] .sg-toolbar > .sg-tb-sep:not(.sg-tb-sep-live):not(.sg-lv-mode-sep) { display:none !important; }
+#signingRoot[data-sg-layout="show"] .sg-pgm-band { max-width:420px; }
+
+/* ================================================================ Scenes */
+:is(#signingRoot,.sg-root) .sg-lv-bar {
+  flex:0 0 32px; min-height:32px; box-sizing:border-box; display:flex; align-items:center; gap:6px; padding:0 6px 0 10px;
+  background:var(--strip,var(--head)); border-bottom:1px solid var(--line);
+}
+:is(#signingRoot,.sg-root) .sg-lv-count { color:var(--n400); font-size:10.5px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+:is(#signingRoot,.sg-root) .sg-lv-add.btn { height:22px; padding:0 8px; gap:4px; }
+:is(#signingRoot,.sg-root) .sg-lv-add .sg-icon { width:14px; height:14px; }
+:is(#signingRoot,.sg-root) .sg-lv-list { display:flex; flex-direction:column; gap:4px; padding:6px; outline:0; }
+:is(#signingRoot,.sg-root) .sg-lv-list:empty { display:none; }
+
+:is(#signingRoot,.sg-root) .sg-lv-row {
+  position:relative; display:grid; grid-template-columns:16px auto minmax(0,1fr); align-items:center; column-gap:7px;
+  min-height:64px; box-sizing:border-box; padding:4px 6px 4px 2px; border:1px solid var(--line2); border-radius:4px;
+  background:var(--head); cursor:pointer; user-select:none; outline:0;
+  transition:border-color 120ms var(--sg-ease), background-color 120ms var(--sg-ease);
+}
+:is(#signingRoot,.sg-root) .sg-lv-row::before {
+  content:''; position:absolute; left:-1px; top:-1px; bottom:-1px; width:3px; border-radius:4px 0 0 4px; background:transparent;
+}
+:is(#signingRoot,.sg-root) .sg-lv-row:hover { border-color:var(--n700); background:color-mix(in srgb,var(--n100) 3%,var(--head)); }
+:is(#signingRoot,.sg-root) .sg-lv-row:focus-visible { outline:2px solid var(--theme-focus); outline-offset:1px; }
+:is(#signingRoot,.sg-root) .sg-lv-row.is-pvw { border-color:color-mix(in srgb,var(--sg-pvw) 75%,var(--line2)); background:color-mix(in srgb,var(--sg-pvw) 7%,var(--head)); }
+:is(#signingRoot,.sg-root) .sg-lv-row.is-pvw::before { background:var(--sg-pvw); }
+:is(#signingRoot,.sg-root) .sg-lv-row.is-pgm { border-color:color-mix(in srgb,var(--sg-pgm) 80%,var(--line2)); background:color-mix(in srgb,var(--sg-pgm) 9%,var(--head)); box-shadow:var(--sg-pgm-glow); }
+:is(#signingRoot,.sg-root) .sg-lv-row.is-pgm::before { background:var(--sg-pgm); }
+:is(#signingRoot,.sg-root) .sg-lv-index { justify-self:center; color:var(--n500); font-size:10.5px; font-weight:700; font-variant-numeric:tabular-nums; }
+:is(#signingRoot,.sg-root) .sg-lv-row:is(.is-pgm,.is-pvw) .sg-lv-index { color:var(--n200); }
+:is(#signingRoot,.sg-root) .sg-lv-thumb {
+  position:relative; width:96px; height:54px; overflow:hidden; box-sizing:border-box; border:1px solid var(--monitor-edge,#0d0d0d); border-radius:3px;
+  background:var(--sw-depth-pad-well,none),var(--content-black,#000);
+}
+:is(#signingRoot,.sg-root) .sg-lv-thumb-canvas { position:absolute; left:50%; top:50%; display:block; transform:translate(-50%,-50%); pointer-events:none; opacity:0; }
+:is(#signingRoot,.sg-root) .sg-lv-thumb.has-picture .sg-lv-thumb-canvas { opacity:1; }
+:is(#signingRoot,.sg-root) .sg-lv-thumb-glyph { position:absolute; inset:0; display:grid; place-items:center; color:#6E7073; pointer-events:none; }
+:is(#signingRoot,.sg-root) .sg-lv-thumb-glyph .sg-icon { width:18px; height:18px; }
+:is(#signingRoot,.sg-root) .sg-lv-thumb.has-picture .sg-lv-thumb-glyph { display:none; }
+:is(#signingRoot,.sg-root) .sg-lv-tally {
+  position:absolute; left:3px; top:3px; z-index:2; height:13px; box-sizing:border-box; padding:0 4px; border-radius:2px;
+  font-size:8.5px; font-weight:800; letter-spacing:.06em; line-height:13px; box-shadow:0 1px 2px rgba(0,0,0,.5);
+  background:var(--sg-pvw); color:#0B0C10;
+}
+:is(#signingRoot,.sg-root) .sg-lv-row.is-pgm .sg-lv-tally { background:var(--sg-pgm-plate); color:#fff; text-shadow:0 1px 1px rgba(0,0,0,.35); }
+:is(#signingRoot,.sg-root) .sg-lv-text { display:flex; flex-direction:column; gap:2px; min-width:0; }
+:is(#signingRoot,.sg-root) .sg-lv-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--n100); font-size:12px; font-weight:600; }
+:is(#signingRoot,.sg-root) .sg-lv-meta {
+  overflow:hidden; color:var(--n400); font-size:10.5px; line-height:1.3; font-variant-numeric:tabular-nums;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+}
+:is(#signingRoot,.sg-root) .sg-lv-trans { color:var(--n500); font-size:9.5px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+/* Quick Take over the picture: a small red key in the corner, shown on hover, focus and for the scene in Preview. */
+:is(#signingRoot,.sg-root) .sg-lv-go {
+  position:absolute; right:3px; bottom:3px; z-index:3; height:17px; display:inline-flex; align-items:center; gap:2px; margin:0; padding:0 5px 0 3px;
+  border:1px solid var(--sg-pgm-deep); border-radius:3px; background:var(--sg-pgm-plate); color:#fff;
+  font:inherit; font-size:9px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; text-shadow:0 1px 1px rgba(0,0,0,.35);
+  box-shadow:0 1px 3px rgba(0,0,0,.5); cursor:pointer; opacity:0; transform:translateY(2px);
+  transition:opacity 120ms var(--sg-ease), transform 120ms var(--sg-ease);
+}
+:is(#signingRoot,.sg-root) .sg-lv-go .sg-icon { width:10px; height:10px; }
+:is(#signingRoot,.sg-root) .sg-lv-row:is(:hover,:focus-within,.is-pvw) .sg-lv-go:not([aria-disabled="true"]) { opacity:1; transform:none; }
+:is(#signingRoot,.sg-root) .sg-lv-go:not([aria-disabled="true"]):hover { background:linear-gradient(180deg,var(--sg-pgm-hi),var(--sg-pgm)); }
+:is(#signingRoot,.sg-root) .sg-lv-go:focus-visible { opacity:1; transform:none; outline:2px solid var(--theme-focus); outline-offset:0; }
+:is(#signingRoot,.sg-root) .sg-lv-go[aria-disabled="true"] { display:none; }
+:is(#signingRoot,.sg-root) .sg-lv-empty { margin:auto; padding:18px 16px; max-width:260px; text-align:center; color:var(--n400); line-height:1.5; }
+:is(#signingRoot,.sg-root) .sg-lv-empty p { margin:0 0 10px; }
+:is(#signingRoot,.sg-root) .sg-lv-empty-actions { display:flex; justify-content:center; gap:6px; flex-wrap:wrap; }
+:is(#signingRoot,.sg-root) .sg-lv-scenes .sg-lv-scroll { display:flex; flex-direction:column; }
+:is(#signingRoot,.sg-root) .sg-lv-tip {
+  flex:0 0 22px; display:flex; align-items:center; justify-content:center; padding:0 8px; border-top:1px solid var(--line);
+  color:var(--n500); font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+
+/* ================================================================ Preview (and the reused Programme in the Show layout) */
+:is(#signingRoot,.sg-root) .sg-lv-monitor {
+  position:relative; flex:1 1 auto; min-height:0; overflow:hidden; box-sizing:border-box;
+  background:var(--sw-depth-pad-well,none),var(--content-black,#000);
+  border:1px solid var(--monitor-edge,#0d0d0d); border-top:2px solid var(--sg-pvw);
+}
+:is(#signingRoot,.sg-root) .sg-lv-monpanel.is-empty .sg-lv-monitor { border-top-color:var(--monitor-edge,#0d0d0d); }
+:is(#signingRoot,.sg-root) .sg-lv-monitor > canvas.sg-lv-mon-canvas { position:absolute; display:block; }
+:is(#signingRoot,.sg-root) .sg-lv-mon-empty {
+  position:absolute; inset:0; display:grid; place-items:center; padding:0 24px; text-align:center; color:#A2A3A5; font-size:11px; pointer-events:none;
+}
+:is(#signingRoot,.sg-root) .sg-lv-safe { position:absolute; pointer-events:none; z-index:2; }
+:is(#signingRoot,.sg-root) .sg-lv-safe > span { position:absolute; box-sizing:border-box; }
+:is(#signingRoot,.sg-root) .sg-lv-safe-action { inset:5%; border:1px dashed rgba(255,255,255,.42); }
+:is(#signingRoot,.sg-root) .sg-lv-safe-title { inset:10%; border:1px solid rgba(255,214,102,.5); }
+:is(#signingRoot,.sg-root) .sg-lv-safe-cross { left:50%; top:50%; width:22px; height:22px; margin:-11px 0 0 -11px;
+  background:linear-gradient(rgba(255,255,255,.5),rgba(255,255,255,.5)) center/1px 100% no-repeat,linear-gradient(rgba(255,255,255,.5),rgba(255,255,255,.5)) center/100% 1px no-repeat; }
+:is(#signingRoot,.sg-root) .sg-lv-foot {
+  flex:0 0 20px; height:20px; box-sizing:border-box; display:flex; align-items:center; gap:6px; min-width:0; padding:0 4px 0 6px; background:var(--panel);
+}
+:is(#signingRoot,.sg-root) .sg-lv-foot-plate { flex:0 0 auto; }
+:is(#signingRoot,.sg-root) .sg-lv-foot-name { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--n200); font-size:11px; font-weight:600; font-variant-numeric:tabular-nums; }
+:is(#signingRoot,.sg-root) .sg-lv-foot-name.is-empty { color:var(--n500); font-weight:400; }
+:is(#signingRoot,.sg-root) .sg-lv-foot-tools { flex:0 0 auto; display:inline-flex; align-items:center; gap:1px; }
+:is(#signingRoot,.sg-root) .sg-lv-foot-btn {
+  height:18px; min-width:20px; display:inline-flex; align-items:center; justify-content:center; gap:3px; margin:0; padding:0 3px; border:0; border-radius:3px;
+  background:transparent; color:var(--n400); font:inherit; font-size:10.5px; font-weight:600; cursor:pointer;
+  transition:color 120ms var(--sg-ease), background-color 120ms var(--sg-ease);
+}
+:is(#signingRoot,.sg-root) .sg-lv-foot-btn.has-text { padding:0 5px 0 3px; }
+:is(#signingRoot,.sg-root) .sg-lv-foot-btn .sg-icon { width:14px; height:14px; }
+:is(#signingRoot,.sg-root) .sg-lv-foot-btn:hover:not([aria-disabled="true"]) { color:var(--n100); background:var(--btn-hi); }
+:is(#signingRoot,.sg-root) .sg-lv-foot-btn[aria-pressed="true"] { color:var(--sg-pvw); }
+:is(#signingRoot,.sg-root) .sg-lv-foot-btn[aria-disabled="true"] { color:var(--n600); opacity:.6; cursor:default; }
+:is(#signingRoot,.sg-root) .sg-lv-foot-btn:focus-visible { outline:2px solid var(--theme-focus); outline-offset:-2px; }
+:is(#signingRoot,.sg-root) .sg-lv-foot-res { flex:0 0 auto; margin-left:4px; color:var(--n500); font-size:10.5px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+/* Programme on air in the Show layout: the whole frame lights, as a tally does on a broadcast monitor. */
+#signingRoot[data-sg-layout="show"] .sg-sc-pgm:not(.is-standby) .sg-sc-monitor {
+  border-color:var(--sg-pgm); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--sg-pgm) 55%,transparent);
+}
+#signingRoot[data-sg-layout="show"][data-channel="rehearsal"] .sg-sc-pgm:not(.is-standby) .sg-sc-monitor { border-color:var(--amber); border-top-color:var(--amber); box-shadow:none; }
+
+/* ================================================================ Take */
+:is(#signingRoot,.sg-root) .sg-lv-take { align-items:stretch; gap:6px; padding:8px 8px 10px; background:var(--panel); }
+:is(#signingRoot,.sg-root) .sg-lv-grow { flex:1 1 0; min-height:0; }
+:is(#signingRoot,.sg-root) .sg-lv-lamp {
+  display:flex; align-items:center; justify-content:center; gap:5px; height:22px; box-sizing:border-box; padding:0 6px;
+  border:1px solid var(--line2); border-radius:11px; background:var(--inset);
+  color:var(--n500); font-size:9.5px; font-weight:800; letter-spacing:.08em; white-space:nowrap;
+}
+:is(#signingRoot,.sg-root) .sg-lv-lamp-dot { flex:0 0 7px; width:7px; height:7px; border-radius:50%; background:var(--n700); }
+:is(#signingRoot,.sg-root) .sg-lv-lamp[data-state="onair"] { color:#fff; border-color:var(--sg-pgm-deep); background:var(--sg-pgm-plate); box-shadow:0 0 14px -4px var(--sg-pgm); text-shadow:0 1px 1px rgba(0,0,0,.35); }
+:is(#signingRoot,.sg-root) .sg-lv-lamp[data-state="onair"] .sg-lv-lamp-dot { background:#fff; box-shadow:0 0 6px #fff; animation:sg-lv-pulse 1.6s ease-in-out infinite; }
+:is(#signingRoot,.sg-root) .sg-lv-lamp[data-state="rehearsal"] { color:var(--amber); border-color:var(--amber); }
+:is(#signingRoot,.sg-root) .sg-lv-lamp[data-state="rehearsal"] .sg-lv-lamp-dot { background:var(--amber); }
+:is(#signingRoot,.sg-root) .sg-lv-lamp[data-state="black"] { color:var(--n300); }
+:is(#signingRoot,.sg-root) .sg-lv-lamp[data-state="black"] .sg-lv-lamp-dot { background:#000; box-shadow:0 0 0 1px var(--n600); }
+:is(#signingRoot,.sg-root) .sg-lv-lamp[data-state="offline"] { color:var(--amber); }
+:is(#signingRoot,.sg-root) .sg-lv-lamp[data-state="offline"] .sg-lv-lamp-dot { background:var(--amber); }
+@keyframes sg-lv-pulse { 0%,100% { opacity:1; } 50% { opacity:.35; } }
+:is(#signingRoot,.sg-root) .sg-lv-clock {
+  display:block; text-align:center; color:var(--n200); font-size:15px; font-weight:600; letter-spacing:.04em;
+  font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1;
+}
+:is(#signingRoot,.sg-root) .sg-lv-flow { display:flex; align-items:center; justify-content:center; gap:3px; color:var(--n500); }
+:is(#signingRoot,.sg-root) .sg-lv-flow .sg-icon { width:13px; height:13px; }
+:is(#signingRoot,.sg-root) .sg-lv-take-btn.btn {
+  position:relative; overflow:hidden; flex:0 0 auto; width:100%; height:72px; min-height:72px; margin:0; padding:0; box-sizing:border-box;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; border-radius:5px; font:inherit; line-height:1; cursor:pointer;
+  transition:background-color 120ms var(--sg-ease), color 120ms var(--sg-ease), border-color 120ms var(--sg-ease);
+}
+:is(#signingRoot,.sg-root) .sg-lv-take-label { position:relative; font-size:15px; font-weight:800; letter-spacing:.08em; line-height:15px; }
+:is(#signingRoot,.sg-root) .sg-lv-take-sub { position:relative; max-width:92px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:9.5px; font-weight:600; opacity:.78; font-variant-numeric:tabular-nums; }
+:is(#signingRoot,.sg-root) .sg-lv-take-sweep { position:absolute; inset:0 auto 0 0; width:100%; transform:scaleX(0); transform-origin:left center; background:rgba(255,255,255,.2); pointer-events:none; }
+:is(#signingRoot,.sg-root) .sg-lv-take-btn.btn.on:hover { background-image:var(--sw-depth-sheen-on,linear-gradient(transparent,transparent)),linear-gradient(180deg,var(--a300),var(--a500) 55%,var(--a600)) !important; }
+:is(#signingRoot,.sg-root) .sg-lv-take-btn.btn.is-fading {
+  color:#fff !important; border-color:var(--sg-pgm-deep) !important; text-shadow:0 1px 1px rgba(0,0,0,.45);
+  background:var(--sg-pgm) !important; background-image:linear-gradient(180deg,var(--sg-pgm-hi),var(--sg-pgm) 55%,var(--sg-pgm-deep)) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 0 16px -3px var(--sg-pgm) !important;
+}
+:is(#signingRoot,.sg-root) .sg-lv-take-btn.is-fading .sg-lv-take-sweep { animation:sg-lv-sweep var(--sg-lv-fade,.8s) linear forwards; }
+@keyframes sg-lv-sweep { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+:is(#signingRoot,.sg-root) .sg-lv-take-btn.btn.is-idle,
+:is(#signingRoot,.sg-root) .sg-lv-take-btn.btn.is-idle:hover {
+  background:transparent !important; background-image:none !important; box-shadow:none !important; border:1px solid var(--n800); color:var(--n600); cursor:default;
+}
+:is(#signingRoot,.sg-root) .sg-lv-take-btn.btn:focus-visible { outline:2px solid var(--theme-focus); outline-offset:-2px; }
+:is(#signingRoot,.sg-root) .sg-lv-take-group { display:flex; flex-direction:column; gap:5px; }
+:is(#signingRoot,.sg-root) .sg-lv-trans { display:flex; width:100%; }
+:is(#signingRoot,.sg-root) .sg-lv-trans .sg-seg-btn { flex:1 1 0; min-width:0; height:22px; padding:0 4px; font-size:10.5px; }
+:is(#signingRoot,.sg-root) .sg-lv-fade { display:flex; width:100%; height:22px; }
+:is(#signingRoot,.sg-root) .sg-lv-fade .sg-unit-input { flex:1 1 auto; width:auto; min-width:0; height:22px; padding:0 6px; font-size:11px; text-align:center; }
+:is(#signingRoot,.sg-root) .sg-lv-fade .sg-unit-cell { height:22px; }
+:is(#signingRoot,.sg-root) .sg-lv-keys { display:flex; flex-direction:column; gap:4px; }
+:is(#signingRoot,.sg-root) .sg-lv-key.btn {
+  width:100%; height:26px; min-height:26px; box-sizing:border-box; display:flex; align-items:center; justify-content:flex-start; gap:6px;
+  margin:0; padding:0 8px; font-size:11px; font-weight:600;
+}
+:is(#signingRoot,.sg-root) .sg-lv-key .sg-icon { flex:0 0 14px; width:14px; height:14px; }
+:is(#signingRoot,.sg-root) .sg-lv-key.is-black:not([aria-disabled="true"]):hover { color:#fff; background:#000; border-color:var(--n600); }
+:is(#signingRoot,.sg-root) .sg-lv-key.is-celebrate:not([aria-disabled="true"]) .sg-icon { color:var(--amber); }
+:is(#signingRoot,.sg-root) .sg-lv-key[aria-disabled="true"] { opacity:.5; cursor:default; }
+/* A short Take column (laptop screens): the clock and the PVW → PGM hint step aside, TAKE gets lower and the three
+   programme keys sit in one row as icons (their names stay in the tooltips and for screen readers). */
+:is(#signingRoot,.sg-root) .sg-lv-take { container-type:size; container-name:sg-lv-take; overflow:auto; scrollbar-width:none; }
+@container sg-lv-take (max-height: 330px) {
+  :is(#signingRoot,.sg-root) .sg-lv-take :is(.sg-lv-clock,.sg-lv-flow) { display:none; }
+  :is(#signingRoot,.sg-root) .sg-lv-take .sg-lv-take-btn.btn { height:54px; min-height:54px; gap:3px; }
+  :is(#signingRoot,.sg-root) .sg-lv-take .sg-lv-keys { flex-direction:row; }
+  :is(#signingRoot,.sg-root) .sg-lv-take .sg-lv-key.btn { flex:1 1 0; min-width:0; height:26px; justify-content:center; padding:0; }
+  :is(#signingRoot,.sg-root) .sg-lv-take .sg-lv-key.btn > span { display:none; }
+}
+@container sg-lv-take (max-height: 250px) {
+  :is(#signingRoot,.sg-root) .sg-lv-take .sg-lv-lamp { height:18px; }
+  :is(#signingRoot,.sg-root) .sg-lv-take .sg-lv-take-btn.btn { height:44px; min-height:44px; }
+  :is(#signingRoot,.sg-root) .sg-lv-take .sg-lv-take-sub { display:none; }
+}
+/* The Take column is narrow: its header keeps the title readable (panels can still be added from any other header). */
+#signingRoot .ol-area[data-area-type="signing-live-take"] > .ol-area-header > [data-area-action="add"] { display:none; }
+#signingRoot .ol-area[data-area-type="signing-live-take"] > .ol-area-header > select { flex:0 0 auto; min-width:52px; }
+
+/* ================================================================ Outputs */
+:is(#signingRoot,.sg-root) .sg-lv-outs-scroll { display:flex; flex-direction:column; gap:8px; padding:8px; }
+:is(#signingRoot,.sg-root) .sg-lv-sum {
+  display:flex; flex-direction:column; align-items:flex-start; gap:5px; padding:9px 10px 10px; box-sizing:border-box;
+  border:1px solid color-mix(in srgb,var(--sg-pgm) 30%,var(--line2)); border-radius:5px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--sg-pgm) 7%,var(--head)),var(--head));
+}
+:is(#signingRoot,.sg-root) .sg-lv-sum-line { display:flex; align-items:center; gap:7px; width:100%; }
+:is(#signingRoot,.sg-root) .sg-lv-sum-label { color:var(--n100); font-size:12px; font-weight:600; }
+:is(#signingRoot,.sg-root) .sg-lv-sum-res { color:var(--n100); font-size:12px; font-variant-numeric:tabular-nums; }
+:is(#signingRoot,.sg-root) .sg-lv-sum-note { color:var(--n400); font-size:10.5px; line-height:1.4; }
+:is(#signingRoot,.sg-root) .sg-lv-sum .btn { height:22px; gap:4px; }
+:is(#signingRoot,.sg-root) .sg-lv-sum .btn .sg-icon { width:13px; height:13px; }
+:is(#signingRoot,.sg-root) .sg-lv-outs { display:flex; flex-direction:column; gap:6px; }
+:is(#signingRoot,.sg-root) .sg-lv-out {
+  display:flex; flex-direction:column; gap:5px; padding:8px 9px 9px; box-sizing:border-box; border:1px solid var(--line2); border-radius:5px; background:var(--head);
+  transition:border-color 120ms var(--sg-ease);
+}
+:is(#signingRoot,.sg-root) .sg-lv-out[data-on="true"] { border-color:color-mix(in srgb,var(--green,#3ecf6e) 45%,var(--line2)); }
+:is(#signingRoot,.sg-root) .sg-lv-out-head { display:flex; align-items:center; gap:7px; min-width:0; }
+:is(#signingRoot,.sg-root) .sg-lv-out-icon {
+  flex:0 0 24px; width:24px; height:24px; display:grid; place-items:center; border-radius:5px;
+  background:color-mix(in srgb,var(--color-accent) 14%,var(--inset)); color:var(--a200,var(--color-accent));
+}
+:is(#signingRoot,.sg-root) .sg-lv-out-icon .sg-icon { width:15px; height:15px; }
+:is(#signingRoot,.sg-root) .sg-lv-out-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--n100); font-size:11.5px; font-weight:600; }
+:is(#signingRoot,.sg-root) .sg-lv-out-status {
+  flex:0 0 auto; display:inline-flex; align-items:center; gap:4px; height:18px; padding:0 6px; border-radius:9px; background:var(--inset);
+  color:var(--n500); font-size:9.5px; font-weight:700; white-space:nowrap; font-variant-numeric:tabular-nums;
+}
+:is(#signingRoot,.sg-root) .sg-lv-out-dot { width:6px; height:6px; border-radius:50%; background:var(--n700); }
+:is(#signingRoot,.sg-root) .sg-lv-out[data-on="true"] .sg-lv-out-status { color:var(--green,#3ecf6e); background:color-mix(in srgb,var(--green,#3ecf6e) 12%,var(--inset)); }
+:is(#signingRoot,.sg-root) .sg-lv-out[data-on="true"] .sg-lv-out-dot { background:var(--green,#3ecf6e); box-shadow:0 0 6px color-mix(in srgb,var(--green,#3ecf6e) 70%,transparent); }
+:is(#signingRoot,.sg-root) .sg-lv-out-text { margin:0; color:var(--n400); font-size:10.5px; line-height:1.45; }
+:is(#signingRoot,.sg-root) .sg-lv-out-actions { display:flex; flex-wrap:wrap; gap:4px; }
+:is(#signingRoot,.sg-root) .sg-lv-out-actions:empty { display:none; }
+:is(#signingRoot,.sg-root) .sg-lv-out-actions .btn { height:22px; }
+:is(#signingRoot,.sg-root) .sg-lv-out-foot { margin:2px 2px 0; color:var(--n500); font-size:10px; line-height:1.45; }
+
+/* ================================================================ robustness pass (2026-11-10b) */
+/* Scenes that need setup (page removed, no media chosen…): an amber line on the row, the count in the bar. */
+:is(#signingRoot,.sg-root) .sg-lv-count.is-warn { color:var(--amber); }
+:is(#signingRoot,.sg-root) .sg-lv-warn { display:inline-flex; align-items:center; gap:4px; min-width:0; color:var(--amber); font-size:10px; font-weight:600; white-space:nowrap; overflow:hidden; }
+:is(#signingRoot,.sg-root) .sg-lv-warn-mark {
+  flex:0 0 12px; width:12px; height:12px; display:grid; place-items:center; border-radius:50%;
+  background:var(--amber); color:#0B0C10; font-size:9px; font-weight:800; line-height:1;
+}
+:is(#signingRoot,.sg-root) .sg-lv-warn-text { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+:is(#signingRoot,.sg-root) .sg-lv-row.is-problem .sg-lv-thumb { border-color:color-mix(in srgb,var(--amber) 55%,var(--monitor-edge,#0d0d0d)); }
+:is(#signingRoot,.sg-root) .sg-lv-row.is-renaming { cursor:default; }
+:is(#signingRoot,.sg-root) .sg-input.sg-lv-rename { width:100%; min-width:0; height:20px; box-sizing:border-box; padding:0 5px; font-size:12px; font-weight:600; cursor:text; user-select:text; }
+:is(#signingRoot,.sg-root) .sg-lv-empty-title { color:var(--n100); font-weight:600; }
+:is(#signingRoot,.sg-root) .sg-lv-foot-name.is-warn { color:var(--amber); }
+:is(#signingRoot,.sg-root) .sg-lv-take-btn.btn.is-warn.on .sg-lv-take-sub {
+  max-width:100%; padding:1px 5px; border-radius:3px; background:rgba(0,0,0,.28); color:#FFD27A; opacity:1;
+}
+/* Take column: time on air under the lamp, and a warning when nothing shows the programme to the audience. */
+:is(#signingRoot,.sg-root) .sg-lv-elapsed { display:block; text-align:center; color:var(--n300); font-size:10.5px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+:is(#signingRoot,.sg-root) .sg-lv-noscreen {
+  display:block; padding:2px 4px; border:1px solid color-mix(in srgb,var(--amber) 55%,transparent); border-radius:3px;
+  background:color-mix(in srgb,var(--amber) 10%,transparent); color:var(--amber); font-size:9.5px; font-weight:700; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+@container sg-lv-take (max-height: 250px) {
+  :is(#signingRoot,.sg-root) .sg-lv-take .sg-lv-elapsed { display:none; }
+}
+/* Outputs: an amber state (open but not full screen), and a window that shows another record. */
+:is(#signingRoot,.sg-root) .sg-lv-out[data-warn="true"] { border-color:color-mix(in srgb,var(--amber) 50%,var(--line2)); }
+:is(#signingRoot,.sg-root) .sg-lv-out[data-warn="true"] .sg-lv-out-status { color:var(--amber); background:color-mix(in srgb,var(--amber) 12%,var(--inset)); }
+:is(#signingRoot,.sg-root) .sg-lv-out[data-warn="true"] .sg-lv-out-dot { background:var(--amber); box-shadow:0 0 6px color-mix(in srgb,var(--amber) 70%,transparent); }
+:is(#signingRoot,.sg-root) .sg-lv-out-warn {
+  display:flex; flex-direction:column; align-items:flex-start; gap:5px; padding:6px 8px; border-radius:4px;
+  border:1px solid color-mix(in srgb,var(--amber) 45%,transparent); background:color-mix(in srgb,var(--amber) 9%,var(--inset));
+  color:var(--n100); font-size:10.5px; line-height:1.4;
+}
+:is(#signingRoot,.sg-root) .sg-lv-out-warn .btn { height:22px; }
+/* While the core's full-window signing pad is open (z-index 2147480000), the studio's dialogs and notices stay above it. */
+body.sg-bodypad > .sg-overlay.overlay, body.sg-bodypad > .sg-toasts { z-index:2147480001 !important; }
+/* Library › Signatories › Signing now: the Stop key (one button, so both corners round). */
+:is(#signingRoot,.sg-root) .sg-lib-sendgrp .sg-lib-stop.btn { height:20px; min-height:20px; gap:4px; padding:0 8px; border-radius:var(--radius-sm); }
+:is(#signingRoot,.sg-root) .sg-lib-sendgrp .sg-lib-stop .sg-icon { width:12px; height:12px; }
+
+/* ================================================================ Go to show (2026-11-10c) */
+/* Audience screen card: the display picker, the Go to show key, and the screens' own tools (this computer only). */
+:is(#signingRoot,.sg-root) .sg-lv-disp { display:flex; align-items:center; gap:6px; min-width:0; }
+:is(#signingRoot,.sg-root) .sg-lv-disp-label { flex:0 0 auto; color:var(--n500); font-size:9.5px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; }
+:is(#signingRoot,.sg-root) .sg-lv-disp-pick.btn { flex:1 1 auto; min-width:0; height:24px; justify-content:flex-start; gap:5px; padding:0 6px 0 7px; background:var(--inset); }
+:is(#signingRoot,.sg-root) .sg-lv-disp-pick .sg-btn-label { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; font-variant-numeric:tabular-nums; }
+:is(#signingRoot,.sg-root) .sg-lv-disp-pick .sg-icon { flex:0 0 auto; width:13px; height:13px; }
+:is(#signingRoot,.sg-root) .sg-lv-disp-pick.is-auto .sg-btn-label { color:var(--n300); }
+:is(#signingRoot,.sg-root) .sg-lv-disp-pick.is-missing { border-color:color-mix(in srgb,var(--amber) 55%,var(--line2)); }
+:is(#signingRoot,.sg-root) .sg-lv-disp-pick.is-missing .sg-btn-label { color:var(--amber); }
+:is(#signingRoot,.sg-root) .sg-lv-goshow.btn { min-width:96px; font-weight:700; }
+/* Blocked for now (the press says why): amber, not greyed out. */
+:is(#signingRoot,.sg-root) .sg-lv-goshow.btn.is-blocked { background:color-mix(in srgb,var(--amber) 18%,var(--inset)); border-color:color-mix(in srgb,var(--amber) 60%,var(--line2)); color:var(--n100); }
+:is(#signingRoot,.sg-root) .sg-lv-out-tools { display:flex; flex-wrap:wrap; gap:4px; padding-top:6px; border-top:1px solid var(--line2); }
+:is(#signingRoot,.sg-root) .sg-lv-out-tools .btn { flex:1 1 0; min-width:max-content; height:22px; }
+:is(#signingRoot,.sg-root) .sg-lv-tool.is-on { border-color:var(--color-accent); background:color-mix(in srgb,var(--color-accent) 22%,var(--inset)); color:var(--n100); }
+:is(#signingRoot,.sg-root) .sg-lv-tool.is-blackout.is-on { border-color:var(--red,#FF453A); background:color-mix(in srgb,var(--red,#FF453A) 28%,var(--inset)); color:#fff; }
+:is(#signingRoot,.sg-root) .sg-lv-out[data-blackout="true"] { border-color:color-mix(in srgb,var(--red,#FF453A) 55%,var(--line2)); }
+:is(#signingRoot,.sg-root) .sg-lv-out[data-blackout="true"] .sg-lv-out-status { color:#FF8A80; background:color-mix(in srgb,var(--red,#FF453A) 14%,var(--inset)); }
+:is(#signingRoot,.sg-root) .sg-lv-out[data-blackout="true"] .sg-lv-out-dot { background:var(--red,#FF453A); box-shadow:0 0 6px color-mix(in srgb,var(--red,#FF453A) 70%,transparent); }
+/* Take column: Blackout or the line-up card on the audience screens, said where the operator looks. */
+:is(#signingRoot,.sg-root) .sg-lv-lookchip {
+  display:block; padding:2px 4px; border-radius:3px; font-size:9.5px; font-weight:700; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  border:1px solid color-mix(in srgb,var(--amber) 55%,transparent); background:color-mix(in srgb,var(--amber) 10%,transparent); color:var(--amber);
+}
+:is(#signingRoot,.sg-root) .sg-lv-lookchip[hidden] { display:none; }
+:is(#signingRoot,.sg-root) .sg-lv-lookchip[data-kind="blackout"] { border-color:color-mix(in srgb,var(--red,#FF453A) 60%,transparent); background:color-mix(in srgb,var(--red,#FF453A) 16%,transparent); color:#FF8A80; }
+
+/* ================================================================ SHOWAVE Broadcast's Studio, copied (sign-show-studio-2026-11-14)
+   The values are Broadcast's own (broadcast.html .bc-dockhead / .bc-scene / .bc-scene-monitor-mode,
+   openlive-scene-tools.css .bc-scene-customize / .bc-scene-settings), on the same theme tokens. */
+/* Scenes dock: heading strip, picture tiles, note */
+:is(#signingRoot,.sg-root) .sg-lv-scenes .sg-lv-dockhead {
+  display:flex; align-items:center; gap:6px; min-height:20px; margin:0; padding:2px 8px; border-bottom:1px solid var(--line);
+  background:var(--inset); color:var(--n500); font-size:11px; font-weight:400; line-height:1.2;
+}
+:is(#signingRoot,.sg-root) .sg-lv-dockhead .btn { height:20px; min-height:20px; padding:0 7px; font-size:10.5px; }
+:is(#signingRoot,.sg-root) .sg-lv-dockhead .btn[hidden] { display:none; }
+:is(#signingRoot,.sg-root) .sg-lv-scenes .sg-lv-list { display:grid; gap:6px; padding:6px 8px; }
+:is(#signingRoot,.sg-root) .sg-lv-row.sg-lv-tile {
+  position:relative; display:block; min-height:0; padding:0; border:1px solid var(--n800); border-radius:var(--radius-sm);
+  overflow:hidden; background:var(--inset); box-shadow:none; cursor:pointer;
+}
+:is(#signingRoot,.sg-root) .sg-lv-row.sg-lv-tile::before { content:none; }
+:is(#signingRoot,.sg-root) .sg-lv-row.sg-lv-tile:hover { border-color:var(--n700); background:var(--inset); }
+:is(#signingRoot,.sg-root) .sg-lv-row.sg-lv-tile.is-pgm { border-color:var(--color-accent); background:var(--inset); box-shadow:0 0 0 1px var(--color-accent); }
+:is(#signingRoot,.sg-root) .sg-lv-row.sg-lv-tile.is-pvw { border-color:var(--amber); background:var(--inset); box-shadow:0 0 0 1px var(--amber); }
+:is(#signingRoot,.sg-root) .sg-lv-row.sg-lv-tile:focus-visible { outline:2px solid var(--theme-focus,var(--color-accent)); outline-offset:1px; }
+:is(#signingRoot,.sg-root) .sg-lv-tile .sg-lv-thumb { position:relative; width:100%; height:auto; aspect-ratio:16/9; border:0; border-radius:0; background:#000; }
+:is(#signingRoot,.sg-root) .sg-lv-tile .sg-lv-thumb-glyph .sg-icon { width:26px; height:26px; }
+:is(#signingRoot,.sg-root) .sg-lv-tile .sg-lv-index {
+  position:absolute; top:5px; left:5px; padding:2px 5px; border:1px solid rgba(255,255,255,.25); border-radius:3px;
+  background:rgba(18,26,40,.82); color:#edf3ff; font-size:8px; font-weight:400; line-height:12px; letter-spacing:.07em; pointer-events:none;
+}
+:is(#signingRoot,.sg-root) .sg-lv-tile .sg-lv-warn {
+  position:absolute; inset:0 0 0 0; display:grid; place-items:center; align-content:center; gap:2px; padding:0 18px;
+  color:#e8d7a8; font-size:11px; text-align:center; text-shadow:0 1px 3px #000; background:rgba(0,0,0,.42); pointer-events:none;
+}
+:is(#signingRoot,.sg-root) .sg-lv-tile .sg-lv-warn[hidden] { display:none; }
+:is(#signingRoot,.sg-root) .sg-lv-tile .sg-lv-mode {
+  display:flex; align-items:baseline; gap:6px; min-width:0; padding:2px 5px; background:var(--inset); color:var(--n500);
+  font-size:8px; line-height:12px; letter-spacing:.04em; pointer-events:none;
+}
+:is(#signingRoot,.sg-root) .sg-lv-tile .sg-lv-mode .sg-lv-meta { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:8px; color:inherit; }
+:is(#signingRoot,.sg-root) .sg-lv-tile .sg-lv-mode .sg-lv-trans { display:inline; width:auto; flex:none; font-size:8px; font-weight:400; color:inherit; }
+:is(#signingRoot,.sg-root) .sg-lv-tile-btn {
+  position:absolute; top:5px; right:5px; min-height:21px; padding:2px 6px; background:rgba(18,26,40,.86); color:#edf3ff;
+  border:1px solid rgba(255,255,255,.3); border-radius:3px; font:10px/1.3 Inter,"Segoe UI",sans-serif; cursor:pointer;
+}
+:is(#signingRoot,.sg-root) .sg-lv-tile-btn.sg-lv-gear { right:62px; width:23px; padding:2px 0; }
+:is(#signingRoot,.sg-root) .sg-lv-tile-btn:is(:hover,:focus-visible) { background:#0879ed; color:#fff; border-color:#72b3ff; outline:0; }
+:is(#signingRoot,.sg-root) .sg-lv-tile .sg-lv-nm { display:flex; align-items:center; gap:4px; min-height:25px; padding:3px 5px; color:var(--n400); font-size:10.5px; }
+:is(#signingRoot,.sg-root) .sg-lv-tile .sg-lv-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--n200); font-size:10.5px; font-weight:400; cursor:text; }
+:is(#signingRoot,.sg-root) .sg-lv-tile .sg-lv-rename { flex:1 1 auto; min-width:0; height:19px; padding:0 2px; font-size:10.5px; }
+:is(#signingRoot,.sg-root) .sg-lv-tile .sg-lv-tally { position:static; padding:0; border:0; border-radius:0; background:none; box-shadow:none; font-size:8px; font-weight:400; letter-spacing:.08em; text-shadow:none; }
+:is(#signingRoot,.sg-root) .sg-lv-tile.is-pgm .sg-lv-tally { background:none; color:var(--a200,var(--color-accent)); }
+:is(#signingRoot,.sg-root) .sg-lv-tile.is-pvw .sg-lv-tally { color:var(--amber); }
+:is(#signingRoot,.sg-root) .sg-lv-nm-btn {
+  flex:none; min-width:20px; height:18px; padding:0 4px; border:1px solid var(--n800); border-radius:3px; background:var(--panel);
+  color:var(--n400); font-size:10px; line-height:16px; cursor:pointer;
+}
+:is(#signingRoot,.sg-root) .sg-lv-nm-btn:is(:hover,:focus-visible) { color:var(--n100); border-color:var(--n700); outline:0; }
+:is(#signingRoot,.sg-root) .sg-lv-nm-btn[aria-disabled="true"] { opacity:.45; cursor:default; }
+:is(#signingRoot,.sg-root) .sg-lv-scenes .sg-lv-note { display:flex; flex-wrap:wrap; gap:4px 8px; padding:5px 8px 7px; color:var(--n600); font-size:10.5px; line-height:1.4; }
+:is(#signingRoot,.sg-root) .sg-lv-scenes .sg-lv-note .sg-lv-count { color:var(--n500); font-weight:400; }
+:is(#signingRoot,.sg-root) .sg-lv-scenes .sg-lv-note .sg-lv-count.is-warn { color:var(--amber); }
+/* T-fader column: TAKE fills it and sweeps down through the transition, like a T-bar */
+:is(#signingRoot,.sg-root) .sg-lv-fader { display:flex; flex-direction:column; align-items:stretch; gap:6px; padding:8px 8px 10px; }
+:is(#signingRoot,.sg-root) .sg-lv-fader .sg-lv-take-btn.btn { flex:1 1 auto; height:auto; min-height:72px; }
+:is(#signingRoot,.sg-root) .sg-lv-fader .sg-lv-take-sweep { inset:0 0 auto 0; width:100%; height:100%; transform:scaleY(0); transform-origin:center top; }
+:is(#signingRoot,.sg-root) .sg-lv-fader .sg-lv-take-btn.is-fading .sg-lv-take-sweep { animation:sg-lv-sweep-down var(--sg-lv-fade,.8s) linear forwards; }
+@keyframes sg-lv-sweep-down { from { transform:scaleY(0); } to { transform:scaleY(1); } }
+/* Transitions dock (Broadcast's Transitions: Studio Mode, the transition and its time, the key) */
+:is(#signingRoot,.sg-root) .sg-lv-transitions { display:flex; align-items:center; flex-wrap:wrap; gap:8px 10px; padding:6px 10px; overflow:auto; }
+/* Sources dock: the compose module's list (openlive-signing-compose.css .sg-cmp-dock) fills it */
+:is(#signingRoot,.sg-root) .sg-lv-sources { display:flex; flex-direction:column; height:100%; min-height:0; overflow:hidden; }
+:is(#signingRoot,.sg-root) .sg-lv-sources > .sg-row-hint { padding:8px; }
+:is(#signingRoot,.sg-root) .sg-lv-studio.btn {
+  height:28px; padding:0 16px; border:1px solid var(--color-accent); background:color-mix(in srgb,var(--color-accent) 16%,var(--inset));
+  color:var(--n100); font-size:11px; cursor:default;
+}
+:is(#signingRoot,.sg-root) .sg-lv-transitions .sg-lv-take-group { flex-direction:row; align-items:center; gap:6px; }
+:is(#signingRoot,.sg-root) .sg-lv-tr-label { color:var(--n500); font-size:10.5px; }
+:is(#signingRoot,.sg-root) .sg-lv-transitions .sg-lv-trans { width:auto; }
+:is(#signingRoot,.sg-root) .sg-lv-transitions .sg-lv-trans .sg-seg-btn { min-width:46px; }
+:is(#signingRoot,.sg-root) .sg-lv-take2.btn { height:28px; min-width:96px; padding:0 18px; font-size:11px; font-weight:600; }
+:is(#signingRoot,.sg-root) .sg-lv-take2.btn.on { border-color:var(--color-accent); color:var(--n100); background:color-mix(in srgb,var(--color-accent) 24%,var(--inset)); }
+:is(#signingRoot,.sg-root) .sg-lv-take2.btn.is-idle { opacity:.55; cursor:default; }
+:is(#signingRoot,.sg-root) .sg-lv-transitions .sg-lv-keys { flex-direction:row; gap:4px; }
+:is(#signingRoot,.sg-root) .sg-lv-tr-status { display:flex; align-items:center; gap:8px; color:var(--n500); font-size:10.5px; }
+:is(#signingRoot,.sg-root) .sg-lv-tr-status .sg-lv-lookchip { display:inline-block; }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(#signingRoot,.sg-root) :is(.sg-lv-row,.sg-lv-go,.sg-lv-take-btn,.sg-lv-out,.sg-lv-foot-btn) { transition:none; }
+  :is(#signingRoot,.sg-root) .sg-lv-lamp[data-state="onair"] .sg-lv-lamp-dot { animation:none; }
+  :is(#signingRoot,.sg-root) .sg-lv-fader .sg-lv-take-btn.is-fading .sg-lv-take-sweep { animation-duration:.01s; }
+}

@@ -1,0 +1,82 @@
+/* SHOWAVE Sign - scene layers edited on the Show Preview (openlive-signing-sceneedit.js) */
+.sg-sx{position:absolute;z-index:3;outline:none;touch-action:none;-webkit-user-select:none;user-select:none}
+.sg-sx:focus-visible{box-shadow:inset 0 0 0 1px rgba(10,132,255,.55)}
+.sg-sx.is-dragging{cursor:grabbing!important}
+.sg-sx-hover,.sg-sx-sel,.sg-sx-empty{position:absolute;box-sizing:border-box;pointer-events:none;transform-origin:50% 50%}
+.sg-sx-hover{border:1px solid rgba(10,132,255,.85);box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.sg-sx-sel{border:1.5px solid #0A84FF;box-shadow:0 0 0 1px rgba(0,0,0,.45),inset 0 0 0 1px rgba(0,0,0,.25)}
+.sg-sx-sel.is-locked{border-style:dashed;border-color:#FF9F0A}
+.sg-sx-h{position:absolute;width:11px;height:11px;margin:-6px 0 0 -6px;background:#fff;border:1.5px solid #0A84FF;border-radius:2px;box-shadow:0 1px 3px rgba(0,0,0,.6);pointer-events:auto;box-sizing:border-box}
+.sg-sx-h-nw{left:0;top:0;cursor:nwse-resize}.sg-sx-h-n{left:50%;top:0;cursor:ns-resize}.sg-sx-h-ne{left:100%;top:0;cursor:nesw-resize}
+.sg-sx-h-e{left:100%;top:50%;cursor:ew-resize}.sg-sx-h-se{left:100%;top:100%;cursor:nwse-resize}.sg-sx-h-s{left:50%;top:100%;cursor:ns-resize}
+.sg-sx-h-sw{left:0;top:100%;cursor:nesw-resize}.sg-sx-h-w{left:0;top:50%;cursor:ew-resize}
+.sg-sx-rot{position:absolute;left:50%;top:-30px;width:13px;height:13px;margin-left:-7px;border-radius:50%;background:#0A84FF;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.6);pointer-events:auto;cursor:grab;box-sizing:border-box}
+.sg-sx-rot::after{content:"";position:absolute;left:50%;top:11px;width:1.5px;height:17px;margin-left:-.75px;background:#0A84FF}
+.sg-sx-sel.is-locked .sg-sx-h,.sg-sx-sel.is-locked .sg-sx-rot{display:none}
+.sg-sx-sel.is-line .sg-sx-h-n,.sg-sx-sel.is-line .sg-sx-h-s,.sg-sx-sel.is-line .sg-sx-h-nw,.sg-sx-sel.is-line .sg-sx-h-ne,.sg-sx-sel.is-line .sg-sx-h-sw,.sg-sx-sel.is-line .sg-sx-h-se{display:none}
+.sg-sx-sel.is-small .sg-sx-h-n,.sg-sx-sel.is-small .sg-sx-h-s,.sg-sx-sel.is-small .sg-sx-h-e,.sg-sx-sel.is-small .sg-sx-h-w{display:none}
+.sg-sx-tag{position:absolute;pointer-events:none;padding:2px 7px;border-radius:5px;background:#0A84FF;color:#fff;font:600 11px/16px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.45);font-variant-numeric:tabular-nums}
+.sg-sx-guides{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.sg-sx-guide{position:absolute;background:#FF2D78;box-shadow:0 0 0 .5px rgba(0,0,0,.3)}
+.sg-sx-guide.is-x{top:0;bottom:0;width:1px}
+.sg-sx-guide.is-y{left:0;right:0;height:1px}
+.sg-sx-empties{position:absolute;inset:0;pointer-events:none}
+.sg-sx-empty{border:1.5px dashed rgba(255,255,255,.55);background:rgba(255,255,255,.04);display:grid;place-items:center;overflow:hidden}
+.sg-sx-empty span{padding:3px 8px;border-radius:5px;background:rgba(0,0,0,.55);color:#E7E8EB;font:600 11px/1.3 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;white-space:nowrap}
+.sg-sx-text{position:absolute;z-index:4;box-sizing:border-box;margin:0;padding:4px 6px;border:1.5px solid #0A84FF;border-radius:3px;background:rgba(0,0,0,.6);font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-weight:700;line-height:1.18;resize:none;outline:none;transform-origin:50% 50%}
+.sg-sx:not(.has-scene){pointer-events:none}
+/* Add › Image… popover */
+.sg-sxp-head{padding:10px 12px 6px;font:600 13px/1.3 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:var(--sg-text,#E7E8EB)}
+.sg-sxp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-height:300px;overflow:auto;padding:4px 12px 10px}
+.sg-sxp-tile{display:flex;flex-direction:column;gap:4px;padding:4px;border:1px solid rgba(255,255,255,.1);border-radius:6px;background:rgba(255,255,255,.04);color:inherit;cursor:pointer;text-align:left;min-width:0}
+.sg-sxp-tile:hover{border-color:rgba(10,132,255,.7);background:rgba(10,132,255,.12)}
+.sg-sxp-tile.is-selected{border-color:#0A84FF;box-shadow:0 0 0 1px #0A84FF}
+.sg-sxp-tile img{width:100%;aspect-ratio:16/10;object-fit:contain;background:#0B0D10;border-radius:3px}
+.sg-sxp-tile span{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--sg-text-2,#A2A3A5)}
+.sg-sxp-none{padding:8px 12px 12px;font-size:12px;color:var(--sg-text-2,#A2A3A5);line-height:1.4}
+.sg-sxp-foot{display:flex;justify-content:flex-end;padding:8px 12px 12px;border-top:1px solid rgba(255,255,255,.08)}
+/* Inspector › Show › Sources */
+.sg-sl-adds{display:flex;flex-wrap:wrap;gap:6px;padding:4px 12px 8px}
+.sg-sl-list{display:flex;flex-direction:column;gap:2px;margin:0 8px 8px;padding:4px;border:1px solid rgba(255,255,255,.08);border-radius:6px;background:rgba(0,0,0,.18)}
+.sg-sl-empty{padding:10px 8px;font-size:12px;line-height:1.45;color:var(--sg-text-2,#A2A3A5)}
+.sg-sl-row{display:flex;align-items:center;gap:8px;min-height:32px;padding:3px 4px 3px 6px;border-radius:5px;cursor:pointer;outline:none}
+.sg-sl-row:hover{background:rgba(255,255,255,.05)}
+.sg-sl-row:focus-visible{box-shadow:inset 0 0 0 1.5px #0A84FF}
+.sg-sl-row.is-selected{background:rgba(10,132,255,.22);box-shadow:inset 0 0 0 1px rgba(10,132,255,.6)}
+.sg-sl-row.is-hidden .sg-sl-name,.sg-sl-row.is-hidden .sg-sl-thumb{opacity:.45}
+.sg-sl-thumb{flex:none;display:grid;place-items:center;width:34px;height:22px;border-radius:3px;background:#0B0D10;overflow:hidden;color:#A2A3A5}
+.sg-sl-thumb img{width:100%;height:100%;object-fit:contain}
+.sg-sl-swatch{display:block;width:22px;height:14px;border:1.5px solid;border-radius:2px;box-sizing:border-box}
+.sg-sl-swatch.is-round{border-radius:50%}
+.sg-sl-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
+.sg-sl-meta{flex:none;font-size:11px;color:var(--sg-text-2,#A2A3A5)}
+.sg-sl-tool{opacity:.55}
+.sg-sl-row:hover .sg-sl-tool,.sg-sl-tool.is-on,.sg-sl-row.is-hidden .sg-sl-tool:first-of-type{opacity:1}
+.sg-sl-acts{flex-wrap:wrap;gap:4px}
+/* Scenes panel › Design */
+.sg-dz-head{display:flex;flex-direction:column;gap:3px;padding:12px 14px 4px}
+.sg-dz-head strong{font:600 14px/1.25 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
+.sg-dz-head span{font-size:12px;line-height:1.4;color:var(--sg-text-2,#A2A3A5)}
+.sg-dz-label{padding:10px 14px 5px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--sg-text-2,#A2A3A5)}
+.sg-dz-pals{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;padding:0 14px}
+.sg-dz-pal{display:flex;align-items:center;gap:8px;padding:7px 8px;border:1px solid rgba(255,255,255,.1);border-radius:6px;background:rgba(255,255,255,.03);color:inherit;cursor:pointer;text-align:left}
+.sg-dz-pal:hover{border-color:rgba(10,132,255,.6)}
+.sg-dz-pal[aria-pressed="true"]{border-color:#0A84FF;background:rgba(10,132,255,.16);box-shadow:inset 0 0 0 1px #0A84FF}
+.sg-dz-dots{display:flex}
+.sg-dz-dots i{display:block;width:14px;height:14px;margin-right:-4px;border-radius:50%;box-shadow:0 0 0 1.5px rgba(0,0,0,.6)}
+.sg-dz-pal-name{font-size:12.5px;font-weight:600;margin-left:4px}
+.sg-dz-row{padding:0 14px}
+.sg-dz-row select,.sg-dz-row .sg-select{width:100%}
+.sg-dz-scenes{display:flex;flex-direction:column;gap:6px;padding:0 14px}
+.sg-dz-note{margin:12px 14px 0;font-size:12px;line-height:1.45;color:var(--sg-text-2,#A2A3A5)}
+.sg-dz-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 14px 14px;margin-top:12px;border-top:1px solid rgba(255,255,255,.08)}
+.sg-dz-designs{display:flex;flex-direction:column;gap:6px;padding:0 14px}
+.sg-dz-design{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid rgba(255,255,255,.1);border-radius:6px;background:rgba(255,255,255,.03);color:inherit;cursor:pointer;text-align:left}
+.sg-dz-design strong{font-size:12.5px;font-weight:600}
+.sg-dz-design span{font-size:11.5px;line-height:1.35;color:var(--sg-text-2,#A2A3A5)}
+.sg-dz-design:hover{border-color:rgba(10,132,255,.6)}
+.sg-dz-design[aria-pressed="true"]{border-color:#0A84FF;background:rgba(10,132,255,.16);box-shadow:inset 0 0 0 1px #0A84FF}
+.sg-dz-hold[hidden]{display:none}
+/* The Design key in the Scenes dock head, sized like the + New key beside it. */
+:is(#signingRoot,.sg-root) .sg-lv-design.btn { height:22px; padding:0 8px; gap:4px; }
+:is(#signingRoot,.sg-root) .sg-lv-design .sg-icon { width:14px; height:14px; }

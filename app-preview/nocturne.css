@@ -16,7 +16,14 @@
    This also retires the Resolume visual identity the interface study carried,
    which FOUNDATION-DECISION.md flags as trade-dress risk.
    =========================================================================== */
-500;600&display=swap');
+/* Inter is bundled with SHOWAVE (assets/fonts, SIL Open Font License 1.1) and
+   loads from this computer. It used to be imported from fonts.googleapis.com,
+   and a stylesheet import holds a window's first paint until it answers: on a
+   stalled connection every SHOWAVE window stayed hidden for about 20 seconds.
+   The bundled files are the Latin subset; other scripts use the next font. */
+@font-face{font-family:'Inter';font-style:normal;font-weight:400;font-display:swap;src:url('assets/fonts/inter-400.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:500;font-display:swap;src:url('assets/fonts/inter-500.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:600;font-display:swap;src:url('assets/fonts/inter-600.woff2') format('woff2')}
 
 :root{
   /* ---- Nocturne tokens, verbatim ---- */

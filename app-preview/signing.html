@@ -1,0 +1,91 @@
+<!DOCTYPE html><html lang="en"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 'unsafe-inline'; img-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'self'; form-action 'none'"><script src="demo-guard.js?v=release-24"></script><script src="demo-data.js?v=release-24"></script><link rel="stylesheet" href="demo-boundary.css?v=release-24">
+<script src="openlive-session-policy.js?v=session-only-1"></script>
+<script src="openlive-control-icons.js?v=vector-2"></script>
+<link rel="stylesheet" href="openlive-icon-polish.css?v=vector-2">
+<script src="openlive-icon-polish.js?v=vector-2"></script>
+<meta charset="utf-8"><title>SHOWAVE Sign</title>
+<link rel="icon" type="image/svg+xml" href="assets/brand/showave-prism-wolf-small.svg">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="showave-brand.js"></script>
+<script src="openlive-interface-typography.js?v=interface-fonts-1"></script>
+<script src="openlive-appearance.js?v=interface-fonts-1"></script>
+<link rel="stylesheet" href="arena.css"><link rel="stylesheet" href="nocturne.css"><link rel="stylesheet" href="windows.css">
+<link rel="stylesheet" href="openlive-appearance.css?v=interface-fonts-1">
+<link rel="stylesheet" href="openlive-signing.css?v=1">
+<link rel="stylesheet" href="openlive-signing-canvas.css?v=1">
+<link rel="stylesheet" href="openlive-signing-library.css?v=1">
+<link rel="stylesheet" href="openlive-signing-scenes.css?v=1">
+<link rel="stylesheet" href="openlive-signing-inspector.css?v=1">
+<link rel="stylesheet" href="openlive-signing-gallery.css?v=templates-1">
+<link rel="stylesheet" href="openlive-signing-live.css?v=show-1">
+<link rel="stylesheet" href="openlive-signing-screens.css?v=1">
+<link rel="stylesheet" href="openlive-signing-compose.css?v=compose-1">
+<link rel="stylesheet" href="openlive-signing-sceneedit.css?v=1">
+<link rel="stylesheet" href="openlive-signing-bcstudio.css?v=1">
+</head>
+<body>
+<!-- SHOWAVE Signing workspace. The core (openlive-signing-studio.js) builds the chrome and mounts each module into
+     its region: library, document, scenes, programme, inspector (STUDIO-API.md). Only #signingRoot, #menubar and
+     #menus carry ids; everything else uses classes and data- attributes because areas can be duplicated. -->
+<div id="signingRoot" class="sg-root" data-channel="live" data-status="offline" data-sg-on-air="false" data-project="none">
+  <header id="menubar">
+    <div class="showave-brand-lockup--nav" data-showave-brand="signing"></div>
+    <nav id="menus" role="menubar" aria-label="SHOWAVE Sign menus">
+      <button type="button" class="menu-top" data-sg-menu="file" role="menuitem" aria-haspopup="menu" aria-expanded="false">File</button>
+      <button type="button" class="menu-top" data-sg-menu="edit" role="menuitem" aria-haspopup="menu" aria-expanded="false">Edit</button>
+      <button type="button" class="menu-top" data-sg-menu="view" role="menuitem" aria-haspopup="menu" aria-expanded="false">View</button>
+      <button type="button" class="menu-top" data-sg-menu="insert" role="menuitem" aria-haspopup="menu" aria-expanded="false">Insert</button>
+      <button type="button" class="menu-top" data-sg-menu="arrange" role="menuitem" aria-haspopup="menu" aria-expanded="false">Arrange</button>
+      <button type="button" class="menu-top" data-sg-menu="show" role="menuitem" aria-haspopup="menu" aria-expanded="false">Show</button>
+    </nav>
+    <div class="mb-right"></div>
+  </header>
+
+  <div class="sg-toolbar" role="toolbar" aria-label="Sign tools"></div>
+
+  <main class="sg-main">
+    <section class="sg-region" data-sg-region="library" aria-label="Library"></section>
+    <section class="sg-region" data-sg-region="document" aria-label="Document"></section>
+    <section class="sg-region" data-sg-region="scenes" aria-label="Scenes"></section>
+    <section class="sg-region" data-sg-region="programme" aria-label="Programme"></section>
+    <section class="sg-region" data-sg-region="inspector" aria-label="Inspector"></section>
+  </main>
+
+  <footer class="statusline sg-status" aria-label="Status"></footer>
+  <div class="sg-live-region" role="status" aria-live="polite"></div>
+</div>
+
+<script src="openlive-qrcode.js"></script>
+<script src="vendor/fflate/fflate.min.js?v=0.8.2"></script>
+<script src="openlive-powerpoint-player.js?v=independent-1"></script>
+<script src="openlive-documents.js"></script>
+<script src="openlive-signing-engine.js?v=1"></script>
+<script src="openlive-signing-pad.js?v=1"></script>
+<script src="openlive-signing-programme.js?v=1"></script>
+<script src="openlive-signing-export.js?v=1"></script>
+<script src="openlive-signing-studio.js?v=templates-1"></script>
+<script src="openlive-signing-ownstudio.js?v=1"></script>
+<script src="openlive-signing-canvas.js?v=templates-1"></script>
+<script src="openlive-signing-library.js?v=templates-1"></script>
+<script src="openlive-signing-scenes.js?v=show-1"></script>
+<script src="openlive-signing-inspector.js?v=templates-1"></script>
+<script src="openlive-signing-gallery.js?v=templates-1"></script>
+<script src="openlive-source-mapping.js?v=1"></script>
+<script src="openlive-signing-compose.js?v=compose-1"></script>
+<script src="openlive-signing-sceneedit.js?v=1"></script>
+<script src="openlive-signing-designs.js?v=1"></script>
+<script src="showave-scene-grid.js?v=1"></script>
+<script src="openlive-signing-screens.js?v=1"></script>
+<script src="openlive-signing-screens-ui.js?v=1"></script>
+<script src="openlive-signing-live.js?v=show-1"></script>
+<script src="openlive-signing-bcstudio.js?v=1"></script>
+<script src="openlive-signing-console.js?v=1"></script>
+<link rel="stylesheet" href="openlive-areas.css">
+<link rel="stylesheet" href="openlive-phone-mirror.css">
+<link rel="stylesheet" href="openlive-tool-areas.css">
+<link rel="stylesheet" href="openlive-depth-polish.css?v=depth-2">
+<script src="openlive-phone-mirror.js"></script>
+<script src="openlive-areas.js"></script>
+<script src="openlive-tool-areas.js"></script>
+</body>
+</html>

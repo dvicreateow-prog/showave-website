@@ -2,17 +2,18 @@
  * resized once and saved as a Blob, never as paths or part of a Show file. */
 (function installSplashCover(global) {
   'use strict';
-  if (global.OpenLiveSplashCover) return;
+  if (global.OpenLiveSplashCover && global.OpenLiveWorkspaceBranding && global.OpenLiveWorkspaceLogo) return;
 
-  const DEFAULT_URLS = Object.freeze([
-    'assets/brand/showave-splash-default-1.jpg',
-    'assets/brand/showave-splash-default-2.jpg'
-  ]);
-  const DEFAULT_URL = DEFAULT_URLS[0];
-  const DEFAULT_ARTWORK = 'SHOWAVE default images';
-  const DB_NAME = 'showave-splash-cover-v1';
+  function createCoverStore(options) {
+  const DEFAULT_URLS = Object.freeze(options.defaultUrls.slice());
+  const DEFAULT_URL = DEFAULT_URLS[0] || '';
+  const DEFAULT_ARTWORK = options.defaultArtwork;
+  const DB_NAME = options.databaseName;
+  const FIT = options.fit === 'contain' ? 'contain' : 'cover';
+  /* Each store owns its drafts, queues, URLs, and subscribers. Workspace
+   * artwork uses IndexedDB on desktop too, independently of Home's native store. */
   const STORE = 'preferences';
-  const KEY = 'cover';
+  const KEY = options.key || 'cover';
   const MAX_INPUT_BYTES = 25 * 1024 * 1024;
   const MAX_INPUT_PIXELS = 40 * 1000 * 1000;
   const MAX_INPUT_EDGE = 16384;
@@ -39,6 +40,7 @@
   }
 
   function nativeCover() {
+    if (!options.useNative) return null;
     const desktop = global.OpenLiveDesktop;
     if (!desktop || !desktop.splashCover) return null;
     const service = desktop.splashCover;
@@ -237,6 +239,7 @@
   }
   async function prepareAnimation(draft, transform, options) {
     const signal = options && options.signal, data = draftData(draft);
+    const ratio = aspectRatio(options);
     if (typeof global.ImageDecoder !== 'function' || typeof global.CompressionStream !== 'function')
       throw imageError('Animated covers need a newer browser. Your current cover has not changed.');
     const encoded = new Uint8Array(await data.animation.arrayBuffer()); checkAbort(signal);
@@ -247,10 +250,10 @@
       const track = decoder.tracks.selectedTrack;
       animationBudget({ ...data.animationInfo, animationFrames: track.frameCount });
       if (!track.frameCount) throw imageError('This animation has no readable frames.');
-      const naturalWidth = Math.min(800, data.width, Math.floor(Math.sqrt(MAX_ENCODE_PIXELS / track.frameCount))), widths = [...new Set([naturalWidth, 640, 480, 400, 320, 240, 160].filter(width => width <= naturalWidth))];
+      const naturalWidth = Math.max(1, Math.min(800, data.width, Math.floor(MAX_EDGE * ratio), Math.floor(Math.sqrt(MAX_ENCODE_PIXELS / track.frameCount * Math.min(1, ratio))))), widths = [...new Set([naturalWidth, 640, 480, 400, 320, 240, 160].filter(width => width <= naturalWidth))];
       let processedPixels = 0;
       for (const width of widths) {
-        canvas.width = width; canvas.height = Math.max(1, Math.round(width / 2));
+        canvas.width = width; canvas.height = Math.max(1, Math.round(width / ratio));
         const header = new Uint8Array(13), headerView = new DataView(header.buffer);
         headerView.setUint32(0, canvas.width); headerView.setUint32(4, canvas.height); header[8] = 8; header[9] = 6;
         const control = new Uint8Array(8), controlView = new DataView(control.buffer);
@@ -316,6 +319,54 @@
     return databasePromise;
   }
 
+  async function readKey(db, key) {
+    return new Promise((resolve, reject) => {
+      let tx;
+      try {
+        tx = db.transaction(STORE, 'readonly');
+        const request = tx.objectStore(STORE).get(key); let value;
+        request.onsuccess = () => { value = request.result; };
+        tx.oncomplete = () => resolve(value);
+        tx.onerror = tx.onabort = () => reject(imageError('The saved artwork could not be read.'));
+      } catch (_) { reject(imageError('The saved artwork could not be read.')); }
+    });
+  }
+
+  async function readLegacyArtwork() {
+    const db = await new Promise((resolve, reject) => {
+      let settled = false;
+      const request = global.indexedDB.open(options.legacyDatabaseName, 1);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE);
+      };
+      request.onsuccess = () => { if (settled) request.result.close(); else { settled = true; resolve(request.result); } };
+      request.onerror = request.onblocked = () => { settled = true; reject(imageError('Your previous workspace artwork could not be read. It has been kept unchanged.')); };
+    });
+    try { return await readKey(db, 'cover'); } finally { db.close(); }
+  }
+
+  async function readWorkspaceArtwork(db) {
+    const current = await readKey(db, KEY);
+    if (current !== undefined) return current; // null is an explicit saved default.
+    const legacy = await readLegacyArtwork(); // A failed read must never become a default.
+    return new Promise((resolve, reject) => {
+      let tx, result;
+      const fail = () => reject(imageError('Your workspace artwork could not be migrated. The original has been kept unchanged.'));
+      try {
+        tx = db.transaction(STORE, 'readwrite');
+        const store = tx.objectStore(STORE), request = store.get(KEY);
+        request.onsuccess = () => {
+          result = request.result;
+          if (result !== undefined) return;
+          result = legacy === undefined ? null : legacy;
+          try { store.put(result, KEY); } catch (_) { tx.abort(); }
+        };
+        tx.oncomplete = () => resolve(result);
+        tx.onerror = tx.onabort = fail;
+      } catch (_) { try { tx?.abort(); } catch (_) {} fail(); }
+    });
+  }
+
   async function read() {
     const native = nativeCover();
     if (native) {
@@ -327,6 +378,7 @@
         blob: new global.Blob([record.bytes], { type: record.type }) };
     }
     const db = await database();
+    if (options.legacyDatabaseName) return readWorkspaceArtwork(db);
     return new Promise((resolve, reject) => {
       let transaction;
       try {
@@ -355,6 +407,7 @@
       try {
         transaction = db.transaction(STORE, 'readwrite');
         if (record) transaction.objectStore(STORE).put(record, KEY);
+        else if (options.legacyDatabaseName) transaction.objectStore(STORE).put(null, KEY);
         else transaction.objectStore(STORE).delete(KEY);
         transaction.oncomplete = () => resolve();
         transaction.onerror = transaction.onabort = failed;
@@ -424,7 +477,7 @@
     const swapped = pose.rotation === 90 || pose.rotation === 270;
     const rotatedWidth = swapped ? data.height : data.width;
     const rotatedHeight = swapped ? data.width : data.height;
-    const scale = Math.max(width / rotatedWidth, height / rotatedHeight) * pose.zoom;
+    const scale = (FIT === 'contain' ? Math.min(width / rotatedWidth, height / rotatedHeight) : Math.max(width / rotatedWidth, height / rotatedHeight)) * pose.zoom;
     const scaledWidth = rotatedWidth * scale;
     const scaledHeight = rotatedHeight * scale;
     const left = (width - scaledWidth) * pose.x;
@@ -495,23 +548,32 @@
     }
   }
 
+  function aspectRatio(options) {
+    const ratio = options && options.aspectRatio !== undefined ? Number(options.aspectRatio) : 2;
+    if (!Number.isFinite(ratio) || ratio < 0.25 || ratio > 40)
+      throw imageError('Choose an image aspect ratio from 0.25 to 40.');
+    return ratio;
+  }
+
   async function prepareDraft(draft, transform, options) {
     const signal = options && options.signal;
     checkAbort(signal);
+    const ratio = aspectRatio(options);
     const data = draftData(draft);
     if (data.animation) return prepareAnimation(draft, transform || {}, options);
+    const crop = !!transform || !!(options && options.aspectRatio !== undefined);
     const canvas = global.document.createElement('canvas');
-    canvas.width = transform ? MAX_EDGE : data.width;
-    canvas.height = transform ? MAX_EDGE / 2 : data.height;
+    canvas.width = crop ? Math.max(1, Math.round(MAX_EDGE * Math.min(1, ratio))) : data.width;
+    canvas.height = crop ? Math.max(1, Math.round(MAX_EDGE / Math.max(1, ratio))) : data.height;
     try {
-      if (transform) drawDraft(draft, canvas, transform);
+      if (crop) drawDraft(draft, canvas, transform || {});
       else {
         const context = canvas.getContext('2d');
         if (!context) throw imageError('The cover image could not be prepared. Please try again.');
         context.drawImage(data.image, 0, 0, canvas.width, canvas.height);
       }
       const blob = await new Promise((resolve, reject) => {
-        canvas.toBlob(result => result ? resolve(result) : reject(imageError('The cover image could not be prepared.')), 'image/webp', 0.88);
+        canvas.toBlob(result => result ? resolve(result) : reject(imageError('The cover image could not be prepared.')), FIT === 'contain' ? 'image/png' : 'image/webp', 0.88);
       });
       checkAbort(signal);
       draftData(draft);
@@ -531,6 +593,21 @@
       await write(record);
     } catch (error) { global.URL.revokeObjectURL(url); if (posterURL) global.URL.revokeObjectURL(posterURL); throw error; }
     return apply(record, url, posterURL);
+  }
+
+  async function reloadRecord() {
+    const record = await read();
+    if (record == null) return apply(null);
+    if (record.schema !== 1 || !(record.blob instanceof global.Blob) || !TYPES.has(record.blob.type) ||
+        !record.blob.size || record.blob.size > MAX_STORED_BYTES || !Number.isInteger(record.width) || !Number.isInteger(record.height) ||
+        record.width < 1 || record.height < 1 || record.width > MAX_EDGE || record.height > MAX_EDGE)
+      throw imageError('The saved artwork could not be read.');
+    const info = rasterInfo(await record.blob.arrayBuffer());
+    if (info.width !== record.width || info.height !== record.height) throw imageError('The saved artwork dimensions are invalid.');
+    const bitmap = await decode(record.blob);
+    if (typeof bitmap.close === 'function') bitmap.close();
+    const poster = await animatedPoster(record);
+    return apply(record, global.URL.createObjectURL(record.blob), poster ? global.URL.createObjectURL(poster) : null);
   }
 
   function load() {
@@ -562,10 +639,11 @@
     return result;
   }
 
-  global.OpenLiveSplashCover = Object.freeze({
+  const service = Object.freeze({
     defaultUrls: DEFAULT_URLS,
     defaultArtwork: DEFAULT_ARTWORK,
     load,
+    reload: () => enqueue(async () => { await load(); return reloadRecord(); }),
     get: () => state,
     openDraft,
     drawDraft,
@@ -602,4 +680,28 @@
     if (currentURL) global.URL.revokeObjectURL(currentURL);
     if (currentPosterURL) global.URL.revokeObjectURL(currentPosterURL);
   }, { once: true });
+  return service;
+  }
+
+  if (!global.OpenLiveSplashCover) global.OpenLiveSplashCover = createCoverStore({
+    databaseName: 'showave-splash-cover-v1',
+    defaultUrls: ['assets/brand/showave-splash-default-1.jpg', 'assets/brand/showave-splash-default-2.jpg'],
+    defaultArtwork: 'SHOWAVE default images',
+    useNative: true
+  });
+  if (!global.OpenLiveWorkspaceBranding) global.OpenLiveWorkspaceBranding = createCoverStore({
+    databaseName: 'showave-workspace-layout-v1',
+    legacyDatabaseName: 'showave-workspace-branding-v1', key: 'background',
+    defaultUrls: [],
+    defaultArtwork: 'Workspace branding',
+    useNative: false
+  });
+  if (!global.OpenLiveWorkspaceLogo) global.OpenLiveWorkspaceLogo = createCoverStore({
+    databaseName: 'showave-workspace-layout-v1',
+    legacyDatabaseName: 'showave-workspace-logo-v1', key: 'logo',
+    defaultUrls: ['assets/brand/showave-mark.svg'],
+    defaultArtwork: 'SHOWAVE logo',
+    useNative: false,
+    fit: 'contain'
+  });
 })(window);

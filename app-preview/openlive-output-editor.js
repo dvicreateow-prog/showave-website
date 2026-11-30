@@ -527,6 +527,11 @@ function mount(host, options) {
   E.position.setAttribute('role', 'group');
   E.position.setAttribute('aria-label', 'Selection position and size');
   E.positionName = mk('span', 'oo-position-name', E.position);
+  E.positionName.style.cursor = 'pointer';
+  E.positionName.addEventListener('dblclick', e => {
+    e.stopPropagation();
+    if (ST.sel.length === 1) renameInTree('slice', ST.sel[0]);
+  });
   E.positionFields = {};
   for (const [key, label, name] of [['cx','X','Centre X'], ['cy','Y','Centre Y'],
       ['w','W','Selection width'], ['h','H','Selection height'], ['rot','°','Selection rotation']]) {
@@ -555,6 +560,17 @@ function mount(host, options) {
   positionButton('Centre horizontally in stage', '<path d="M12 2v20M4 6h16v4H4zM7 14h10v4H7z"/>', () => alignSelection('x'));
   positionButton('Centre vertically in stage', '<path d="M2 12h20M6 4v16h4V4zM14 7v10h4V7z"/>', () => alignSelection('y'));
   E.resetRotation = positionButton('Reset selection rotation', '<path d="M4 10a8 8 0 1 1 1 8M4 4v6h6"/>', () => setSelectionFrame({rot:0}, 'reset rotation'));
+  E.autoFitSlice = positionButton('Auto-fit slice to stage resolution', '<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M8 8l-5-5m13 5l5-5M8 16l-5 5m13-5l5 5"/>', () => {
+    if (ST.drag || !selectedForStage(ST.stage).length) return;
+    const size = ST.stage === 'input' ? compSize() : devSize(curScreen());
+    if (!(size.width > 0 && size.height > 0)) return;
+    setSelectionFrame({cx:size.width/2,cy:size.height/2,w:size.width,h:size.height,rot:0}, 'auto-fit slice');
+    fitAll();
+  });
+  E.autoFitSlice.title = 'Auto-fit slice: fill the active Show or output resolution, centre selection and reset rotation. Undo restores the previous size.';
+  E.autoFitView = positionButton('Auto-fit viewport', '<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><rect x="8" y="8" width="8" height="8"/>', fitAll);
+  E.autoFitView.title = 'Auto-fit viewport: show the full active Show or output frame without resizing slices.';
+  E.fit.title = 'Fit viewport to the active Show or output resolution';
   E.panes = mk('div', 'oo-panes', E.split);
   E.side = mk('div', 'ao-side', E.main);
 
@@ -622,7 +638,44 @@ function mount(host, options) {
     return r;
   }
   renderer = makeRenderer();
-  const hasGL = () => !!(renderer && renderer.gl);
+  /* A driver reset invalidates every GL object. Allow the browser to restore
+     the context, then rebuild only GPU resources from the retained setup. The
+     routes, selection and output consumers belong to the host and stay live. */
+  let gpuContextLost = false;
+  const hasGL = () => !!(!gpuContextLost && renderer && renderer.gl &&
+    (typeof renderer.gl.isContextLost !== 'function' || !renderer.gl.isContextLost()));
+  function invalidateGpuFrames() {
+    frames.clear(); rendering.clear();
+    testStamp = -1; lastFrameStampAt = -Infinity;
+  }
+  function onGpuContextLost(event) {
+    event.preventDefault();
+    if (ST.destroyed) return;
+    gpuContextLost = true;
+    glReason = 'Graphics device reset — waiting for GPU recovery';
+    invalidateGpuFrames();
+    hint(glReason, true);
+    emit('renderer-state', { state: 'lost', reason: glReason });
+  }
+  function onGpuContextRestored() {
+    if (ST.destroyed) return;
+    /* Restored WebGL contexts have no valid shaders, textures or buffers from
+       before the loss. Reusing the old renderer would silently draw nothing. */
+    try { if (renderer && renderer.dispose) renderer.dispose(); } catch (e) {}
+    renderer = null; gpuContextLost = false;
+    try {
+      renderer = makeRenderer();
+      if (renderer && renderer.setSetup) renderer.setSetup(setup());
+    } catch (e) {
+      glReason = 'GPU recovery failed: ' + String(e && e.message || e);
+    }
+    invalidateGpuFrames();
+    const ready = hasGL();
+    hint(ready ? 'Graphics device recovered' : (glReason || 'GPU recovery failed'), !ready);
+    emit('renderer-state', { state: ready ? 'ready' : 'unavailable', reason: ready ? null : glReason });
+  }
+  glCanvas.addEventListener('webglcontextlost', onGpuContextLost);
+  glCanvas.addEventListener('webglcontextrestored', onGpuContextRestored);
 
   /* =======================================================================
      model access
@@ -858,32 +911,36 @@ function mount(host, options) {
     ST.redo.length = 0;
     paintFoot();
   }
-  function restore(xml) {
+  function restore(xml, gridHistory) {
     try { SC().deserialize(xml, setup()); } catch (e) { ST.lastError = String(e && e.message || e); return false; }
-    if (renderer && renderer.setSetup) renderer.setSetup(setup());
-    if (!screenById(ST.screenId)) ST.screenId = screens().length ? screens()[0].uniqueId : null;
-    ST.sel = ST.sel.filter(id => !!sliceById(id));
-    refresh();
-    screens().forEach(sc => emit('device', {
-      screenId: String(sc.uniqueId),
-      device: Object.assign({}, sc.outputDevice || {}),
-      source: 'history'
-    }));
-    return true;
+    const previousApplying=applyingSharedGrid;applyingSharedGrid=true;
+    try {
+      restoreSharedGridHistory(gridHistory);
+      if (renderer && renderer.setSetup) renderer.setSetup(setup());
+      if (!screenById(ST.screenId)) ST.screenId = screens().length ? screens()[0].uniqueId : null;
+      ST.sel = ST.sel.filter(id => !!sliceById(id));
+      refresh();
+      screens().forEach(sc => emit('device', {
+        screenId: String(sc.uniqueId),
+        device: Object.assign({}, sc.outputDevice || {}),
+        source: 'history'
+      }));
+      return true;
+    } finally {applyingSharedGrid=previousApplying;}
   }
   function undo() {
     if (!ST.undo.length) return hint('Nothing to undo', true);
     const cur = snapshot();
-    const e = ST.undo.pop();
-    if (restore(e.xml) && cur) ST.redo.push({ xml: cur, label: e.label });
+    const e = ST.undo.pop(),history=e.gridLocalRoutes?sharedGridHistoryState():{};
+    if (restore(e.xml,e) && cur) ST.redo.push({ xml: cur, label: e.label,...history });
     hint('Undo' + (e.label ? ': ' + e.label : ''));
     paintFoot();
   }
   function redo() {
     if (!ST.redo.length) return hint('Nothing to redo', true);
     const cur = snapshot();
-    const e = ST.redo.pop();
-    if (restore(e.xml) && cur) ST.undo.push({ xml: cur, label: e.label });
+    const e = ST.redo.pop(),history=e.gridLocalRoutes?sharedGridHistoryState():{};
+    if (restore(e.xml,e) && cur) ST.undo.push({ xml: cur, label: e.label,...history });
     hint('Redo' + (e.label ? ': ' + e.label : ''));
     paintFoot();
   }
@@ -1363,6 +1420,17 @@ function mount(host, options) {
     const dw = Math.round(w * dpr), dh = Math.round(h * dpr);
     if (p.cv.width !== dw || p.cv.height !== dh) { p.cv.width = dw; p.cv.height = dh; }
     p.cv.style.width = w + 'px'; p.cv.style.height = h + 'px';
+    /* Unwind any lingering saved state and wipe the full device-pixel surface
+       with the opaque stage background so GPU swap-chains never retain previous
+       slice outlines or handles outside the screen frame. */
+    for (let i = 0; i < 8; i++) p.ctx.restore();
+    p.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    p.ctx.globalCompositeOperation = 'source-over';
+    p.ctx.globalAlpha = 1;
+    p.ctx.setLineDash([]);
+    p.ctx.clearRect(0, 0, dw, dh);
+    p.ctx.fillStyle = '#0c0d14';
+    p.ctx.fillRect(0, 0, dw, dh);
     p.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     /* The stage fits a 1920-wide composition into a box a few hundred pixels
        across — better than 5:1 minification, and the readout says so ("17%").
@@ -1482,6 +1550,7 @@ function mount(host, options) {
     E.ratio.setAttribute('aria-pressed', String(ST.lockRatio));
     E.position.querySelectorAll('button').forEach(b => { b.disabled = !list.length; });
     E.resetRotation.disabled = list.length !== 1;
+    E.autoFitView.disabled = false;
   }
   function commitPosition(key, input) {
     if (ST.drag || input._selection !== positionSignature()) { input.value = positionValue(key); return; }
@@ -1513,7 +1582,7 @@ function mount(host, options) {
         AF.mul(AF.rot(-f.rot),AF.move(-f.cx,-f.cy)))));
       list.forEach(sl => applyAffine(sl,m,mode));
     }
-    refreshSide(); syncPositionBar();
+    refreshSide(); syncPositionBar();publishGridSelection();
   }
   function alignSelection(axis) {
     const list = selectedForStage(ST.stage), f = selectionFrame(ST.stage);
@@ -1562,6 +1631,32 @@ function mount(host, options) {
     }
     return { xs, ys };
   }
+  // Capture within 8 screen pixels; release at 13 to give alignment a gentle hold.
+  function snapResizePoint(d, point, targets, scale, enabled) {
+    if (!enabled) { d.resizeLatch = null; return point; }
+    const latch = d.resizeLatch || {}, next = {}, out = P(point.x, point.y);
+    for (const [axis, values] of [['x', targets.xs], ['y', targets.ys]]) {
+      const old = latch[axis];
+      let target = old != null && Math.abs(old-point[axis])*scale <= 13 ? old : null;
+      let distance = 8/scale;
+      if (target == null) for (const value of values) {
+        const delta = Math.abs(value-point[axis]);
+        if (delta < distance) { distance = delta; target = value; }
+      }
+      if (target != null) { next[axis] = target; out[axis] = target; }
+    }
+    d.resizeLatch = next;
+    return out;
+  }
+  function resizeGrip(sl, mode, index, side) {
+    const points = verts(sl, mode), a = points[index];
+    const b = points[(index+1)%4]; return side ? P((a.x+b.x)/2,(a.y+b.y)/2) : P(a.x,a.y);
+  }
+  function resizeGuides(d, point, scale) {
+    const latch = d.resizeLatch || {};
+    d.guides = {hitX: latch.x != null && Math.abs(point.x-latch.x)*scale < .5 ? latch.x : null,
+      hitY: latch.y != null && Math.abs(point.y-latch.y)*scale < .5 ? latch.y : null};
+  }
   function snapDelta(movingBox, targets, tol, led) {
     let dx = 0, dy = 0, bx = tol, by = tol, hitX = null, hitY = null;
     const mx = [movingBox.x0, (movingBox.x0 + movingBox.x1) / 2, movingBox.x1];
@@ -1595,6 +1690,8 @@ function mount(host, options) {
     const comp = compSize();
     const v = viewOf('input', comp.width, comp.height, size.w, size.h);
     ctx.clearRect(0, 0, size.w, size.h);
+    ctx.fillStyle = '#0c0d14';
+    ctx.fillRect(0, 0, size.w, size.h);
 
     /* 1. the live frame. What the manual states, and the only thing it states,
           is that this stage "shows a preview of your composition output". */
@@ -2075,6 +2172,8 @@ function mount(host, options) {
     const ctx = p.ctx;
     const sc = curScreen();
     ctx.clearRect(0, 0, size.w, size.h);
+    ctx.fillStyle = '#0c0d14';
+    ctx.fillRect(0, 0, size.w, size.h);
     if (!sc) {
       showMsg(p, 'No screen', 'The setup has no screens. Add one with the + menu at the foot of the tree.');
       return;
@@ -2489,13 +2588,35 @@ function mount(host, options) {
     ctx.stroke();
     ctx.restore();
   }
+  let checkerPatternCanvas = null;
   function checker(ctx, x, y, w, h) {
     const s = 12;
     ctx.save();
     ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
     ctx.fillStyle = '#15161f'; ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = '#1b1d28';
-    for (let j = 0; j * s < h; j++) for (let i = (j % 2); i * s < w; i += 2) ctx.fillRect(x + i * s, y + j * s, s, s);
+    if (!checkerPatternCanvas && typeof doc !== 'undefined' && doc.createElement) {
+      try {
+        const pc = doc.createElement('canvas');
+        pc.width = s * 2; pc.height = s * 2;
+        const pctx = pc.getContext('2d');
+        if (pctx) {
+          pctx.fillStyle = '#15161f'; pctx.fillRect(0, 0, s * 2, s * 2);
+          pctx.fillStyle = '#1b1d28';
+          pctx.fillRect(0, 0, s, s);
+          pctx.fillRect(s, s, s, s);
+          checkerPatternCanvas = pc;
+        }
+      } catch (e) {}
+    }
+    const pat = checkerPatternCanvas && ctx.createPattern ? ctx.createPattern(checkerPatternCanvas, 'repeat') : null;
+    if (pat) {
+      ctx.translate(x, y);
+      ctx.fillStyle = pat;
+      ctx.fillRect(0, 0, w, h);
+    } else {
+      ctx.fillStyle = '#1b1d28';
+      for (let j = 0; j * s < h; j++) for (let i = (j % 2); i * s < w; i += 2) ctx.fillRect(x + i * s, y + j * s, s, s);
+    }
     ctx.restore();
   }
   function drawLasso(ctx, mode) {
@@ -3036,7 +3157,10 @@ function mount(host, options) {
     }
 
     if (d.kind === 'selection-corner') {
-      scaleSelectionFromCorner(d, dmv, Object.assign({},mod,{shift:mod.shift || ST.lockRatio}));
+      const snapped = snapResizePoint(d, dmv, snapTargets(mode, curScreen(), d.ids), v.scale, ST.flags.snap && !mod.ctrl);
+      scaleSelectionFromCorner(d, snapped, Object.assign({},mod,{shift:mod.shift || ST.lockRatio}));
+      const b = selectionBounds(d.ids, mode);
+      if (b) resizeGuides(d, [P(b.x0,b.y0),P(b.x1,b.y0),P(b.x1,b.y1),P(b.x0,b.y1)][d.hit.index], v.scale);
       syncSide();
       return;
     }
@@ -3046,8 +3170,13 @@ function mount(host, options) {
       if (!sl) return;
       restoreSlice(sl, d.before[0], mode);
       if (ST.mode === 'points') { movePoint(sl, mode, d.hit.index, dmv, mod); syncSide(); return; }
-      scaleFromCorner(sl, mode, d.hit.index, dx, dy,
-        Object.assign({},mod,{shift:mod.shift || ST.lockRatio, side:d.kind === 'side'}));
+      const side = d.kind === 'side';
+      const grip = resizeGrip(sl, mode, d.hit.index, side);
+      const raw = P(grip.x+dx, grip.y+dy);
+      const snapped = snapResizePoint(d, raw, snapTargets(mode, curScreen(), d.ids), v.scale, ST.flags.snap && !mod.ctrl);
+      scaleFromCorner(sl, mode, d.hit.index, snapped.x-grip.x, snapped.y-grip.y,
+        Object.assign({},mod,{shift:mod.shift || ST.lockRatio, side}));
+      resizeGuides(d, resizeGrip(sl, mode, d.hit.index, side), v.scale);
       syncSide();
       return;
     }
@@ -3384,6 +3513,23 @@ function mount(host, options) {
   /* =======================================================================
      slice actions — the contextual menu, verbatim from Arena's own strings
      ======================================================================= */
+  // Allocate names within each screen without changing any user-defined labels.
+  function nextSliceName(sc, source) {
+    if(source){
+      const base=String(source.name||'Slice').trim().replace(/(?: copy)+$/i,'').replace(/\s+\d{3,}$/,'')||'Slice';
+      let n=0;for(const item of slicesOf(sc)){const name=String(item.name||'');if(name.toLowerCase().startsWith(base.toLowerCase()+' ')){const suffix=name.slice(base.length+1);if(/^\d{3,}$/.test(suffix))n=Math.max(n,Number(suffix));}}
+      return base+' '+String(n+1).padStart(3,'0');
+    }
+    const used = new Set(slicesOf(sc).map(sl => String(sl.name || '').toLowerCase()));
+    let n = 1;
+    while (used.has('slice ' + String(n).padStart(3,'0'))) n++;
+    return 'Slice ' + String(n).padStart(3,'0');
+  }
+  function numberDefaultSlices() {
+    for (const sc of screens()) for (const sl of slicesOf(sc)) {
+      if (/^slice(?: copy)*$/i.test(String(sl.name || '').trim())) sl.name = nextSliceName(sc);
+    }
+  }
   function duplicateSlice(sl) {
     if (!sl) return null;
     const sc = screenOfSlice(sl.uniqueId);
@@ -3395,10 +3541,11 @@ function mount(host, options) {
       }
       return JSON.parse(JSON.stringify(value));
     };
+    const duplicateName = nextSliceName(sc,sl);
     const copy = sc.addSlice(sl.type, {
       inputRect: { orientation: sl.inputRect ? sl.inputRect.orientation : '0', vertices: verts(sl, 'input').map(p => ({ x: p.x, y: p.y })) },
       outputRect: { orientation: sl.outputRect ? sl.outputRect.orientation : '0', vertices: verts(sl, 'output').map(p => ({ x: p.x, y: p.y })) },
-      name: sliceName(sl) + ' copy'
+      name: duplicateName
     });
     if (copy) {
       /* addSlice() supplies defaults; duplication must replace those defaults
@@ -3412,7 +3559,7 @@ function mount(host, options) {
       copy.softEdgeGroupNodes = cloneData(sl.softEdgeGroupNodes);
       copy.flipX = !!sl.flipX;
       copy.flipY = !!sl.flipY;
-      copy.name = sliceName(sl) + ' copy';
+      copy.name = duplicateName;
     }
     if (copy && sl.warper) {
       copy.warper = {
@@ -3618,6 +3765,12 @@ function mount(host, options) {
       refresh();
       return;
     }
+    if (e.key === 'F2') {
+      e.preventDefault();
+      if (ST.sel.length) renameInTree('slice', ST.sel[0]);
+      else if (curScreen()) renameInTree('screen', curScreen().uniqueId);
+      return;
+    }
     if (e.key.toLowerCase() === 't' && !ctrl) {
       if (!E.tTr.disabled && !E.tPt.disabled) setMode(ST.mode === 'transform' ? 'points' : 'transform');
       return;
@@ -3689,12 +3842,26 @@ function mount(host, options) {
       const e = mk('div', 'ao-mitem' + (it.clone ? ' oo-mext' : ''), m,
         '<span class="ao-mchk">' + (it.on ? '✓' : '') + '</span>' + esc(it.label) +
         (it.clone ? '<span class="oo-mexttag">clone ext</span>' : ''));
+      e.setAttribute('role','menuitem'); e.tabIndex=0;
+      e.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); e.click(); }
+        if (event.key === 'Escape') { closeMenu(); }
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault(); const items=[...m.querySelectorAll('[role=menuitem]')];
+          items[(items.indexOf(e)+(event.key==='ArrowDown'?1:items.length-1))%items.length]?.focus();
+        }
+      });
+      if (it.swatch && /^#[0-9a-f]{6}$/i.test(it.swatch)) {
+        const swatch=mk('span','',e); swatch.setAttribute('aria-hidden','true');
+        swatch.style.cssText='display:inline-block;width:10px;height:10px;margin-left:auto;background:'+it.swatch;
+      }
       if (it.title) e.title = it.title;
       e.addEventListener('click', () => { closeMenu(); if (it.fn) it.fn(); });
     }
     m.style.left = Math.min(x, window.innerWidth - m.offsetWidth - 6) + 'px';
     m.style.top = Math.min(y, window.innerHeight - m.offsetHeight - 6) + 'px';
     menuEl = m;
+    m.querySelector('[role=menuitem]')?.focus();
   }
   /* Arena's own two, verbatim from the binary: "Bring Forward" (singular) and
      "Send Backwards" (plural). Both are ONE STEP — modifiers.htm: "Bring
@@ -3721,6 +3888,8 @@ function mount(host, options) {
       if (ST.sel.indexOf(String(hit.sliceId)) < 0) select([hit.sliceId], p.key);
       const r = p.cv.getBoundingClientRect();
       openMenu([
+        { label: 'Rename Fixture…', fn: () => renameInTree('slice', hit.sliceId) },
+        { sep: 1 },
         { label: 'Duplicate', fn: () => sliceAction('Duplicate') },
         { sep: 1 },
         { label: 'Remove Fixture', fn: () => sliceAction('Remove Slice') }
@@ -3739,6 +3908,9 @@ function mount(host, options) {
       'Duplicate', p.key === 'input' ? 'Match Output Shape' : 'Match Input Shape',
       'Swap Input Output Shape', null, 'Remove Slice'];
     const items = [];
+    if (ST.sel.length) {
+      items.push({ label: 'Rename Slice…', fn: () => renameInTree('slice', ST.sel[0]) }, { sep: 1 });
+    }
     acts.forEach(a => {
       if (!a) return items.push({ sep: 1 });
       if (a === '@stack') return items.push(...stackItems());
@@ -3766,6 +3938,84 @@ function mount(host, options) {
     if (!E.treelist) return;
     E.treelist.querySelectorAll('.oo-dropabove,.oo-dropbelow,.oo-dragging')
       .forEach(n => n.classList.remove('oo-dropabove', 'oo-dropbelow', 'oo-dragging'));
+  }
+  // Label metadata stays with the screen through XML save, load and undo.
+  function screenLabelNode(sc) { const node=(sc.extra || []).find(n => n.tag === 'ShowaveLabel'); if(node) return node; try { const theme=localStorage.getItem('showave.map.label.'+sc.uniqueId) || localStorage.getItem('showave.map.label.name.'+sc.type+'.'+sc.name); return theme ? {attrs:{theme}} : null; } catch(e) { return null; } }
+  function screenLabelMenu(sc, x, y) {
+    const appearance = window.OpenLiveAppearance;
+    const current = screenLabelNode(sc)?.attrs?.theme || '';
+    const set = theme => {
+      push('screen identifier color');
+      sc.extra = (sc.extra || []).filter(n => n.tag !== 'ShowaveLabel');
+      if (theme) sc.extra.push({tag:'ShowaveLabel', attrs:{theme}, children:[]});
+      try { const key='showave.map.label.'+sc.uniqueId; const nameKey='showave.map.label.name.'+sc.type+'.'+sc.name; if(theme) { localStorage.setItem(key,theme); localStorage.setItem(nameKey,theme); } else { localStorage.removeItem(key); localStorage.removeItem(nameKey); } } catch(e) { hint('Color could not be saved in browser preferences',true); }
+      refreshTree();
+    };
+    openMenu([{group:'Identifier color'}, {label:'Follow appearance',on:!current,fn:()=>set('')},
+      ...(appearance?.fixedThemes || []).map(t => ({label:t.name,on:current===t.id,swatch:t.dark.accent,fn:()=>set(t.id)}))], x, y);
+  }
+  function startInlineRename(targetEl, currentValue, historyLabel, onCommit) {
+    if (!targetEl || targetEl.querySelector('input.ao-inline-rename')) return;
+    const initial = String(currentValue == null ? '' : currentValue);
+    const inp = mk('input', 'ao-inline-rename');
+    inp.type = 'text';
+    inp.value = initial;
+    inp.setAttribute('aria-label', historyLabel || 'Rename');
+    inp.style.cssText = 'width:100%;min-width:72px;max-width:180px;height:20px;padding:1px 5px;border:1px solid var(--oo-accent,#72d6ff);border-radius:3px;background:#0f121a;color:#eef2f7;font:inherit;line-height:18px;outline:none;box-sizing:border-box;';
+    const rowEl = targetEl.closest('[draggable="true"]');
+    const wasDraggable = !!(rowEl && rowEl.draggable);
+    if (rowEl && wasDraggable) rowEl.draggable = false;
+    targetEl.textContent = '';
+    targetEl.appendChild(inp);
+    let done = false;
+    const finish = commit => {
+      if (done) return;
+      done = true;
+      if (rowEl && wasDraggable) rowEl.draggable = true;
+      const next = inp.value.trim();
+      if (commit && next && next !== initial) {
+        push(historyLabel || 'rename');
+        onCommit(next);
+        refresh();
+      } else {
+        refreshTree();
+      }
+    };
+    ['mousedown', 'mouseup', 'click', 'dblclick', 'dragstart'].forEach(ev => {
+      inp.addEventListener(ev, e => e.stopPropagation());
+    });
+    inp.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    });
+    inp.addEventListener('blur', () => finish(true));
+    queueMicrotask(() => {
+      try { inp.focus(); inp.select(); } catch (e) {}
+    });
+  }
+  function renameInTree(kind, targetId) {
+    if (kind === 'screen') {
+      const sc = (targetId && screenById(targetId)) || curScreen();
+      if (!sc) return;
+      const sid = String(sc.uniqueId);
+      const el = E.treelist && E.treelist.querySelector('[data-screen-id="' + sid + '"] .ao-screennm b');
+      if (el) {
+        try { el.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+        startInlineRename(el, sc.name || '', 'rename screen', v => { sc.name = v; });
+      }
+      return;
+    }
+    const sl = (targetId && sliceById(targetId)) || primary();
+    if (!sl) return;
+    const sc = screenOfSlice(sl.uniqueId);
+    if (sc && foldedOf(sc)) { setFolded(sc, false); refreshTree(); }
+    const lid = String(sl.uniqueId);
+    const el = E.treelist && E.treelist.querySelector('[data-slice-id="' + lid + '"] .ao-nm');
+    if (el) {
+      try { el.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+      startInlineRename(el, sliceName(sl), 'rename slice', v => { sl.name = v; });
+    }
   }
   function refreshTree() {
     const list = E.treelist;
@@ -3805,11 +4055,18 @@ function mount(host, options) {
       fold.addEventListener('click', e => { e.stopPropagation(); push('fold screen'); setFolded(sc, !foldedOf(sc)); refreshTree(); });
       const nm = mk('div', 'ao-screennm', row);
       const b = mk('b', '', nm, esc(sc.name || 'Screen'));
+      b.style.fontWeight = '700';
+      const labelTheme = window.OpenLiveAppearance?.getTheme(screenLabelNode(sc)?.attrs?.theme);
+      const labelColor = labelTheme ? labelTheme.dark.accent : 'var(--color-accent)';
+      const marker = mk('span', 'oo-screen-identifier', row);
+      marker.setAttribute('aria-hidden','true');
+      marker.style.cssText = 'order:-1;flex:0 0 4px;width:4px;height:20px;border-radius:2px;background:'+labelColor;
+
       mk('small', '', nm, esc(deviceLabel(sc)));
+      b.title = 'Double-click to rename screen (or press F2)';
       b.addEventListener('dblclick', e => {
         e.stopPropagation();
-        const v = prompt('Screen name', sc.name || '');
-        if (v != null) { push('rename screen'); sc.name = v; refresh(); }
+        startInlineRename(b, sc.name || '', 'rename screen', v => { sc.name = v; });
       });
       const x = mk('span', 'ao-x', row, '✕');
       x.title = 'This deletes this screen and everything in it!';
@@ -3834,6 +4091,9 @@ function mount(host, options) {
       };
       row.addEventListener('click', () => selectScreenRow(false));
       row.addEventListener('keydown', e => {
+        if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+          e.preventDefault(); const r=row.getBoundingClientRect(); screenLabelMenu(sc,r.left,r.bottom); return;
+        }
         if(e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault(); selectScreenRow(true);
       });
@@ -3842,7 +4102,20 @@ function mount(host, options) {
         /* "Right click to quickly assign an output" [Arena help, Screen] — and
            for a Lumiverse, "Right click to send it to an Art-Net node directly"
            [English.xml:1097], which is a different list entirely. */
-        openMenu(dmxScreen ? artNetMenu(sc) : deviceMenu(sc), e.clientX, e.clientY);
+        const menuItems = [
+          {label:'Rename screen…',fn:()=>startInlineRename(b,sc.name||'','rename screen',v=>{sc.name=v;})},
+          {label:'Grid Tool / Pixel Mapper…',fn:openGridSetup}
+        ];
+        if ((sc.outputDevice || {}).kind === 'OutputDeviceDisplay' && (ST.outputStates.get(id) || {}).state !== 'running') {
+          menuItems.push({label:'Open Display Window',fn:()=>emit('device',{screenId:id,device:Object.assign({},sc.outputDevice||{}),source:'tree'})});
+        }
+        menuItems.push(
+          {sep:1},
+          {label:'Identifier color…',fn:()=>screenLabelMenu(sc,e.clientX,e.clientY)},
+          {sep:1},
+          ...(dmxScreen ? artNetMenu(sc) : deviceMenu(sc))
+        );
+        openMenu(menuItems, e.clientX, e.clientY);
       });
       if (foldedOf(sc)) continue;
       const box = mk('div', 'ao-slices', list);
@@ -3902,17 +4175,17 @@ function mount(host, options) {
           ST.screenId = sc.uniqueId;
           if (e.shiftKey) { toggleSel(sid); refreshSide(); } else select([sid], ST.stage);
         });
+        nmEl.title = 'Double-click to rename slice (or press F2)';
         nmEl.addEventListener('dblclick', e => {
           e.stopPropagation();
-          const v = prompt('Slice name', sliceName(sl));
-          if (v != null) { push('rename slice'); sl.name = v; refresh(); }
+          startInlineRename(nmEl, sliceName(sl), 'rename slice', v => { sl.name = v; });
         });
         it.addEventListener('contextmenu', e => {
           e.preventDefault();
           /* right-clicking INSIDE a multi-selection keeps it, so the ordering
              commands can act on the whole group the way the drag does */
           if (ST.sel.indexOf(sid) < 0) select([sid], ST.stage);
-          openMenu([{ label: 'Center X', fn: () => sliceAction('Center X') },
+          openMenu([{label:'Rename slice…',fn:()=>startInlineRename(nmEl,sliceName(sl),'rename slice',v=>{sl.name=v;})},{label:'Grid Tool / Pixel Mapper…',fn:openGridSetup},{sep:1},{ label: 'Center X', fn: () => sliceAction('Center X') },
                     { label: 'Center Y', fn: () => sliceAction('Center Y') },
                     { sep: 1 },
                     { label: 'Duplicate', fn: () => sliceAction('Duplicate') },
@@ -4286,7 +4559,18 @@ function mount(host, options) {
     const i = mk('input', '', r);
     i.type = 'text';
     i.value = String(get() == null ? '' : get());
-    i.addEventListener('change', () => { push(label); set(i.value); refreshSide(); });
+    let committed = String(i.value);
+    const commit = () => {
+      const next = String(i.value);
+      if (next === committed) return;
+      committed = next;
+      push(label); set(next); refreshSide();
+    };
+    i.addEventListener('change', commit);
+    i.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); commit(); i.blur(); }
+      else if (e.key === 'Escape') { e.preventDefault(); i.value = committed; i.blur(); }
+    });
     return i;
   }
   /* A multi-line text row. Description is prose that runs to paragraphs on
@@ -4519,6 +4803,8 @@ function mount(host, options) {
     const dlabel = dsel.closest('.ao-row').querySelector('label');
     if (dlabel) dlabel.htmlFor = dsel.id;
     dsel.title = 'Choose which physical or virtual output this screen should be sent to. ' + t.note;
+    roRow(s,'Graphics',hasGL()?'WebGL2 ready':gpuContextLost?'Recovering graphics device':'Graphics unavailable',true);
+    const performanceRow=row(s,'Playback',true),performanceButton=mk('button','ao-btn',performanceRow,'Performance…');performanceButton.type='button';performanceButton.title='Inspect graphics acceleration, available memory, video frame drops and stalls.';performanceButton.addEventListener('click',()=>emit('performance',{}));
     /* Window Management permission is a browser concession, not an output
        device. Keep its diagnostic beside the combo instead of inserting a fake
        0x0 Display option into the hardware list. */
@@ -4541,8 +4827,18 @@ function mount(host, options) {
         ? 'Running' + (runtime.label ? ' · ' + runtime.label : '')
         : runtime.state === 'error'
           ? 'Stopped · output window failed'
-          : (screenOn(sc) ? 'Stopped · toggle Screen off/on to reopen' : 'Stopped');
-      roRow(s, 'Presentation', value, true);
+          : (screenOn(sc) ? 'Display closed · screen active' : 'Stopped');
+      const presRow = roRow(s, 'Presentation', value, true);
+      if (runtime.state !== 'running' && screenOn(sc)) {
+        const reopenBtn = mk('button', 'ao-btn', presRow, 'Open Display');
+        reopenBtn.type = 'button';
+        reopenBtn.title = 'Reopen the display output window for this screen without disabling its slices.';
+        reopenBtn.addEventListener('click', () => emit('device', {
+          screenId: String(sc.uniqueId),
+          device: Object.assign({}, sc.outputDevice || {}),
+          source: 'inspector'
+        }));
+      }
       if (runtime.error) warn(s, runtime.error);
     }
 
@@ -4988,7 +5284,11 @@ function mount(host, options) {
             const destStat = (s.destinations || []).find(d => String(d.id) === String(id)) || null;
             rec.destinationState = destStat;
             if (destStat && !rec.finalizing && rec.state !== 'stopping' && rec.state !== 'stop-failed') {
-              if (destStat.state === 'failed') {
+              if (destStat.state === 'stop-failed') {
+                rec.state = 'stop-failed';
+                rec.error = destStat.reason || 'Destination cleanup is unconfirmed. Retry End.';
+                changed = true;
+              } else if (destStat.state === 'failed') {
                 const newlyFailed = !failedEgressRecord(rec);
                 rec.state = 'failed';
                 rec.error = destStat.reason || 'The relay reported that this destination dropped.';
@@ -4999,6 +5299,10 @@ function mount(host, options) {
                       rec.error + ' End the shared output to complete platform cleanup.', 'error');
                   }
                 }
+                changed = true;
+              } else if (destStat.state === 'reconnecting' || destStat.state === 'connecting') {
+                rec.state = destStat.state;
+                rec.error = null;
                 changed = true;
               } else if (destStat.state === 'live' && rec.state !== 'live') {
                 rec.state = 'live';
@@ -5081,7 +5385,7 @@ function mount(host, options) {
                         language: 'Language' };
   const infoLabel = key => INFO_LABELS[String(key)] || String(key);
   const infoOf = (sc, f) => {
-    const shared = sharedShowInfo();
+    const shared = sharedShowInfoFor(sc);
     return String(shared ? shared[f.key] : pget(sc, [f.param], '') || '').trim();
   };
   /* GLOBAL stream info — what every destination on this Broadcast shares. */
@@ -5419,6 +5723,30 @@ function mount(host, options) {
         typeof shared.description === 'string' ? shared : null;
     } catch (error) { return null; }
   }
+  function independentStreamInfo(sc) {
+    return pbool(sc, ['Stream Info Independent'], false);
+  }
+  function sharedShowInfoFor(sc) {
+    return independentStreamInfo(sc) ? null : sharedShowInfo();
+  }
+  function streamInfoSharingNote(sc) {
+    return independentStreamInfo(sc) ? 'Independent details for this output.'
+      : sharedShowInfo() ? 'Synced with the main Show and Broadcast Studio.'
+      : 'Main Show unavailable — using the saved output draft until it reconnects.';
+  }
+  function setStreamInfoSharing(sc, follow) {
+    if (!streamInfoScopeCurrent(sc)) return false;
+    if (follow === !independentStreamInfo(sc)) return true;
+    const current = streamInfoDraft(sc.uniqueId);
+    /* Opting out starts from the visible Show text. All future edits belong
+       only to this saved output draft; opting back in resumes the Show feed. */
+    if (!follow && current) INFO_FIELDS.forEach(field =>
+      pset(sc, 'Params', field.param, current[field.key], 'STRING', 'Param'));
+    pset(sc, 'Params', 'Stream Info Independent', !follow, 'BOOL', 'Param');
+    streamInfoOwners.delete(sc);
+    syncStreamInfoFields();
+    return true;
+  }
   function localStreamInfoOwner(sc) {
     const id = String(sc.uniqueId);
     let record = streamInfoOwners.get(sc);
@@ -5431,7 +5759,7 @@ function mount(host, options) {
   function streamInfoDraft(screenId) {
     const sc = screenById(screenId);
     if (ST.destroyed || !sc || sc.type !== 'StreamScreen') return null;
-    const shared = sharedShowInfo();
+    const shared = sharedShowInfoFor(sc);
     if (shared) return { owner: shared.owner, title: shared.title, description: shared.description };
     const draft = { owner: localStreamInfoOwner(sc) };
     INFO_FIELDS.forEach(field => { draft[field.key] = String(pget(sc, [field.param], '') || ''); });
@@ -5442,14 +5770,14 @@ function mount(host, options) {
     const keys = Object.keys(patch);
     if (!keys.length || keys.some(key => !INFO_FIELDS.some(field => field.key === key) || typeof patch[key] !== 'string')) return false;
     const shared = sharedShowInfo();
-    if (shared) {
-      if (shared.owner !== owner) return false;
+    if (shared && shared.owner === owner) {
       try { return window.OpenLiveShowInfo.patch(patch, owner) === true; }
       catch (error) { return false; }
     }
     // Search exact live owners only. Replacing/deleting a screen, including an
     // undo/load with the same id, never transfers permission to its replacement.
-    const sc = screens().find(screen => screen.type === 'StreamScreen' && localStreamInfoOwner(screen) === owner);
+    const sc = screens().find(screen => screen.type === 'StreamScreen' &&
+      (!shared || independentStreamInfo(screen)) && localStreamInfoOwner(screen) === owner);
     if (!sc) return false;
     const changed = INFO_FIELDS.filter(field => keys.includes(field.key) &&
       String(pget(sc, [field.param], '') || '') !== patch[field.key]);
@@ -5469,6 +5797,11 @@ function mount(host, options) {
   function syncStreamInfoField(binding) {
     if (binding.el.isConnected === false) { streamInfoFields.delete(binding); return; }
     if (ST.destroyed || screenById(binding.sc.uniqueId) !== binding.sc) return;
+    if (binding.summary) {
+      const text = streamInfoSharingNote(binding.sc);
+      if (binding.el.textContent !== text) binding.el.textContent = text;
+      return;
+    }
     const next = streamInfoDraft(binding.sc.uniqueId);
     if (!next || binding.composing) return;
     const value = next[binding.field.key], el = binding.el;
@@ -5978,6 +6311,24 @@ function mount(host, options) {
              `never paste a client id.`, 'warn');
       refreshMapAccountView(); return false;
     }
+    /* privacy-consent: SHOWAVE's Privacy Policy and the platform terms are
+       shown, and agreed to, before the helper opens the platform's consent
+       page. Declining starts nothing. */
+    const policy = window.OpenLiveAccountBrowser;
+    if (!policy || typeof policy.confirmPolicy !== 'function') {
+      notifyMapAccount('The privacy notice could not be shown, so ' + label +
+        ' sign-in was not started. Reload this window before trying again.', 'error');
+      refreshMapAccountView(); return false;
+    }
+    if (!await policy.confirmPolicy({ provider, label, doc: document })) {
+      if (ST.destroyed) return false;
+      notifyMapAccount(label + ' sign-in was not started. Connecting needs your agreement to the SHOWAVE Privacy Policy' +
+        (provider === 'youtube' ? ' and the YouTube Terms of Service.' : '.'), 'warn');
+      refreshMapAccountView(); return false;
+    }
+    if (ST.destroyed) return false;
+    const relocked = mapAccountConnectLock(target, broadcast, screenId);
+    if (relocked) { notifyMapAccount(relocked, 'warn'); refreshMapAccountView(); return false; }
     mapAccountDisconnectConfirmation = null;
     mapAccountConnectPending.add(provider);
     refreshMapAccountView();
@@ -6500,16 +6851,23 @@ function mount(host, options) {
               if (cur !== attempts.get(String(r.d.uniqueId))) return;
               if (session) cur.session=session;
               if (cur.finalizing || cur.state === 'stopping' || cur.state === 'stop-failed') return;
-              cur.state = failed ? 'failed' : state;
-              cur.error = failed ? (why || 'failed') : null;
-              if (state === 'live' && !cur.startedAt) cur.startedAt = Date.now();
+              const route = (session && session.destinations || []).find(row => String(row.id) === String(r.d.uniqueId));
+              cur.destinationState = route || null;
+              cur.state = failed ? 'failed' : route && ['connecting','live','reconnecting'].includes(route.state)
+                ? route.state : cur.state === 'failed' && state === 'live' ? 'failed' : state;
+              cur.error = failed ? (why || 'failed') : cur.state === 'failed' ? cur.error : null;
+              if (!failed && route && route.state === 'stop-failed') {
+                cur.state = 'stop-failed'; cur.error = route.reason || 'Destination cleanup is unconfirmed. Retry End.';
+              }
+              if (cur.state === 'live' && !cur.startedAt) cur.startedAt = Date.now();
               if (failed && !group.session) finishFailedDestination(r.d, cur,
                 cur.startedAt ? 'complete' : 'abort');
             });
             if (failed) notify(sc.name + ' relay failed: ' + (why || 'no reason given'), 'error');
-            else if (state === 'live')
-              notify(sc.name + ' is live on ' + ok.length +
-                     ' destination' + (ok.length === 1 ? '' : 's') + ' from one encode.', 'live');
+            else if (state === 'live') {
+              const sending = ok.filter(r => liveDest.get(String(r.d.uniqueId))?.state === 'live').length;
+              notify(sc.name + ' is sending to ' + sending + ' of ' + ok.length + ' destinations from one encode.', 'live');
+            }
             else if (state === 'stopped' && !group.stopPromise) {
               noteRelayStop(group, group.session, null, sc.name);
               group.cancelled = true;
@@ -6722,6 +7080,13 @@ function mount(host, options) {
               if (cur !== entry0) return;
               if (session) cur.session=session;
               if (cur.finalizing || cur.state === 'stopping' || cur.state === 'stop-failed') return;
+              const route = (session && session.destinations || []).find(row => String(row.id) === String(dest.uniqueId));
+              if (route && ['connecting','live','reconnecting','stop-failed'].includes(route.state) && ['connecting','live','reconnecting'].includes(state)) state = route.state;
+              cur.destinationState = route || null;
+              if (state === 'stop-failed') {
+                cur.state = 'stop-failed'; cur.error = route && route.reason || 'Destination cleanup is unconfirmed. Retry End.';
+                notify(dest.name + ': ' + cur.error, 'error'); refresh(); return;
+              }
               const failed = state === 'failed' || (err != null && typeof err === 'object');
               const why = err == null || err === '' ? '' : (err.message || String(err));
               cur.state = failed ? 'failed' : state;
@@ -6885,6 +7250,13 @@ function mount(host, options) {
          throwing away the exact sentence the helper works to produce —
          "every destination dropped, so the session ended: ...". Normalise. */
       const why = err && err.message ? err.message : (err ? String(err) : '');
+      const route = (session && session.destinations || []).find(row => String(row.id) === String(dest.uniqueId));
+      if (route && ['connecting','live','reconnecting','stop-failed'].includes(route.state) && ['connecting','live','reconnecting'].includes(state)) state = route.state;
+      cur.destinationState = route || null;
+      if (state === 'stop-failed') {
+        cur.state = 'stop-failed'; cur.error = route && route.reason || why || 'Remote cleanup is unconfirmed. Retry End.';
+        notify(dest.name + ': ' + cur.error, 'error'); refresh(); return;
+      }
       const failed = state === 'failed' || (err != null && typeof err === 'object');
       cur.state = failed ? 'failed' : state;
       cur.error = failed ? (why || 'failed') : null;
@@ -7348,35 +7720,71 @@ function mount(host, options) {
     });
   }
 
+  function compactBroadcastActions(parent) {
+    const actions = row(parent, '');
+    const hasOutputs = activeEgressCount() > 0 || [...liveDest.values()].some(failedEgressRecord);
+    const go = mk('button', 'ao-btn ao-btn-primary', actions, hasOutputs ? 'End All' : 'Go Live');
+    go.type = 'button';
+    go.title = hasOutputs ? 'End all Broadcast outputs and retry any unfinished platform cleanup.'
+      : 'Start every enabled Broadcast destination that passes its connection and platform checks. ' +
+        'Any that are not ready are skipped and named.';
+    go.disabled = !hasOutputs && !screens().some(screen => screen.type === 'StreamScreen' &&
+      (screen.destinations || []).some(isDestinationSelected));
+    go.addEventListener('click', async () => {
+      go.disabled = true;
+      try {
+        if (hasOutputs) await editor.stopAllEgress();
+        else await editor.armAllEgress();
+      } catch (error) {
+        notify(error && error.message || 'The Broadcast action could not finish.', 'error');
+      } finally { if (!ST.destroyed) refreshSide(); }
+    });
+    const studio = mk('button', 'ao-btn', actions, 'Open Broadcast Studio');
+    studio.type = 'button'; studio.title = 'Open the Broadcast workspace without starting a stream.';
+    studio.addEventListener('click', () => {
+      let workspace = window.OpenLiveWorkspaceHost;
+      try { if (!workspace && window.parent !== window) workspace = window.parent.OpenLiveWorkspaceHost; } catch (error) {}
+      if (!workspace || typeof workspace.activate !== 'function') {
+        notify('Open Broadcast from the main SHOWAVE workspace.', 'help'); return;
+      }
+      try { Promise.resolve(workspace.activate('broadcast')).catch(error =>
+        notify(error && error.message || 'Broadcast Studio could not open.', 'error')); }
+      catch (error) { notify(error && error.message || 'Broadcast Studio could not open.', 'error'); }
+    });
+  }
   function broadcastSection(sc) {
     const s = sec('Broadcast', true);
     txtRow(s, 'Name', () => sc.name || '', v => { sc.name = v; refreshTree(); });
+    compactBroadcastActions(s);
+    roRow(s, 'Output', devSize(sc).width + ' × ' + devSize(sc).height + ' px');
+    const technical = broadcastFold(s, sc, 'output-advanced', 'Advanced output settings');
 
     /* The device row exists so the Broadcast states what it is, but it is the
        only kind offered here — deviceInstances() filters `streamOnly` to
        StreamScreens and everything else out — so it is a readout, not a choice. */
-    roRow(s, 'Device', devType(sc).label);
+    roRow(technical, 'Device', devType(sc).label);
 
     /* Width/Height ARE the encode resolution. This is the concrete difference
        from a Lumiverse, whose device is sizeless because a fixture samples
        single pixels; an encoder needs a frame. */
-    numRow(s, 'Width', () => devSize(sc).width, v => setDev(sc, v, devSize(sc).height), 8);
-    numRow(s, 'Height', () => devSize(sc).height, v => setDev(sc, devSize(sc).width, v), 8);
+    numRow(technical, 'Width', () => devSize(sc).width, v => setDev(sc, v, devSize(sc).height), 8);
+    numRow(technical, 'Height', () => devSize(sc).height, v => setDev(sc, devSize(sc).width, v), 8);
     const screensApi = SC();
     if (screensApi && typeof screensApi.outputDeviceCanFollowComposition === 'function' &&
         screensApi.outputDeviceCanFollowComposition(devKind(sc)))
-      togRow(s, 'Follow Show',
+      togRow(technical, 'Follow Show',
         () => !!(sc.deviceFollowsComposition && sc.deviceFollowsComposition()),
         v => { if (sc.setDeviceFollowComposition) sc.setDeviceFollowComposition(v); },
         'SHOWAVE extension. When On, the encode raster tracks the Show size. Editing Width or Height turns it Off.', true);
 
-    sliderRow(s, 'Opacity', () => pnum(sc, ['opacity', 'Opacity'], 1), v => pset(sc, 'Params', 'Opacity', v), 0, 1);
-    colourRows(s, sc, 'Params');
-    broadcastHelp(s, 'Width and Height are the encode resolution. Feeds are ordinary Slices: each one ' +
+    sliderRow(technical, 'Opacity', () => pnum(sc, ['opacity', 'Opacity'], 1), v => pset(sc, 'Params', 'Opacity', v), 0, 1);
+    colourRows(technical, sc, 'Params');
+    broadcastHelp(technical, 'Width and Height are the encode resolution. Feeds are ordinary Slices: each one ' +
             'has its own Input Selection and Output Transformation, so a vertical destination ' +
             'is simply a vertical Feed rectangle.');
 
     const e = sec('Encoder');
+    technical.appendChild(e);
     inert(txtRow(e, 'Encoder', () => pstrOf(sc, 'Encoder', ''), v => pset(sc, 'Params', 'Encoder', v, 'STRING')),
       'Picked from the Encoder Library: Arena menu > Encoder Editor. Not yet bound: a session ' +
       'started from here currently uses the transport\'s own defaults rather than this profile, ' +
@@ -7408,7 +7816,13 @@ function mount(host, options) {
 
        These are not secrets and they belong in the document: they persist as
        ordinary <Params> on the Broadcast, exactly like Encoder above. */
-    const si = sec('Stream info');
+    const si = sec('Show details');
+    const sharing = togRow(si, 'Use main Broadcast', () => !independentStreamInfo(sc),
+      follow => setStreamInfoSharing(sc, follow),
+      'On shares Title and Description with Show Settings and the default Broadcast Studio. Off keeps an independent draft for this output.');
+    sharing.setAttribute('aria-label', 'Use main Broadcast details');
+    const sharingNote = note(si, streamInfoSharingNote(sc));
+    streamInfoFields.add({ el: sharingNote, sc, summary: true });
     const chanDests = (sc.destinations || []).filter(d =>
       d && d.accountId && (!destCat || connectedRowFor(d)));
     /* Which of this Broadcast's channels cannot take a given field, read from
@@ -7502,7 +7916,8 @@ function mount(host, options) {
     }
 
     /* UPDATE ALL — the edit-time push, reported per channel. */
-    const ur0 = row(si, '');
+    const metadataTools = broadcastFold(si, sc, 'metadata-tools', 'Platform metadata tools');
+    const ur0 = row(metadataTools, '');
     const upd = mk('button', 'ao-btn', ur0, applyNowRunning ? 'Updating…' : 'Update All');
     upd.type = 'button';
     if (!chanDests.length) {
@@ -7544,8 +7959,8 @@ function mount(host, options) {
              'Off channels and reports each field separately. YouTube fields are deferred until ' +
              'Go creates the broadcast. Manual outputs need stream details set on the platform. ' +
              'Thumbnail upload and per-channel overrides are available in Broadcast Studio.');
-    broadcastHelp(si, 'When linked to a Show, Title and Description update Show Settings and Broadcast Studio ' +
-      'as you type; Map Cancel does not undo those shared Show edits. A standalone Map keeps these fields in ' +
+    broadcastHelp(si, 'With Use main Broadcast On, Title and Description update Show Settings and Broadcast Studio ' +
+      'as you type; Map Cancel does not undo those shared Show edits. With sharing Off, Map keeps these fields in ' +
       'its output draft. Save & Close keeps the output setup; Cancel discards its draft edits. Update All ' +
       'sends details to platforms now, and Cancel cannot undo those platform changes.');
     upd.title += '\nSends to platforms now. Cancel cannot undo platform changes.';
@@ -8006,7 +8421,7 @@ function mount(host, options) {
            The two are different acts and the tooltip has to say which is which,
            because the buttons sit two panels apart and read alike. */
         go.title = 'Go: opens THIS destination now, on its own, without the rest of the ' +
-                   'Broadcast. (Studio Go Live opens every destination that is On.) ' +
+                   'Broadcast. (Studio Go Live opens every On destination that is ready and names any it skips.) ' +
           (dest.transport === 'ST_ENDPOINT'
           ? 'Asks for the ingest URL, then opens a real WHIP session from this Broadcast. The URL is ' +
             'held for this session only and is never written to the document.'
@@ -8051,12 +8466,21 @@ function mount(host, options) {
            is emitted — which is exactly why it is polled. Saying LIVE while
            nothing has moved for ten seconds is the failure this project
            forbids, so the stall outranks the state. */
-        const bad = failedEgressRecord(live) || live.stalledSeconds != null;
-        const label = live.stalledSeconds != null
+        const recovering = live.state === 'reconnecting';
+        const recovery = live.destinationState || live.session || {};
+        const retry = Number(recovery.retryCount) || 0;
+        const wait = recovery.retryAt ? Math.max(0, Math.ceil((recovery.retryAt - Date.now()) / 1000))
+          : Number.isFinite(recovery.retryInSeconds) ? Math.max(0, Math.ceil(recovery.retryInSeconds)) : null;
+        const bad = failedEgressRecord(live) || !recovering && live.stalledSeconds != null;
+        const label = recovering ? 'RECONNECTING' + (retry ? ' · ' + retry : '') : live.stalledSeconds != null
           ? 'STALLED ' + Math.round(live.stalledSeconds) + 's'
           : live.state === 'stop-failed' || live.state === 'finish-failed' ? 'END FAILED'
           : live.state === 'failed' ? 'FAILED' : live.state.toUpperCase();
-        const detail = live.stalledSeconds != null
+        const detail = recovering
+          ? (retry ? 'Attempt ' + retry + '. ' : '') + (wait > 0 ? 'Next retry in ' + wait + 's. '
+            : recovery.waitingForKeyframe ? 'Waiting for a fresh video frame to reconnect. ' : wait === 0 ? 'Reconnecting now. ' : '') +
+            (recovery.reason || recovery.lastError || 'Waiting for the connection to recover.') + ' End cancels retries.'
+          : live.stalledSeconds != null
           ? (live.stalledReason || 'Nothing has moved for several seconds.')
           : failedEgressRecord(live)
             ? (live.error || 'No reason reported.')
@@ -9200,6 +9624,7 @@ function mount(host, options) {
     openMenu([
       /* the new screen's own slice is selected with it — otherwise the inspector
          shows the new screen next to the OLD screen's slice */
+      { label: 'Grid Tool / Pixel Mapper…', fn: openGridSetup },
       { label: 'Add Screen', fn: () => { push('add screen'); const s = setup().addScreen({}); const f = s.addSlice('Slice', {}); ST.screenId = s.uniqueId; ST.sel = f ? [String(f.uniqueId)] : []; ST.point = null; refresh(); } },
       { label: 'Add Lumiverse', fn: () => { push('add lumiverse'); const s = setup().addScreen({ type: 'DmxScreen' }); const f = s.addSlice('DmxSlice', {}); ST.screenId = s.uniqueId; ST.sel = f ? [String(f.uniqueId)] : []; ST.point = null; refresh(); } },
       /* OpenLive extension — Arena's own + menu has two entries (help
@@ -9347,7 +9772,285 @@ function mount(host, options) {
     });
   }
 
+  let sharedLayoutDialog=null,sharedLayoutView=null;
+  const sharedClone=value=>JSON.parse(JSON.stringify(value));
+  // Send to SHOWAVE (2026-11-15): shared layout writes stamp grid.updatedAt (ShowaveGridLayout.writeScreens), so the hub keeps
+  // Mapper's write when Chaser or Stage answer the same Send at the same moment with an older copy of the grid domain.
+  function setSharedGrid(hub,records,reason){const L=window.ShowaveGridLayout;return L?.writeScreens?L.writeScreens(hub,records,reason):hub.set('grid.screens',records,{reason});}
+  function plainGridSlice(sl){
+    if(!sl||sl.type!=='Slice')return 'Only a rectangular video slice can be expanded into shared screens.';
+    if(sl.softEdgeEnable||sl.softEdgeGroup||Object.values(sl.softEdge||{}).some(value=>Number(value)>0))return 'This slice uses edge blending. Keep its existing mapping and arrange the planning view separately.';
+    if(sl.flipX||sl.flipY||(sl.extra||[]).length)return 'This slice has additional mapping operators. Its existing mapping is preserved.';
+    const same=(a,b)=>a?.length===b?.length&&a.every((p,i)=>Math.abs(Number(p.x)-Number(b[i].x))<.00001&&Math.abs(Number(p.y)-Number(b[i].y))<.00001);
+    const axis=points=>points?.length===4&&Math.abs(points[0].y-points[1].y)<.00001&&Math.abs(points[1].x-points[2].x)<.00001&&Math.abs(points[2].y-points[3].y)<.00001&&Math.abs(points[3].x-points[0].x)<.00001&&points[1].x>points[0].x&&points[3].y>points[0].y;
+    if(!axis(sl.inputRect?.vertices)||!axis(sl.outputRect?.vertices))return 'This slice is rotated or warped. Keep its calibrated mapping and arrange the planning view separately.';
+    const S=SC(),warp=sl.warper;if(warp?.other?.length)return 'This slice contains an additional warp operator.';
+    if(warp?.bezier){const expected=S.identityBezier(sl.outputRect);if(warp.bezier.controlWidth!==expected.controlWidth||warp.bezier.controlHeight!==expected.controlHeight||!same(warp.bezier.vertices,expected.vertices))return 'This slice has an edited Bezier warp. Its calibrated mapping is preserved.';}
+    if(warp?.homography&&(!same(warp.homography.src,sl.outputRect.vertices)||!same(warp.homography.dst,sl.outputRect.vertices)))return 'This slice has an edited perspective warp. Its calibrated mapping is preserved.';
+    for(const [blockName,block]of Object.entries(sl.params||{}))for(const [key,param]of Object.entries(block||{})){const value=String(param?.value??'').toLowerCase();if((/mask.*shape|shape.*mask/i.test(key)||/mask/i.test(blockName)&&/shape|enable/i.test(key))&&!['','0','none','off','false'].includes(value))return 'This slice has an input mask. Its existing masked mapping is preserved.';}
+    return null;
+  }
+  /* Screen roles (Send to SHOWAVE, 2026-11-15). record.sendSetup.screens[cardId] = {mapper:'slice'|'screen', content}: a
+     'screen' card gets a Mapper Screen of its own (another output or processor; output = its whole raster, slice id kept),
+     a 'slice' card stays a Slice of the layout's Screen. content routes the Slice (slice-routing.htm: Composition, a Layer
+     or a Group); it is applied when it changes, so routing set by hand in Mapper is otherwise left alone. */
+  function sharedGridOwnScreenId(layoutId,cardId){return String(layoutId)+'::screen:'+String(cardId)+'::output';}
+  /* Output Screens (2026-11-17). Walls grouped as one Screen in the Grid Tool (screenLayout.outputScreens) share one Mapper
+     Screen, each wall a Slice at its place inside that Screen's raster; the raster starts at the group's top-left Slice
+     (screens.htm: each screen is one output; input-selection.htm: a screen has one or more slices, and slices move
+     between screens). A layout with no groups is planned exactly as before. */
+  function sharedGridOwnsScreen(layoutId,screen){const key=String(screen?.uniqueId||'');return key.startsWith(String(layoutId)+'::screen:')&&key.endsWith('::output');}
+  function sharedGridGroupSize(screen){return{width:Math.max(1,Math.ceil(screen.widthPx||screen.need.widthPx)),height:Math.max(1,Math.ceil(screen.heightPx||screen.need.heightPx))};} // its chosen output resolution, else what its Slices need
+  function sharedGridContent(value){const kind=value?.kind;if(kind==='composition')return{kind,id:'composition',ignoreOpacity:false,ignoreBypassSolo:false};
+    if((kind==='layer'||kind==='group')&&String(value.id||'').trim())return{kind,id:String(value.id).trim(),ignoreOpacity:false,ignoreBypassSolo:false};return null;}
+  function sharedGridLift(child){ // takes a Slice out of its Screen to re-create it elsewhere with the same ID, routing and parameters
+    const home=screenOfSlice(child.uniqueId),moved={route:routeOf(child.uniqueId),params:sharedClone(child.params||{})};
+    home?.removeSlice(child.uniqueId);if(home&&/::output$/.test(String(home.uniqueId))&&!slicesOf(home).length)setup().removeScreen(home.uniqueId);return moved;}
+  function sharedGridApplyContent(child,content,graph){if(!content)return;const key=content.kind+':'+content.id;if(child.gridSpec?.contentKey===key)return;
+    assignSharedGridRoute(child.uniqueId,content,graph);child.gridSpec={...child.gridSpec,contentKey:key};}
+  function sharedGridPlan(raw){
+    const L=window.ShowaveGridLayout;if(!L)throw Error('Shared screen arrangement is not loaded.');
+    const record=L.importRecord(raw),layout=record.screenLayout,aggregate=sliceById(layout.origin?.aggregateSliceId||record.id),sc=aggregate&&screenOfSlice(aggregate.uniqueId);
+    const roles=record.sendSetup?.screens&&typeof record.sendSetup.screens==='object'?record.sendSetup.screens:{};
+    const grouped=new Map();for(const screen of L.outputScreens?.(record)||[])if(screen.kind==='group')for(const slice of screen.slices)if(slice.on)grouped.set(slice.card.id,screen);
+    if(!aggregate||!sc)throw Error('Open this layout from its linked Mapper slice before applying processor pixels.');
+    if(slicesOf(sc).some(isMask))throw Error('This output contains masks. The shared planning layout remains available; its masked output is preserved.');
+    const unsafe=plainGridSlice(aggregate);if(unsafe)throw Error(unsafe);
+    const cards=layout.cards.filter(card=>card.enabled);if(!cards.length)throw Error('Include at least one screen before applying the processor layout.');
+    const base=aggregate.inputRect.vertices,originalW=Number(record.outputWidthPx)||aggregate.geometryFrame('output').width,originalH=Number(record.outputHeightPx)||aggregate.geometryFrame('output').height;
+    const operations=[],screenOps=[];let width=1,height=1;
+    for(const card of cards){
+      if(!(card.raster.widthPx>0&&card.raster.heightPx>0&&Number.isInteger(card.cabinet.pixelsW)&&card.cabinet.pixelsW>0&&Number.isInteger(card.cabinet.pixelsH)&&card.cabinet.pixelsH>0))throw Error('Enter positive whole pixel dimensions for the cabinets in '+card.name+' before applying it to Mapper.');
+      const cells=new Set(),near=(a,b)=>Math.abs(a-b)<.00001;
+      const blank=new Set((card.blanks||[]).filter(p=>Number.isInteger(p.column)&&Number.isInteger(p.row)&&p.column>=0&&p.row>=0&&p.column<card.cols&&p.row<card.rows).map(p=>p.column+','+p.row)); // Blank panels (2026-11-26): the positions left empty on purpose
+      const onGrid=card.cabinetRects.length===card.cols*card.rows-blank.size&&near(card.raster.widthPx,card.cols*card.cabinet.pixelsW)&&near(card.raster.heightPx,card.rows*card.cabinet.pixelsH)&&card.cabinetRects.every(rect=>{const key=rect.column+','+rect.row;if(!Number.isInteger(rect.column)||!Number.isInteger(rect.row)||rect.column<0||rect.row<0||rect.column>=card.cols||rect.row>=card.rows||cells.has(key)||blank.has(key))return false;cells.add(key);return near(rect.x,rect.column*card.cabinet.pixelsW)&&near(rect.y,rect.row*card.cabinet.pixelsH)&&near(rect.w,card.cabinet.pixelsW)&&near(rect.h,card.cabinet.pixelsH);});
+      if(!onGrid)throw Error(card.name+': its panels are not on a plain grid, so it needs manual mapping. Its shared planning layout is retained.');
+      const group=grouped.get(card.id)||null,role=group?'group':roles[card.id]?.mapper==='screen'?'screen':'slice',screenId=group?L.outputScreenId(record.id,group):sharedGridOwnScreenId(record.id,card.id),W=card.raster.widthPx,H=card.raster.heightPx;
+      const output=role==='screen'?[{x:0,y:0},{x:W,y:0},{x:W,y:H},{x:0,y:H}]:role==='group'?(card.output.vertices||[]).map(point=>({x:point.x-group.origin.x,y:point.y-group.origin.y})):card.output.vertices;
+      if(role!=='screen'){const b=window.ShowaveGridLayout.spaceBounds(card,'output');
+        if(!output||output.length!==4||Math.abs(output[0].y-output[1].y)>.00001||Math.abs(output[1].x-output[2].x)>.00001||Math.abs(output[2].y-output[3].y)>.00001||Math.abs(output[3].x-output[0].x)>.00001)throw Error(card.name+' has a rotated or warped processor placement. Use the original Mapper transformation controls for this mapping.');
+        if(role==='slice'&&(b.x<-.00001||b.y<-.00001))throw Error(card.name+' starts outside the processor raster. Move processor pixel positions to zero or above before applying.');
+        if(role==='slice'){width=Math.max(width,b.x+b.w);height=Math.max(height,b.y+b.h);}
+        else{const size=sharedGridGroupSize(group);if(size.width>32768||size.height>32768||size.width*size.height>67108864)throw Error(group.title+' exceeds the current render-target limit for one Screen.');}}
+      else if(W>32768||H>32768||W*H>67108864)throw Error(card.name+' exceeds the current render-target limit for a Screen of its own.');
+      // A Slice may move between the layout's Screen and its own Screen (role change); any other owner keeps it.
+      let child=sliceById(card.mapperSliceId);const home=child&&screenOfSlice(child.uniqueId);if(child&&(child.gridSpec?.sharedLayoutId!==record.id||(home!==sc&&!sharedGridOwnsScreen(record.id,home))))throw Error('A mapped slice already uses this screen ID. Existing content was preserved.');
+      if(child){const childUnsafe=plainGridSlice(child);if(childUnsafe)throw Error(card.name+': '+childUnsafe);}
+      const source=card.legacy?.source||{},sx=Number.isFinite(Number(source.xPx))?Number(source.xPx):card.output.xPx,sy=Number.isFinite(Number(source.yPx))?Number(source.yPx):card.output.yPx;
+      const input=card.input?.vertices||[{x:sx,y:sy},{x:sx+card.raster.widthPx,y:sy},{x:sx+card.raster.widthPx,y:sy+card.raster.heightPx},{x:sx,y:sy+card.raster.heightPx}].map(point=>({x:base[0].x+point.x/originalW*(base[1].x-base[0].x),y:base[0].y+point.y/originalH*(base[3].y-base[0].y)}));
+      if(input.length!==4||input.some(point=>!Number.isFinite(point.x)||!Number.isFinite(point.y)))throw Error('The input mapping for '+card.name+' is incomplete.');
+      (role==='slice'?operations:screenOps).push({card,child,input,output,role,screenId,group,content:sharedGridContent(roles[card.id]?.content)});
+    }
+    width=Math.ceil(width);height=Math.ceil(height);if(width>32768||height>32768||width*height>67108864)throw Error('The processor layout exceeds the current render-target limit.');
+    const canResize=!!SC().outputDeviceCanFollowComposition?.(sc.outputDevice?.kind),device=devSize(sc);
+    if(operations.length&&!canResize&&(width>device.width||height>device.height))throw Error('The processor layout exceeds this device raster ('+device.width+' × '+device.height+' px). Its hardware display format is preserved.');
+    return{record,layout,aggregate,sc,operations,screenOps,width,height,canResize};
+  }
+  function sharedGridHistoryState(){
+    const graph=routingApi(),state={gridLocalRoutes:[...ST.routes].map(([key,value])=>[key,sharedClone(value)])};
+    if(graph&&typeof graph.serialize==='function'&&typeof graph.deserialize==='function')state.gridRoutingSnapshot=sharedClone(graph.serialize());
+    return state;
+  }
+  function restoreSharedGridHistory(history){
+    const graph=routingApi();if(history?.gridRoutingSnapshot&&graph?.deserialize)graph.deserialize(sharedClone(history.gridRoutingSnapshot));
+    if(history?.gridLocalRoutes)ST.routes=new Map(history.gridLocalRoutes);
+    const hub=window.OpenLiveHub;if(!hub)return;let records=hub.get('grid.screens',{}),changed=false;
+    for(const screen of screens())for(const slice of slicesOf(screen)){const stored=slice.gridSpec;if(!stored||stored.sharedLayoutId||String(stored.id)!==String(slice.uniqueId)||!(stored.screenLayout||records[stored.id]?.screenLayout))continue;const restored=sharedClone(stored);gridAppliedSignatures.set(stored.id,JSON.stringify(restored));if(JSON.stringify(records[stored.id])!==JSON.stringify(restored)){records={...records,[stored.id]:restored};changed=true;}}
+    if(changed)setSharedGrid(hub,records,'mapper-shared-layout-history');
+  }
+  function assignSharedGridRoute(sliceId,source,graph){
+    const next={...source,isDefault:false},opts={ignoreOpacity:!!source.ignoreOpacity,ignoreBypassSolo:!!source.ignoreBypassSolo};
+    if(graph?.setSliceInput){const result=graph.setSliceInput(String(sliceId),{kind:source.kind,id:source.id},opts);if(!result||result.ok!==true)throw Error(result?.message||'The input route for a shared screen was refused. Existing mapping was restored.');
+      if(graph.sliceInput){const actual=graph.sliceInput(String(sliceId));if(!actual?.source||actual.source.kind!==source.kind||String(actual.source.id)!==String(source.id)||!!actual.opts?.ignoreOpacity!==opts.ignoreOpacity||!!actual.opts?.ignoreBypassSolo!==opts.ignoreBypassSolo)throw Error('The shared screen input route could not be verified. Existing mapping was restored.');}}
+    ST.routes.set(String(sliceId),next);
+  }
+  function sharedGridCopyRoute(card,screen,fallback){
+    const sourceId=String(card.copySourceMapperSliceId||''),source=sourceId&&sliceById(sourceId);
+    if(!source||screenOfSlice(source.uniqueId)!==screen)return fallback;
+    // Clipboard provenance is a route hint, never ownership. Ignore stale or
+    // replaced card identities; the existing aggregate remains the safe source.
+    if(card.copySourceLayoutId&&String(source.gridSpec?.sharedLayoutId||'')!==String(card.copySourceLayoutId))return fallback;
+    if(card.copySourceCardId&&String(source.gridSpec?.cardId||'')!==String(card.copySourceCardId))return fallback;
+    return routeOf(source.uniqueId);
+  }
+  function applyGridLayoutToMapper(raw,options={}){
+    const plan=sharedGridPlan(raw),{record,layout,aggregate,sc}=plan,backup=snapshot();if(!backup)throw Error('Mapper could not create a recoverable snapshot.');
+    const localRoutes=new Map(ST.routes),hub=window.OpenLiveHub,previousHub=hub?.get('grid.screens',{})||{};
+    const latest=previousHub[record.id];if(!options.live&&latest&&JSON.stringify(window.ShowaveGridLayout.read(latest))!==JSON.stringify(window.ShowaveGridLayout.read(raw)))throw Error('The shared layout changed in another window. Reopen the latest arrangement before applying.');
+    const ownPrefix=String(record.id)+'::screen:',ownActive=screens().some(screen=>String(screen.uniqueId).startsWith(ownPrefix)&&String(screen.uniqueId).endsWith('::output')&&slicesOf(screen).some(child=>child.gridSpec?.sharedLayoutId===record.id&&sliceOn(child)));
+    const unchanged=options.live&&!plan.screenOps.length&&!ownActive&&plan.operations.every(operation=>operation.child&&screenOfSlice(operation.child.uniqueId)===sc&&(!operation.content||operation.child.gridSpec?.contentKey===operation.content.kind+':'+operation.content.id)&&operation.child.name===operation.card.name&&JSON.stringify(operation.child.inputRect.vertices)===JSON.stringify(operation.input)&&JSON.stringify(operation.child.outputRect.vertices)===JSON.stringify(operation.output)&&sliceOn(operation.child))&&!sliceOn(aggregate)&&slicesOf(sc).filter(child=>child.gridSpec?.sharedLayoutId===record.id&&!plan.operations.some(operation=>operation.card.mapperSliceId===child.uniqueId)).every(child=>!sliceOn(child));
+    if(unchanged){ // nothing moved: only what each Slice knows about its screen is refreshed (its cabinets without the blank panels, its colour and names)
+      const facts=window.ShowaveGridLayout.projectCabinetsBySlice({[record.id]:record});
+      for(const operation of plan.operations)if(facts[operation.card.mapperSliceId])operation.child.gridSpec={...facts[operation.card.mapperSliceId],sharedLayoutId:record.id,cardId:operation.card.id,mapperRole:operation.role,contentKey:operation.content?operation.child.gridSpec?.contentKey||'':''};
+      // A layout that an earlier Send could not place (it had blank panels) was marked as needing manual mapping. It is in step again, so the mark goes: here too, not only when Slices move.
+      const back=layout.origin?.nativeOutOfSync===true;if(back){layout.origin={...layout.origin,nativeOutOfSync:false};delete layout.origin.nativeSyncReason;}
+      aggregate.gridSpec=sharedClone(record);gridAppliedSignatures.set(record.id,JSON.stringify(record));if(back&&hub)setSharedGrid(hub,{...previousHub,[record.id]:record},'shared-layout-back-in-step');
+      return{ok:true,record,message:'Shared planning metadata updated.'};}
+    const graph=routingApi(),routesTouched=[...plan.operations,...plan.screenOps].some(operation=>!operation.child||operation.content||screenOfSlice(operation.child.uniqueId)!==(operation.role!=='slice'?screenById(operation.screenId):sc));
+    if(routesTouched&&graph?.setSliceInput&&!(typeof graph.serialize==='function'&&typeof graph.deserialize==='function'))throw Error('This input routing provider cannot create a recoverable snapshot. Keep the existing mapping while arranging the planning view.');
+    const routeHistory=sharedGridHistoryState(),previousRedo=ST.redo.slice();
+    push(options.live?'update shared mapped screens':'apply shared processor layout');Object.assign(ST.undo.at(-1),routeHistory);
+    const previousApplying=applyingSharedGrid;applyingSharedGrid=true;
+    try{
+      const sourceRoute=routeOf(aggregate.uniqueId),projection=window.ShowaveGridLayout.projectCabinetsBySlice({[record.id]:record});
+      // Slices of the layout's Screen and Screens of their own share one placement step; a role change lifts the Slice out
+      // of its old Screen and re-creates it with the same ID, routing and parameters.
+      const place=(operation,home)=>{const {card,input,output}=operation;let child=operation.child,moved=null;
+        if(child&&screenOfSlice(child.uniqueId)!==home){moved=sharedGridLift(child);child=null;}
+        child=child||home.addSlice('Slice',{uniqueId:card.mapperSliceId,name:card.name});
+        if(!operation.child)child.params=sharedClone(aggregate.params||{});else if(moved)child.params=moved.params;
+        child.name=card.name;child.inputRect.vertices=input.map(point=>({x:point.x,y:point.y}));child.outputRect.vertices=output.map(point=>({x:point.x,y:point.y}));child.resetWarp();setSliceOn(child,true);
+        child.gridSpec={...projection[card.mapperSliceId],sharedLayoutId:record.id,cardId:card.id,mapperRole:operation.role,contentKey:operation.content?operation.child?.gridSpec?.contentKey||'':''};
+        if(!operation.child)assignSharedGridRoute(child.uniqueId,sharedGridCopyRoute(card,sc,sourceRoute),graph);else if(moved?.route)assignSharedGridRoute(child.uniqueId,moved.route,graph);
+        sharedGridApplyContent(child,operation.content,graph);
+        card.input={vertices:input.map(point=>({x:point.x,y:point.y}))};};
+      for(const operation of plan.operations)place(operation,sc);
+      for(const operation of plan.screenOps){const {card,screenId,group}=operation,size=group?sharedGridGroupSize(group):{width:card.raster.widthPx,height:card.raster.heightPx},W=size.width,H=size.height,screenName=group?group.title:card.name;
+        let own=screenById(screenId);if(!own)own=setup().addScreen({uniqueId:screenId,name:screenName,width:W,height:H,followComposition:false});
+        own.name=screenName;if(own.outputDevice?.kind==='OutputDeviceVirtual'){const now=devSize(own);if(now.width!==W||now.height!==H)own.setDeviceSize(W,H);}
+        place(operation,own);}
+      const wanted=new Set([...plan.operations,...plan.screenOps].map(operation=>operation.card.mapperSliceId));for(const child of slicesOf(sc))if(child.gridSpec?.sharedLayoutId===record.id&&!wanted.has(String(child.uniqueId)))setSliceOn(child,false);
+      for(const screen of screens())if(String(screen.uniqueId).startsWith(ownPrefix)&&String(screen.uniqueId).endsWith('::output'))for(const child of slicesOf(screen))if(child.gridSpec?.sharedLayoutId===record.id&&!wanted.has(String(child.uniqueId)))setSliceOn(child,false);
+      if(ST.screenId&&!screenById(ST.screenId))ST.screenId=sc.uniqueId;
+      layout.origin={...layout.origin,kind:layout.origin?.kind||'authored',aggregateSliceId:String(aggregate.uniqueId),mapperScreenId:String(sc.uniqueId),nativeApplied:true,nativeOutOfSync:false,originalAggregateEnabled:layout.origin?.originalAggregateEnabled??sliceOn(aggregate)};
+      setSliceOn(aggregate,false);
+      if(plan.canResize&&(plan.width>devSize(sc).width||plan.height>devSize(sc).height))sc.setDeviceSize(Math.max(plan.width,devSize(sc).width),Math.max(plan.height,devSize(sc).height));
+      const first=layout.cards[0];for(const [key,value]of Object.entries({pixelsW:first?.cabinet.pixelsW,pixelsH:first?.cabinet.pixelsH,cols:record.cols||first?.cols,rows:record.rows||first?.rows}))if(!(Number(record[key])>0)&&Number(value)>0)record[key]=value;
+      aggregate.gridSpec=sharedClone(record);gridAppliedSignatures.set(record.id,JSON.stringify(record));
+      if(hub)setSharedGrid(hub,{...previousHub,[record.id]:record},'apply-shared-processor-layout');
+      frames.clear();rendering.clear();lastFrameStampAt=-Infinity;refresh();emit('route',{source:'shared-grid-layout'});
+      return{ok:true,record,message:(plan.operations.length+plan.screenOps.length)+' screens applied under '+sc.name+(plan.screenOps.length?' ('+plan.screenOps.length+' on Screens of their own)':'')+'. The original aggregate slice is retained, disabled, and recoverable with Undo.'};
+    }catch(error){restore(backup,routeHistory);ST.routes=localRoutes;if(hub)setSharedGrid(hub,previousHub,'shared-layout-rollback');if(ST.undo.at(-1)?.xml===backup)ST.undo.pop();ST.redo=previousRedo;throw error;}
+    finally{applyingSharedGrid=previousApplying;}
+  }
+  function publishSharedGridMappings(){
+    if(applyingSharedGrid||!window.ShowaveGridLayout)return;const hub=window.OpenLiveHub;if(!hub)return;let records=hub.get('grid.screens',{}),changed=false;
+    for(const screen of screens())for(const aggregate of slicesOf(screen)){
+      const stored=aggregate.gridSpec;if(!stored?.screenLayout?.origin?.nativeApplied||stored.sharedLayoutId)continue;
+      const next=sharedClone(stored);if(next.screenLayout.origin.nativeOutOfSync)continue;
+      for(const card of next.screenLayout.cards){const child=sliceById(card.mapperSliceId);if(!child||child.gridSpec?.sharedLayoutId!==next.id)continue;card.name=child.name;card.enabled=sliceOn(child);card.input={vertices:sharedClone(child.inputRect.vertices)};if(child.gridSpec?.mapperRole!=='screen'&&child.gridSpec?.mapperRole!=='group'){const points=child.outputRect.vertices,x=Math.min(...points.map(p=>p.x)),y=Math.min(...points.map(p=>p.y));card.output={xPx:x,yPx:y,widthPx:Math.max(...points.map(p=>p.x))-x,heightPx:Math.max(...points.map(p=>p.y))-y,rotationDeg:child.geometryFrame('output').rotation,vertices:sharedClone(points)};}for(const rect of card.cabinetRects||[])rect.zoneName=card.name;}
+      if(JSON.stringify(records[next.id])!==JSON.stringify(next)){records={...records,[next.id]:next};aggregate.gridSpec=sharedClone(next);changed=true;}
+    }
+    if(changed)setSharedGrid(hub,records,'mapper-shared-screen-edit');
+  }
+  function openGridLayout(layoutId){
+    const L=window.ShowaveGridLayout,hub=window.OpenLiveHub;if(!L?.mount||!hub){hint('Shared screen arrangement is not loaded.',true);return false;}
+    const recordId=String(layoutId||primary()?.gridSpec?.sharedLayoutId||primary()?.uniqueId||''),record=hub.get('grid.screens',{})?.[recordId];
+    if(!record){openGridSetup();return false;}
+    sharedLayoutView?.destroy();sharedLayoutDialog?.remove();const dialog=doc.createElement('dialog');sharedLayoutDialog=dialog;
+    dialog.setAttribute('aria-label','Arrange shared screens');dialog.style.cssText='position:fixed;inset:0;margin:auto;width:min(1040px,94vw);max-height:94vh;padding:0;border:1px solid var(--line2,#42505d);border-radius:4px;background:var(--bg,#101419);color:inherit;font:inherit;overflow:auto';
+    const header=doc.createElement('div');header.style.cssText='display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--head,#1b222b)';const title=doc.createElement('strong');title.textContent='Arrange screens · '+record.name;header.append(title);const close=doc.createElement('button');close.type='button';close.textContent='Close';close.style.cssText='font:inherit;color:inherit;background:var(--btn,var(--head));border:1px solid var(--line2,#42505d);padding:3px 8px';header.append(close);dialog.append(header);const content=doc.createElement('div');dialog.append(content);doc.body.append(dialog);
+    sharedLayoutView=L.mount({host:content,hub,layoutId:recordId,onSelect:cardIds=>{const spec=L.read(hub.get('grid.screens',{})[recordId]),card=spec.cards.find(value=>value.id===cardIds[0]);if(card&&sliceById(card.mapperSliceId))editor.selectSlice(card.mapperSliceId);},onApplyToMapper:next=>applyGridLayoutToMapper(next)});
+    const dispose=()=>{sharedLayoutView?.destroy();sharedLayoutView=null;dialog.remove();if(sharedLayoutDialog===dialog)sharedLayoutDialog=null;};close.addEventListener('click',()=>dialog.close());dialog.addEventListener('close',dispose,{once:true});dialog.showModal();sharedLayoutView.refresh();sharedLayoutView.fit();return true;
+  }
+
+  let applyingSharedGrid=false, stopGridSubscription=null;
+  const gridAppliedSignatures=new Map();
+  function linkedGridSpec(sl){return sl?.gridSpec?.sharedLayoutId?sl.gridSpec:window.OpenLiveHub?.get('grid.screens',{})?.[String(sl?.uniqueId)]||sl?.gridSpec||null;}
+  function publishGridSelection(){
+    if(applyingSharedGrid)return;
+    publishSharedGridMappings();
+    const sl=primary();if(!sl||isDmx(sl))return;const f=sl.geometryFrame?.(ST.stage);if(!f)return;
+    const next={id:String(sl.uniqueId),name:sliceName(sl),stage:ST.stage,width:Math.round(f.width),height:Math.round(f.height),layoutId:sl.gridSpec?.sharedLayoutId||null,cardId:sl.gridSpec?.cardId||null};
+    const hub=window.OpenLiveHub;if(hub&&JSON.stringify(hub.get('grid.selection',null))!==JSON.stringify(next))hub.set('grid.selection',next);
+    if(sl.gridSpec?.sharedLayoutId)return;
+    const g=linkedGridSpec(sl);if(g&&sl.gridSpec&&g.name!==sl.name){const updated=Object.assign({},g,{name:sl.name});sl.gridSpec=updated;if(hub)setSharedGrid(hub,Object.assign({},hub.get('grid.screens',{}),{[sl.uniqueId]:updated}),'mapper-display-rename');}
+  }
+  function fitLinkedGrid(){
+    const sl=primary(),g=linkedGridSpec(sl);if(!g)return openGridSetup();
+    const f=selectionFrame(ST.stage);if(!f)return;setSelectionFrame({w:Number(g.outputWidthPx)||g.cols*g.pixelsW,h:Number(g.outputHeightPx)||g.rows*g.pixelsH,rot:0},'fit slice to linked grid');fitAll();publishGridSelection();
+  }
+  function openGridSetup(){
+    const sl=primary(),hub=window.OpenLiveHub;let suffix='';
+    if(sl&&!isDmx(sl)){
+      publishGridSelection();const layoutId=sl.gridSpec?.sharedLayoutId||sl.uniqueId;suffix='?mapperSlice='+encodeURIComponent(layoutId)+(sl.gridSpec?.cardId?'&screenCard='+encodeURIComponent(sl.gridSpec.cardId):'');
+      if(hub&&!linkedGridSpec(sl)){
+        const frame=sl.geometryFrame?.('output')||{width:1024,height:384};
+        const spec={id:String(sl.uniqueId),name:sliceName(sl),cabinetW:500,cabinetH:500,pixelsW:128,pixelsH:128,cols:Math.max(1,Math.min(80,Math.round(frame.width/128))),rows:Math.max(1,Math.min(80,Math.round(frame.height/128))),panelType:'custom',panelDescription:'Enter the panel specifications for this mapped display.',mapperScreen:false};
+        setSharedGrid(hub,Object.assign({},hub.get('grid.screens',{}),{[spec.id]:spec}),'mapper-grid-setup');
+      }
+    }
+    const win=window.open('grid-tool.html'+suffix,'showave-grid-layout');
+    if(!win)hint('Allow the Grid Tool window to open, then try again.',true);else try{win.focus();}catch(e){}
+  }
+  /* Send to SHOWAVE (2026-11-15). One Grid layout is one processor raster, so Mapper shows it as one Mapper Screen; a Send
+     marked mapperSplit turns its slice into one Slice per LED screen once (applyGridLayoutToMapper, undoable), and later Sends
+     move and resize those Slices in place. Slices with calibration (warps, soft edges, masks, rotation) are never overwritten:
+     the update stops and the reason goes to the Grid Tool's Send list through gridReceiptMapper. */
+  const sharedGridSplitErrors=new Map();let sharedGridReceiptTimer=0;
+  function splitSharedGridOnSend(id,raw,signature){
+    try{applyGridLayoutToMapper(raw);sharedGridSplitErrors.delete(id);return true;}
+    catch(error){const message=error?.message||String(error);sharedGridSplitErrors.set(id,message);const sl=sliceById(id);if(sl)sl.gridSpec=sharedClone(raw);gridAppliedSignatures.set(id,signature);hint(message,true);return false;}
+  }
+  function noteSharedGridReceipts(){ // which version of each layout this Mapper shows, for the Grid Tool's Send list
+    const L=window.ShowaveGridLayout,hub=window.OpenLiveHub;if(!L?.receipt||!hub||ST.destroyed)return;
+    try{L.receipt(hub,'mapper',hub.get('grid.screens',{}),(id,raw)=>{
+      if(Array.isArray(raw.sendSetup?.to)&&!raw.sendSetup.to.includes('mapper'))return null;
+      const aggregate=sliceById(id);if(!aggregate)return raw.mapperScreen===true?{status:'waiting',note:'Not placed in Mapper yet'}:null;
+      const split=sharedGridSplitErrors.get(id);if(split)return{status:'error',note:split};
+      const origin=(aggregate.gridSpec?.screenLayout||raw.screenLayout)?.origin;
+      if(origin?.nativeOutOfSync)return{status:'error',note:origin.nativeSyncReason||'Needs manual mapping in Mapper'};
+      let slices=0,own=0;const groupScreens=new Set();for(const screen of screens())for(const sl of slicesOf(screen))if(sl.gridSpec?.sharedLayoutId===id&&sliceOn(sl)){slices++;if(sl.gridSpec.mapperRole==='screen')own++;else if(sl.gridSpec.mapperRole==='group')groupScreens.add(String(screen.uniqueId));}
+      return{status:'ok',note:(slices?slices+' Slice'+(slices===1?'':'s'):'1 Slice')+(groupScreens.size?' · '+groupScreens.size+' Display'+(groupScreens.size===1?'':'s'):'')+(own?' · '+own+' on Screen'+(own===1?'':'s')+' of '+(own===1?'its':'their')+' own':'')};});}catch(error){}
+  }
+  function queueSharedGridReceipts(){clearTimeout(sharedGridReceiptTimer);sharedGridReceiptTimer=setTimeout(noteSharedGridReceipts,60);}
+  function applySharedGridDisplays(records){
+    if(ST.destroyed||applyingSharedGrid||!records||typeof records!=='object')return;
+    let changed=false;applyingSharedGrid=true;
+    try{
+      for(const [id,raw] of Object.entries(records).slice(0,128)){
+        if(!raw||typeof raw!=='object'||raw.sharedLayoutId||String(raw.id)!==id)continue;
+        if(Array.isArray(raw.sendSetup?.to)&&!raw.sendSetup.to.includes('mapper'))continue; // not in this layout's send list: Mapper keeps what it has
+        if(raw.screenLayout&&sliceById(id)){
+          const signature=JSON.stringify(raw);if(gridAppliedSignatures.get(id)===signature)continue;
+          // Mapper's own record of the split counts too, so a hub copy that lost the flag still updates in place.
+          if(raw.screenLayout.origin?.nativeApplied||sliceById(id).gridSpec?.screenLayout?.origin?.nativeApplied){try{applyGridLayoutToMapper(raw,{live:true});changed=true;}catch(error){const next=sharedClone(raw);next.screenLayout.origin={...next.screenLayout.origin,nativeOutOfSync:true,nativeSyncReason:error.message};sliceById(id).gridSpec=next;gridAppliedSignatures.set(id,JSON.stringify(next));if(window.OpenLiveHub)setSharedGrid(window.OpenLiveHub,{...records,[id]:next},'shared-layout-needs-manual-mapping');hint(error.message,true);}}
+          else if(raw.mapperSplit===true){if(splitSharedGridOnSend(id,raw,signature))changed=true;}
+          else{sliceById(id).gridSpec=sharedClone(raw);gridAppliedSignatures.set(id,signature);}
+          continue;
+        }
+        const w=Number(raw.outputWidthPx)||Number(raw.cols)*Number(raw.pixelsW),h=Number(raw.outputHeightPx)||Number(raw.rows)*Number(raw.pixelsH);
+        if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>32768||h>32768||w*h>67108864)continue;
+        let sl=sliceById(id),sc=sl&&screenOfSlice(id);
+        if(!sl&&raw.mapperScreen!==true)continue;
+        if(!raw.mapperScreen&&!raw.gridLayout&&!sl?.gridSpec)continue;
+        const signature=JSON.stringify(raw);if(gridAppliedSignatures.get(id)===signature)continue;
+        if(!changed)push('update shared display layout');
+        if(!sl){
+          sc=screenById(id+':screen')||setup().addScreen({uniqueId:id+':screen',name:String(raw.name||'Display').slice(0,256),width:w,height:h,followComposition:false});
+          sl=sc.addSlice('Slice',{uniqueId:id,name:String(raw.name||'Display').slice(0,256)});
+          const occupied=[];for(const screen of screens())for(const existing of slicesOf(screen)){if(existing===sl||!String(existing.uniqueId).startsWith('grid-display:'))continue;const f=existing.geometryFrame?.('input');if(f)occupied.push({x:f.x-f.width/2,y:f.y-f.height/2,w:f.width,h:f.height});}
+          const candidates=[{x:0,y:0},...occupied.flatMap(b=>[{x:b.x+b.w,y:b.y},{x:0,y:b.y+b.h}])].sort((a,b)=>a.y-b.y||a.x-b.x);
+          const cs=compSize(),origin=candidates.find(p=>(p.x===0||p.x+w<=cs.width)&&!occupied.some(b=>p.x<b.x+b.w&&p.x+w>b.x&&p.y<b.y+b.h&&p.y+h>b.y))||{x:0,y:Math.max(0,...occupied.map(b=>b.y+b.h))};
+          sl.setGeometryFrame('input',{x:origin.x+w/2,y:origin.y+h/2,width:w,height:h,rotation:0});
+          sl.setGeometryFrame('output',{x:w/2,y:h/2,width:w,height:h,rotation:0});
+        }else{
+          for(const stage of ['input','output']){const f=sl.geometryFrame?.(stage);if(f&&(Math.abs(f.width-w)>.001||Math.abs(f.height-h)>.001))sl.setGeometryFrame(stage,{x:Math.abs(f.rotation||0)<.001?f.x+(w-f.width)/2:f.x,y:Math.abs(f.rotation||0)<.001?f.y+(h-f.height)/2:f.y,width:w,height:h,rotation:f.rotation});}
+        }
+        sl.name=String(raw.name||sl.name||'Display').slice(0,256);
+        if(raw.mapperScreen){sc.name=sl.name;if(sc.outputDevice?.kind==='OutputDeviceVirtual')sc.setDeviceSize(w,h);}
+        sl.gridSpec=JSON.parse(signature);gridAppliedSignatures.set(id,signature);changed=true;
+        if(raw.screenLayout&&raw.mapperSplit===true&&!raw.screenLayout.origin?.nativeApplied)splitSharedGridOnSend(id,raw,signature);
+      }
+      if(changed){frames.clear();rendering.clear();lastFrameStampAt=-Infinity;refresh();emit('route',{source:'grid-layout'});}
+    }finally{applyingSharedGrid=false;queueSharedGridReceipts();}
+  }
+  function bindSharedGridDisplays(){
+    const hub=window.OpenLiveHub;if(!hub)return;
+    const restored={};for(const sc of screens())for(const sl of slicesOf(sc))if(sl.gridSpec&&!sl.gridSpec.sharedLayoutId)restored[String(sl.uniqueId)]=Object.assign({},sl.gridSpec,{id:String(sl.uniqueId),name:sliceName(sl)});
+    const current=hub.get('grid.screens',{}),records=Object.fromEntries(Object.entries(current).filter(([,record])=>!record?.sharedLayoutId)),merged=Object.assign({},records,restored);
+    if(JSON.stringify(current)!==JSON.stringify(merged))setSharedGrid(hub,merged,'restore-shared-grid-layouts');
+    stopGridSubscription=hub.subscribe('grid.screens',applySharedGridDisplays,{immediate:false});
+    hub.ready().then(()=>{if(!ST.destroyed)applySharedGridDisplays(hub.get('grid.screens',{}));});
+  }
+
+  positionButton('Grid Tool setup for selected slice','<path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18"/>',openGridSetup);
+  positionButton('Arrange shared screens','<rect x="3" y="4" width="8" height="6"/><rect x="13" y="13" width="8" height="7"/><path d="M15 4h6M18 1v6M3 16h6"/>',()=>openGridLayout());
+  positionButton('Auto-fit slice to linked grid pixels','<rect x="4" y="4" width="16" height="16"/><path d="M8 4v16M4 8h16M14 14l6 6m-6 0h6v-6"/>',fitLinkedGrid);
+
   function refresh() {
+    publishGridSelection();
+    numberDefaultSlices();
     if (renderer && renderer.setSetup) renderer.setSetup(setup());
     if (!ST.screenId && screens().length) ST.screenId = screens()[0].uniqueId;
     syncStageIdentity();
@@ -9357,6 +10060,7 @@ function mount(host, options) {
   }
 
   /* ---- boot ------------------------------------------------------------- */
+  bindSharedGridDisplays();
   if (setup() && renderer && renderer.setSetup) renderer.setSetup(setup());
   if (screens().length) {
     ST.screenId = screens()[0].uniqueId;
@@ -9417,6 +10121,9 @@ function mount(host, options) {
       return editor;
     },
     selectSlice(id) { select(id == null ? [] : [id], ST.stage); return editor; },
+    openGridLayout,
+    applyGridLayoutToMapper,
+    gridLayoutPreflight:sharedGridPlan,
     moveSlicesToScreen(ids,screenId,index) { return moveSlicesToScreen(ids,screenId,index); },
     stage(k) { if (k === undefined) return ST.stage; setStage(k); return editor; },
     splitStages(v) { if (v === undefined) return ST.split; setSplit(v); return editor; },
@@ -9501,8 +10208,9 @@ function mount(host, options) {
     /* ---- egress, for the footer's Go Live ---------------------------------
        Reports only what is measurable: how many enabled destinations this build
        can actually carry, how many are open, how many failed. `armable` counts
-       transports that pass destCapability(), so the footer can say "2 of 3"
-       rather than opening a subset and calling it success. */
+       transports that pass destCapability(), so the footer can say "2 of 3".
+       Go Live opens that ready subset and names every skipped destination
+       rather than calling it full success (partial-go-live). */
     egress() {
       let total = 0, armable = 0, live = 0, connecting = 0;
       let reconnecting = 0, stopping = 0, failed = 0, retained = 0, why = null;
@@ -9619,22 +10327,27 @@ function mount(host, options) {
         notify('Go Live needs at least one destination turned On.', 'warn');
         return false;
       }
-      if (blocked.length) {
-        notify('Go Live did not start. Every On destination must pass preflight: ' +
-          blocked.map(row => row.d.name + ': ' + row.why).join(' · '), 'error');
+      /* partial-go-live: one On destination that is not ready no longer blocks
+         the others. Open every On destination that passed the check above,
+         leave the rest untouched and name each skipped one with its own
+         reason. Refuse only when no On destination is ready. */
+      const skipped = blocked.map(row => row.d.name + ': ' + row.why).join(' · ');
+      if (!selected.length) {
+        notify('Go Live did not start. No On destination passed preflight: ' + skipped, 'error');
         return false;
       }
 
       for (const sc of screens()) {
         if (sc.type !== 'StreamScreen') continue;
-        const enabled = (sc.destinations || []).filter(d =>
-          isDestinationSelected(d) && !liveDest.has(String(d.uniqueId)) && routeCapability(d).ok &&
-          !routeCapability(d).handoff);
+        const enabled = selected.filter(row => row.sc === sc).map(row => row.d)
+          .filter(d => !liveDest.has(String(d.uniqueId)));
         const relayed = enabled.filter(d => d.transport === 'ST_HELPER_RTMP');
         const separate = enabled.filter(d => d.transport !== 'ST_HELPER_RTMP');
         if (relayed.length) armScreenRelay(sc, relayed);
         for (const d of separate) armDest(sc, d);
       }
+      if (blocked.length) notify('Go Live is opening ' + selected.length + ' of ' +
+        (selected.length + blocked.length) + ' On destinations. Skipped until ready: ' + skipped, 'warn');
       refresh();
       return true;
     },
@@ -9718,6 +10431,8 @@ function mount(host, options) {
     get lastError() { return ST.lastError; },
     destroy() {
       ST.destroyed = true;
+      sharedLayoutView?.destroy();sharedLayoutDialog?.remove();
+      if(stopGridSubscription)stopGridSubscription();
       if (typeof stopShowInfoSubscription === 'function') stopShowInfoSubscription();
       streamInfoFields.clear();
       clearTimeout(hintTimer);
@@ -9726,6 +10441,8 @@ function mount(host, options) {
       doc.removeEventListener('keyup', onKeyUp);
       doc.removeEventListener('mousedown', onDocDown);
       closeMenu();
+      glCanvas.removeEventListener('webglcontextlost', onGpuContextLost);
+      glCanvas.removeEventListener('webglcontextrestored', onGpuContextRestored);
       try { if (renderer && renderer.dispose) renderer.dispose(); } catch (e) { /* teardown must not throw */ }
       frames.clear();
       host.innerHTML = '';

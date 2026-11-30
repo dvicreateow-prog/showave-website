@@ -1907,6 +1907,7 @@ window.OpenLiveScreens = (() => {
       if (sc.deviceFollowsComposition && sc.deviceFollowsComposition())
         rows.push(el('Screen', { uniqueId: sc.uniqueId, followComposition: '1' }));
       for (const sl of sc.layers) {
+        if(sl.gridSpec)rows.push(el('GridDisplay',{uniqueId:sl.uniqueId,spec:JSON.stringify(sl.gridSpec)}));
         const b = sl.softEdge || {};
         const own = k => Object.prototype.hasOwnProperty.call(b, k);
         const any = own('left') || own('right') || own('top') || own('bottom') || sl.flipX || sl.flipY;
@@ -2111,6 +2112,10 @@ window.OpenLiveScreens = (() => {
       const sc = setup.screenById(attr(r, 'uniqueId'));
       if (!sc) continue;
       sc.setDeviceFollowComposition(attr(r, 'followComposition') === '1');
+    }
+    for(const r of kids(side,'GridDisplay')){
+      const sl=setup.sliceById(attr(r,'uniqueId'));if(!sl)continue;
+      try{const value=JSON.parse(attr(r,'spec')||'null');if(value&&typeof value==='object'&&Number(value.pixelsW)>0&&Number(value.pixelsH)>0&&Number(value.cols)>0&&Number(value.rows)>0)sl.gridSpec=value;}catch(e){}
     }
     for (const r of kids(side, 'Slice')) {
       const sl = setup.sliceById(attr(r, 'uniqueId'));

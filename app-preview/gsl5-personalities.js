@@ -41,6 +41,24 @@
     ? sampleProvider.profiles : []).map(profile => JSON.parse(JSON.stringify(profile))));
   const SAMPLE_CATEGORIES = Object.freeze(sampleProvider && Array.isArray(sampleProvider.categories)
     ? [...sampleProvider.categories] : []);
+  /* ACME's fixtures (gsl5-acme-index.js, read from ACME's own DMX charts): listed with the built-in samples. A
+     product's full profiles load from gsl5-acme/<PRODUCT>.json the first time one of its modes is chosen. */
+  const ACME = global.ShowaveGSL5AcmeIndex || null;
+  const ACME_CATEGORIES = Object.freeze(ACME && Array.isArray(ACME.categories) ? [...ACME.categories] : []);
+  const acmeProducts = new Map();
+  async function acmeProfile(id) {
+    const mode = ACME && Array.isArray(ACME.modes) ? ACME.modes.find(item => item.id === id) : null;
+    if (!mode) return null;
+    let pending = acmeProducts.get(mode.product);
+    if (!pending) {
+      pending = fetch(`${ACME.folder || 'gsl5-acme/'}${encodeURIComponent(mode.product)}.json`, {cache:'force-cache'})
+        .then(response => { if (!response.ok) throw new Error(`ACME profile file answered ${response.status}`); return response.json(); });
+      acmeProducts.set(mode.product, pending);
+      pending.catch(() => acmeProducts.delete(mode.product));
+    }
+    const doc = await pending, profile = (doc && Array.isArray(doc.profiles) ? doc.profiles : []).find(item => item.id === id);
+    return profile ? JSON.parse(JSON.stringify(profile)) : null;
+  }
 
   const text = (value, fallback) => {
     const result = String(value == null ? '' : value).trim();
@@ -409,6 +427,8 @@
   const sampleRecords = SAMPLE_PROFILES.map(compactRecord);
   const sampleProfilesById = new Map(sampleRecords.map(record => [record.id, record]));
   const sampleSummaries = Object.freeze(sampleRecords.map(compactSummary));
+  const acmeSummaries = Object.freeze(ACME && Array.isArray(ACME.modes)
+    ? ACME.modes.map(mode => compactSummary(Object.assign({}, mode, {searchText:searchParts(mode)}))) : []);
 
   function publicProfile(record) {
     if (!record) return null;
@@ -882,7 +902,7 @@
     const limit = Math.round(clamp(config.limit == null ? 60 : config.limit, 1, SEARCH_LIMIT));
     const tokens = String(query == null ? '' : query).trim().toLowerCase().split(/\s+/).filter(Boolean);
     const imported = await allSummaries();
-    const merged = new Map(sampleSummaries.map(record => [record.id, record]));
+    const merged = new Map(sampleSummaries.concat(acmeSummaries).map(record => [record.id, record]));
     imported.forEach(record => merged.set(record.id, record));
     const category = text(config.category, '').toLowerCase();
     const kind = text(config.kind, '').toLowerCase();
@@ -913,6 +933,9 @@
     const key = text(id, '');
     if (!key) return null;
     if (sampleProfilesById.has(key)) return publicProfile(sampleProfilesById.get(key));
+    if (ACME && key.startsWith('acme-')) {
+      try { const acme = await acmeProfile(key); if (acme) return acme; } catch (_) { return null; }
+    }
     if (profileMemory.has(key)) return publicProfile(profileMemory.get(key));
     const db = await openDatabase();
     if (!db) return null;
@@ -1001,8 +1024,8 @@
     const authored = records.filter(record => !!(record.source && record.source.authored));
     const imported = records.filter(record => !(record.source && record.source.authored));
     const sources = new Set(imported.map(record => record.source && record.source.sourceId).filter(Boolean));
-    return {profiles:sampleSummaries.length + records.length, samples:sampleSummaries.length,
-      authored:authored.length, imported:imported.length, sources:sources.size, categories:SAMPLE_CATEGORIES.length,
+    return {profiles:sampleSummaries.length + acmeSummaries.length + records.length, samples:sampleSummaries.length + acmeSummaries.length,
+      authored:authored.length, imported:imported.length, sources:sources.size, categories:SAMPLE_CATEGORIES.length + ACME_CATEGORIES.length,
       storage:await openDatabase() ? 'IndexedDB' : 'memory'};
   }
 
@@ -1048,7 +1071,7 @@
   const api = Object.freeze({
     database:DB_NAME, officialLibrary:OFFICIAL_LIBRARY, limits:Object.freeze({
       channels:CHANNEL_LIMIT, modes:MODE_LIMIT, files:FILE_LIMIT, fileBytes:FILE_BYTE_LIMIT, search:SEARCH_LIMIT
-    }), sampleCount:sampleSummaries.length, sampleCategories:SAMPLE_CATEGORIES,
+    }), sampleCount:sampleSummaries.length + acmeSummaries.length, sampleCategories:Object.freeze(SAMPLE_CATEGORIES.concat(ACME_CATEGORIES)),
     parseD4, parseR20, importFiles, search, getProfile, stats, clear, clearImports,
     validateAuthoredProfile, saveAuthoredProfile, deleteAuthoredProfile, exportAuthoredProfiles, subscribe
   });

@@ -1,0 +1,46 @@
+/* SHOWAVE Sign: the real Broadcast Studio in Show (openlive-signing-bcstudio.js).
+   While the Studio view is up, SHOWAVE Broadcast's own frame is in front of Sign's panel area. Sign's own panels stay
+   in a column on the right (Library over Outputs); the rest of Sign's Show panels are not painted under the frame, and
+   a plain stand-in fills the place wherever the frame makes room for one of Sign's menus. */
+#signingRoot .sg-bcs-view[hidden], #signingRoot .sg-bcs-sep[hidden], #signingRoot .sg-bcs-side-btn[hidden] { display:none !important; }
+#signingRoot .sg-bcs-view { gap:6px; }
+
+/* No column: the panel manager sets its areas visible by name, so the panel area is emptied three ways: not shown, not
+   painted (opacity 0 is skipped by the painter) and out of reach (the module also makes it inert). */
+#signingRoot[data-sg-studio]:not([data-sg-studio-side="open"]) > .sg-main { visibility:hidden; opacity:0; pointer-events:none; }
+#signingRoot[data-sg-studio]:not([data-sg-studio-side="open"]) > .sg-main > * { visibility:hidden !important; }
+
+/* The column of Sign's panels: the panel area itself, kept to the right edge at the chosen width. Its panels are the
+   panel manager's own (Library, Outputs, and whatever the operator adds there). */
+#signingRoot[data-sg-studio][data-sg-studio-side="open"] > .sg-main { margin-left:calc(100% - var(--sg-bcs-side, 360px)); }
+
+/* The bar between the Studio and the column: drag it, or use the arrow keys. */
+#signingRoot .sg-bcs-split { position:fixed; z-index:5; display:none; box-sizing:border-box; cursor:col-resize; touch-action:none;
+  background:var(--line, #3a3a3a); border-left:1px solid rgba(0,0,0,.35); border-right:1px solid rgba(0,0,0,.35); }
+#signingRoot[data-sg-studio][data-sg-studio-side="open"] .sg-bcs-split { display:block; }
+#signingRoot .sg-bcs-split:hover, #signingRoot .sg-bcs-split[data-dragging="true"] { background:var(--accent, #0a84ff); }
+#signingRoot .sg-bcs-split:focus-visible { outline:2px solid var(--accent, #0a84ff); outline-offset:-1px; }
+
+/* The stand-in: the page's own colour, and one sentence with a way back while the Studio is not showing. */
+#signingRoot .sg-bcs-hole { position:fixed; z-index:4; display:none; place-items:center; padding:24px; box-sizing:border-box; background:var(--bg, #252525); }
+#signingRoot[data-sg-studio] .sg-bcs-hole { display:grid; }
+#signingRoot .sg-bcs-hole[data-state="shown"] .sg-bcs-note { display:none; }
+#signingRoot .sg-bcs-note { display:grid; gap:12px; justify-items:center; max-width:460px; padding:18px 22px; border:1px solid var(--line, #3a3a3a);
+  border-radius:6px; background:var(--panel, #2b2b2b); color:var(--txt, #d8d8d8); text-align:center; }
+#signingRoot .sg-bcs-note-text { margin:0; font-size:13px; line-height:1.5; }
+#signingRoot .sg-bcs-note-keys { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+#signingRoot .sg-bcs-hole[data-state="starting"] .sg-bcs-note-keys { display:none; }
+
+/* sign-polish-2026-11-30 (D): Start a signing, in the Studio's place while no project is open. Chosen = soft fill, no edge strips. */
+#signingRoot .sg-bcs-start { display:grid; gap:12px; width:min(660px, 100%); padding:22px 24px 18px; box-sizing:border-box; border:1px solid var(--line, #3a3a3a); border-radius:10px; background:var(--panel, #1d1e21); color:var(--n200, #cdd0d4); }
+#signingRoot .sg-bcs-start h2 { margin:0; font-size:17px; font-weight:600; color:var(--n100, #f1f2f4); }
+#signingRoot .sg-bcs-start > p { margin:-4px 0 4px; font-size:12px; line-height:1.45; color:var(--n400, #9aa0a7); }
+#signingRoot .sg-bcs-start-tiles { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; }
+#signingRoot .sg-bcs-start-tile { display:grid; gap:5px; align-content:start; min-height:96px; padding:12px 13px; box-sizing:border-box; text-align:left; font:inherit; color:inherit; border:1px solid var(--line, #3a3a3a); border-radius:8px; background:var(--bg2, #232427); cursor:pointer; }
+#signingRoot .sg-bcs-start-tile.is-main { background:color-mix(in srgb, var(--accent, #4c9aff) 16%, var(--bg2, #232427)); }
+#signingRoot .sg-bcs-start-tile:hover { background:color-mix(in srgb, var(--accent, #4c9aff) 24%, var(--bg2, #232427)); }
+#signingRoot .sg-bcs-start-tile:focus-visible { outline:2px solid var(--accent, #4c9aff); outline-offset:2px; }
+#signingRoot .sg-bcs-start-tile b { font-size:13.5px; font-weight:600; color:var(--n100, #f1f2f4); }
+#signingRoot .sg-bcs-start-tile span { font-size:11.5px; line-height:1.4; color:var(--n400, #9aa0a7); }
+#signingRoot .sg-bcs-start-foot { display:flex; gap:10px; align-items:center; justify-content:flex-end; font-size:12px; color:var(--n400, #9aa0a7); }
+@media (max-width: 720px) { #signingRoot .sg-bcs-start-tiles { grid-template-columns:1fr; } }

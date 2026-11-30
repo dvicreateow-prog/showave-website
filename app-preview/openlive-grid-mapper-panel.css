@@ -1,0 +1,1116 @@
+/* ===========================================================================
+   openlive-grid-mapper-panel.css — the Grid Tool's side control panel in the
+   SHOWAVE Mapper's panel language.
+
+   Loaded last by grid-tool.html, after openlive-areas.css (the Mapper's panel
+   header and split), so the left column reads as one more Mapper panel:
+
+     · panel header   .grid-panel-head.ol-area-header  ≡ Mapper area header
+     · section head   .section > summary   ≡ .ao-sec > h4 (glass head strip)
+     · active section .section.nav-active  ≡ .ao-source-sec
+     · parameter row  .field               ≡ .ao-row (right-aligned label,
+                                              boxed inset value)
+     · button         .button              ≡ .ao-btn / .ao-btn-primary
+     · on/off switch  .toggle, .check      ≡ .ao-row + .ao-tog
+     · choice pair    .segmented           ≡ a pair of .ao-tog
+     · slider value   .range-value         ≡ .ao-val
+     · note           .help                ≡ .ao-note
+     · screen row     .grid-screen-tree-item > summary ≡ .ao-screenrow
+     · resizer        #controlPanelResizer.ol-area-split ≡ Mapper area split
+
+   Every value is a shared theme token (the same ones openlive-output-editor.css
+   and openlive-appearance.css paint the Mapper with), so both windows follow the
+   active theme together. The Grid's older layers style these classes with
+   !important, which is why several declarations here have to carry it too. */
+
+/* #topArea switches the glass reflection off for the flat stage. The Mapper's
+   section heads keep it, so carry the theme's values past #topArea. */
+body.showave-grid {
+  --grid-ao-reflection-start: var(--glass-reflection-start, var(--reflection-start, transparent));
+  --grid-ao-reflection-end: var(--glass-reflection-end, var(--reflection-end, transparent));
+  --grid-ao-highlight: var(--glass-highlight, transparent);
+  --grid-ao-caustic: var(--glass-caustic, transparent);
+}
+
+/* ---- panel ------------------------------------------------------------- */
+body.showave-grid #leftCol.controls {
+  --radius-sm: 4px;
+  /* .ao-row's 88px label column, widened where the panel allows it so the
+     Grid's longer engineering labels stay readable. */
+  --grid-ao-label: clamp(88px, 36%, 128px);
+  gap: 0;
+  padding: 0;
+  border-right: 0;
+  background: var(--panel);
+  scroll-padding-top: 26px;
+  resize: none;
+  font: var(--font, 11.5px/1.35 "Inter", system-ui, "Segoe UI", sans-serif);
+  letter-spacing: .005em;
+}
+body.showave-grid #leftCol.controls::-webkit-scrollbar-thumb {
+  border: 2px solid var(--inset);
+  border-radius: 5px;
+  background: var(--n800);
+}
+body.showave-grid #leftCol.controls::-webkit-scrollbar-thumb:hover { background: var(--n700); }
+body.showave-grid #leftCol [hidden] { display: none !important; }
+
+/* ---- panel header: the Mapper area header -------------------------------- */
+body.showave-grid #leftCol > .grid-panel-head {
+  position: sticky;
+  top: 0;
+  z-index: 9;
+  flex: 0 0 22px;
+  height: 22px;
+  cursor: default;
+}
+body.showave-grid #leftCol > .grid-panel-head select {
+  width: auto;
+  min-width: 0;
+  max-width: 70%;
+  height: 16px;
+  min-height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0 !important;
+  border-radius: var(--radius-sm);
+  background: var(--ctl-face, var(--head)) !important;
+  color: inherit !important;
+  box-shadow: none !important;
+  font: inherit;
+  font-size: 11px;
+  line-height: 16px;
+  cursor: pointer;
+}
+body.showave-grid #leftCol > .grid-panel-head select:hover {
+  border: 0 !important;
+  background: var(--ctl-face-hi, var(--head)) !important;
+  box-shadow: none !important;
+}
+body.showave-grid #leftCol > .grid-panel-head select:focus { border: 0 !important; outline: 0; box-shadow: none !important; }
+body.showave-grid #leftCol > .grid-panel-head select:focus-visible {
+  outline: 1px solid var(--theme-focus, #8cb8e8);
+  outline-offset: 1px;
+}
+body.showave-grid #leftCol > .grid-panel-head button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 20px;
+  height: 20px;
+  min-height: 20px;
+  margin: 0;
+  padding: 2px 3px;
+  border: 0 !important;
+  border-radius: 3px;
+  background: transparent !important;
+  color: inherit !important;
+  box-shadow: none !important;
+  font: inherit;
+  cursor: pointer;
+}
+body.showave-grid #leftCol > .grid-panel-head button:hover {
+  background: var(--btn-hi, #555) !important;
+  color: var(--txt-hi, #fff) !important;
+}
+body.showave-grid #leftCol > .grid-panel-head button:focus-visible {
+  outline: 1px solid var(--theme-focus, #8cb8e8);
+  outline-offset: -1px;
+}
+
+/* ---- sections: .ao-sec with an .ao-sec > h4 head --------------------------- */
+body.showave-grid #leftCol > .section {
+  flex: 0 0 auto;
+  margin: 0;
+  border: 0 !important;
+  border-bottom: 1px solid var(--line) !important;
+  border-radius: 0;
+  background: var(--panel) !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none;
+          backdrop-filter: none;
+}
+body.showave-grid #leftCol :is(.section, .segmented, .toggle, .cabling-panel, .port-selector-grid)::before,
+body.showave-grid #leftCol :is(.section, .segmented, .toggle, .cabling-panel, .port-selector-grid)::after {
+  display: none !important;
+  content: none !important;
+}
+body.showave-grid #leftCol > .section > summary {
+  position: relative;
+  top: auto;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  height: 22px;
+  min-height: 22px;
+  margin: 0;
+  padding: 0 var(--space-3, 8.4px) 0 var(--space-2, 5.6px);
+  border: 0 !important;
+  border-bottom: 1px solid var(--glass-border, var(--line2)) !important;
+  border-radius: 0;
+  background:
+    linear-gradient(180deg, var(--grid-ao-reflection-start) 0, var(--grid-ao-reflection-end) 72%),
+    color-mix(in srgb, var(--glass-bg, var(--head)) 82%, var(--head)) !important;
+  box-shadow: inset 0 2px 2px -1px var(--grid-ao-highlight), inset 0 -2px 3px -1px var(--grid-ao-caustic) !important;
+  color: var(--n400) !important;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: .01em;
+  text-transform: none;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+body.showave-grid #leftCol > .section > summary::-webkit-details-marker { display: none; }
+body.showave-grid #leftCol > .section > summary::marker { content: ""; }
+body.showave-grid #leftCol > .section > summary:hover { color: var(--n200) !important; }
+body.showave-grid #leftCol > .section > summary:focus-visible {
+  outline: 2px solid var(--theme-focus, var(--color-accent));
+  outline-offset: -2px;
+}
+/* the fold glyph of the Mapper's screen tree (.ao-fold), at the head's start */
+body.showave-grid #leftCol > .section > summary > .summary-icon {
+  order: -1;
+  position: static;
+  display: block;
+  flex: 0 0 10px;
+  width: 10px;
+  height: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0 !important;
+  border-radius: 0;
+  background: none !important;
+  box-shadow: none !important;
+  transform: none !important;
+  transition: none;
+  color: var(--n600);
+  font-size: 8px !important;
+  line-height: 1;
+  text-align: center;
+}
+body.showave-grid #leftCol > .section > summary > .summary-icon::before {
+  content: "\25BC" !important;
+  display: inline;
+  width: auto;
+  height: auto;
+  margin: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+  color: inherit;
+  font-size: 8px !important;
+  font-weight: 400;
+  line-height: 1;
+}
+body.showave-grid #leftCol > .section:not([open]) > summary > .summary-icon::before { content: "\25B6" !important; }
+body.showave-grid #leftCol > .section > summary > .summary-icon::after { display: none; content: none; }
+body.showave-grid #leftCol > .section > summary:hover > .summary-icon { color: var(--a200); }
+/* the section the navigation is on: .ao-source-sec. No accent line down its left edge (2026-11-16): the tint and the
+   heading colour mark it. */
+body.showave-grid #leftCol > .section.nav-active {
+  box-shadow: none !important;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 5%, transparent), transparent 46%),
+    var(--panel) !important;
+}
+body.showave-grid #leftCol > .section.nav-active > summary {
+  box-shadow: inset 0 2px 2px -1px var(--grid-ao-highlight),
+    inset 0 -2px 3px -1px var(--grid-ao-caustic) !important;
+  color: var(--a200) !important;
+}
+body.showave-grid #leftCol > .section > .section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 2px 0 3px;
+  border-radius: 0;
+}
+body.showave-grid #leftCol :is(.field-grid, .toggle-grid) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+}
+body.showave-grid #leftCol #gridDisplayPlanning {
+  margin: 0 0 2px !important;
+  padding: 0 0 2px !important;
+  border-bottom: 1px solid var(--line) !important;
+}
+
+/* ---- parameter rows: .ao-row --------------------------------------------- */
+body.showave-grid #leftCol .field {
+  display: grid;
+  grid-template-columns: var(--grid-ao-label) minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 5px;
+  min-width: 0;
+  margin: 0;
+  padding: 1px var(--space-3, 8.4px) 1px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+body.showave-grid #leftCol .field > :is(label, .field-title):not(.toggle, .check),
+body.showave-grid #leftCol .sw-checker-field > span,
+body.showave-grid #leftCol #gridShowFields .sw-show-field > span {
+  grid-column: 1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  color: var(--n500);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: normal;
+  text-align: right;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+body.showave-grid #leftCol .field > :not(label, .field-title, .help, p, .cabling-panel) {
+  grid-column: 2;
+  min-width: 0;
+}
+body.showave-grid #leftCol .field > :is(.help, p, .toggle, .check, .cabling-panel) { grid-column: 1 / -1; }
+body.showave-grid #leftCol #gridDisplayPlanning .field:has(> #gridDisplaySelect) {
+  grid-template-columns: var(--grid-ao-label) minmax(0, 1fr) auto;
+  gap: 2px 5px;
+  align-items: center;
+}
+body.showave-grid #leftCol #gridDisplayPlanning .field:has(> #gridDisplaySelect) > label { grid-column: 1; margin: 0; }
+body.showave-grid #leftCol #gridDisplayPlanning #gridDisplayAdd { grid-column: 3; }
+
+/* checker settings rows are the same row with a <span> label */
+body.showave-grid #leftCol .sw-checker-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 2px 0 3px;
+}
+body.showave-grid #leftCol .sw-checker-field {
+  display: grid;
+  grid-template-columns: var(--grid-ao-label) minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 5px;
+  min-width: 0;
+  min-height: 24px;
+  margin: 0;
+  padding: 1px var(--space-3, 8.4px) 1px 0;
+}
+body.showave-grid #leftCol .sw-checker-field > :not(span) { grid-column: 2; min-width: 0; }
+
+/* ---- values: the inset boxes of .ao-row ------------------------------------ */
+body.showave-grid #leftCol :is(input[type="text"], input[type="number"], input:not([type]), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  height: 22px;
+  min-height: 22px;
+  margin: 0;
+  padding: 0 5px;
+  border: 1px solid var(--ctl-edge, var(--line2)) !important;
+  border-radius: var(--radius-sm);
+  background: var(--ctl-face, var(--head)) !important;
+  color: var(--ctl-text, var(--n400)) !important;
+  box-shadow: none !important;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
+body.showave-grid #leftCol input[type="number"] { font-variant-numeric: tabular-nums; }
+/* (0,1,1) more than the box rule above, so the multi-line field keeps its height */
+body.showave-grid #leftCol textarea:not([hidden]) {
+  height: auto;
+  min-height: 48px;
+  padding: 3px 5px;
+  line-height: 1.35;
+  resize: vertical;
+}
+body.showave-grid #leftCol :is(input, textarea)::placeholder { color: var(--n600); opacity: 1; }
+body.showave-grid #leftCol :is(input[type="text"], input[type="number"], input:not([type]), select, textarea):hover:not(:disabled) {
+  border-color: var(--glass-border, var(--n700)) !important;
+  background: var(--ctl-face-hi, var(--head)) !important;
+  color: var(--glass-icon-active, var(--icon-active)) !important;
+  box-shadow: var(--glass-pill-shadow, var(--pill-shadow, none)) !important;
+}
+body.showave-grid #leftCol :is(input, select, textarea, button):focus {
+  outline: 0;
+}
+body.showave-grid #leftCol :is(input[type="text"], input[type="number"], input:not([type]), select, textarea):focus {
+  border-color: var(--ctl-edge, var(--line2)) !important;
+  box-shadow: none !important;
+}
+body.showave-grid #leftCol :is(input, select, textarea, button, summary):focus-visible {
+  outline: 2px solid var(--theme-focus, var(--color-accent));
+  outline-offset: 1px;
+}
+body.showave-grid #leftCol :is(input, select, textarea):disabled { opacity: .5; cursor: default; }
+body.showave-grid #leftCol input[type="color"] {
+  width: 100%;
+  min-width: 0;
+  height: 22px;
+  min-height: 22px;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--ctl-edge, var(--line2)) !important;
+  border-radius: var(--radius-sm);
+  background: var(--ctl-face, var(--head)) !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+body.showave-grid #leftCol input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+body.showave-grid #leftCol input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 2px; }
+body.showave-grid #leftCol input[type="file"] {
+  height: 22px;
+  min-height: 22px;
+  color: var(--n500) !important;
+  font-size: 10.5px;
+  line-height: 22px;
+}
+body.showave-grid #leftCol input[type="file"]::file-selector-button {
+  height: 22px;
+  min-height: 22px;
+  margin: 0 5px 0 0;
+  padding: 0 6px;
+  border: 1px solid var(--ctl-edge, var(--line2));
+  border-radius: var(--radius-sm);
+  background: var(--ctl-face, var(--head));
+  color: var(--ctl-text, var(--n400));
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 400;
+}
+
+/* ---- buttons: .ao-btn ------------------------------------------------------ */
+body.showave-grid #leftCol :is(.button, .sw-checker-reset) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: auto;
+  min-width: 0;
+  height: 24px;
+  min-height: 24px;
+  margin: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  border: 1px solid var(--ctl-edge, var(--line2)) !important;
+  border-radius: var(--radius-sm);
+  background: var(--ctl-face, var(--head)) !important;
+  color: var(--ctl-text, var(--n400)) !important;
+  box-shadow: none !important;
+  filter: none;
+  transform: none !important;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: normal;
+  text-overflow: ellipsis;
+  text-shadow: none;
+  text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+body.showave-grid #leftCol :is(.button, .sw-checker-reset):hover:not(:disabled) {
+  border-color: var(--glass-border, var(--n700)) !important;
+  background: var(--ctl-face-hi, var(--head)) !important;
+  color: var(--glass-icon-active, var(--icon-active)) !important;
+  box-shadow: var(--glass-pill-shadow, var(--pill-shadow, none)) !important;
+  filter: none;
+}
+/* the Mapper's commit button (.ao-btn-primary): a brighter edge, not a fill */
+body.showave-grid #leftCol .button.primary {
+  border-color: var(--n700) !important;
+  color: var(--n200) !important;
+}
+body.showave-grid #leftCol .button.danger:hover:not(:disabled) {
+  border-color: var(--red) !important;
+  background: color-mix(in srgb, var(--red) 26%, var(--glass-bg, var(--head))) !important;
+  color: var(--txt-hi) !important;
+}
+body.showave-grid #leftCol :is(.button[aria-pressed="true"], .button.is-active, .look-card.active) {
+  border-color: var(--color-accent) !important;
+  background: var(--color-accent) !important;
+  color: var(--mint-t) !important;
+  box-shadow: inset 0 0 0 1px var(--txt-hi) !important;
+  font-weight: 600;
+}
+body.showave-grid #leftCol :is(.button, .sw-checker-reset):disabled {
+  opacity: .34;
+  cursor: not-allowed;
+}
+body.showave-grid #leftCol .button svg { flex: 0 0 auto; }
+body.showave-grid #leftCol :is(.button-grid, .cabling-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 3px var(--space-3, 8.4px);
+}
+body.showave-grid #leftCol :is(.button-grid, .cabling-actions) > .button { flex: 1 1 0; }
+body.showave-grid #leftCol .look-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 3px var(--space-3, 8.4px);
+}
+
+/* ---- choice pairs and switches: .ao-tog ------------------------------------ */
+body.showave-grid #leftCol .segmented {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 !important;
+  overflow: visible;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none;
+          backdrop-filter: none;
+}
+body.showave-grid #leftCol .segmented > label {
+  position: relative;
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+body.showave-grid #leftCol .segmented input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+body.showave-grid #leftCol .segmented span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  min-height: 22px;
+  padding: 0 6px;
+  overflow: hidden;
+  border: 1px solid var(--ctl-edge, var(--line2)) !important;
+  border-radius: var(--radius-sm);
+  background: var(--ctl-face, var(--head)) !important;
+  color: var(--ctl-text, var(--n400)) !important;
+  box-shadow: none !important;
+  transform: none !important;
+  font-size: 10.5px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: normal;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+body.showave-grid #leftCol .segmented label:hover input:not(:checked) + span {
+  border-color: var(--glass-border, var(--n700)) !important;
+  background: var(--ctl-face-hi, var(--head)) !important;
+  color: var(--glass-icon-active, var(--icon-active)) !important;
+}
+body.showave-grid #leftCol .segmented input:checked + span {
+  border-color: var(--color-accent) !important;
+  background: var(--color-accent) !important;
+  color: var(--mint-t) !important;
+  box-shadow: inset 0 0 0 1px var(--txt-hi) !important;
+  font-weight: 600;
+}
+body.showave-grid #leftCol .segmented input:focus-visible + span {
+  outline: 2px solid var(--theme-focus, var(--color-accent));
+  outline-offset: 1px;
+}
+/* A switch is a row: its words right-aligned in the label column, the box an
+   On/Off .ao-tog. The checkbox keeps its role, name and keyboard behaviour. */
+body.showave-grid #leftCol :is(label.toggle, label.check, .mixed-screen-settings label.mixed-screen-include) {
+  display: grid;
+  grid-template-columns: var(--grid-ao-label) minmax(0, 1fr);
+  align-items: center;
+  justify-items: end;
+  gap: 2px 5px;
+  width: auto;
+  min-width: 0;
+  min-height: 24px;
+  margin: 0;
+  padding: 1px var(--space-3, 8.4px) 1px 0;
+  overflow: visible;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+  -webkit-backdrop-filter: none;
+          backdrop-filter: none;
+  color: var(--n500) !important;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: normal;
+  text-align: right;
+  text-transform: none;
+  cursor: pointer;
+}
+body.showave-grid #leftCol :is(label.toggle, label.check, .mixed-screen-settings label.mixed-screen-include, .sw-checker-field) > input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: auto;
+  min-width: 0;
+  height: 22px;
+  min-height: 22px;
+  margin: 0;
+  padding: 0 6px;
+  border: 1px solid var(--ctl-edge, var(--line2)) !important;
+  border-radius: var(--radius-sm);
+  background: var(--ctl-face, var(--head)) !important;
+  color: var(--ctl-text, var(--n400));
+  box-shadow: none !important;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 400;
+  cursor: pointer;
+}
+body.showave-grid #leftCol :is(label.toggle, label.check, .mixed-screen-settings label.mixed-screen-include, .sw-checker-field) > input[type="checkbox"]::before {
+  content: "Off";
+  position: static;
+  display: block;
+  width: auto;
+  height: auto;
+  margin: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+}
+body.showave-grid #leftCol :is(label.toggle, label.check, .mixed-screen-settings label.mixed-screen-include, .sw-checker-field) > input[type="checkbox"]::after { content: none; display: none; }
+body.showave-grid #leftCol :is(label.toggle, label.check, .mixed-screen-settings label.mixed-screen-include, .sw-checker-field):hover > input[type="checkbox"]:not(:checked, :disabled) {
+  border-color: var(--glass-border, var(--n700)) !important;
+  background: var(--ctl-face-hi, var(--head)) !important;
+  color: var(--glass-icon-active, var(--icon-active));
+}
+body.showave-grid #leftCol :is(label.toggle, label.check, .mixed-screen-settings label.mixed-screen-include, .sw-checker-field) > input[type="checkbox"]:checked {
+  border-color: var(--color-accent) !important;
+  background: var(--color-accent) !important;
+  color: var(--mint-t);
+  box-shadow: inset 0 0 0 1px var(--txt-hi) !important;
+  font-weight: 600;
+}
+body.showave-grid #leftCol :is(label.toggle, label.check, .mixed-screen-settings label.mixed-screen-include, .sw-checker-field) > input[type="checkbox"]:checked::before { content: "On"; }
+body.showave-grid #leftCol :is(label.toggle, label.check, .mixed-screen-settings label.mixed-screen-include, .sw-checker-field) > input[type="checkbox"]:disabled {
+  opacity: .34;
+  cursor: not-allowed;
+}
+
+/* ---- sliders: Arena's flat track and tick, with an .ao-val readout --------- */
+body.showave-grid #leftCol :is(.range-row, .sw-checker-range) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+body.showave-grid #leftCol input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+body.showave-grid #leftCol input[type="range"]::-webkit-slider-runnable-track {
+  height: 16px;
+  border: 1px solid #101010;
+  border-radius: 1px;
+  background: #1d1d1d;
+  box-shadow: none;
+}
+body.showave-grid #leftCol input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 3px;
+  height: 14px;
+  margin-top: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--mint, var(--color-accent));
+  box-shadow: none;
+}
+body.showave-grid #leftCol :is(.range-value, .sw-checker-range > output) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 0 46px;
+  width: 46px;
+  height: 22px;
+  min-height: 22px;
+  margin: 0;
+  padding: 0 4px;
+  border: 1px solid var(--n800) !important;
+  border-radius: var(--radius-sm);
+  background: var(--inset) !important;
+  color: var(--n200) !important;
+  box-shadow: none !important;
+  font-size: 11px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* ---- notes: .ao-note -------------------------------------------------------- */
+body.showave-grid #leftCol :is(.help, .cabling-help, .grid-screen-tree-help, .sw-checker-note, .sw-checker-status, #gridDisplayStatus, #cabinetLibraryInfo, .field > p) {
+  margin: 0;
+  padding: 2px var(--space-3, 8.4px) var(--space-2, 5.6px);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--n600) !important;
+  font-size: 10.5px;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+body.showave-grid #leftCol .field > :is(.help, p) { padding-right: 0; }
+body.showave-grid #leftCol .grid-screen-tree-help strong { color: var(--n400); font-weight: 500; }
+
+/* ---- folds inside a section: the Mapper's inspector folds ------------------ */
+body.showave-grid #leftCol :is(.grid-cabinet-library, .grid-mixed-text, .sw-checker-controls, .sw-checker-group) {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+body.showave-grid #leftCol :is(.grid-cabinet-library, .grid-mixed-text, .sw-checker-controls, .sw-checker-group) > summary {
+  position: relative;
+  top: auto;
+  z-index: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  height: 22px;
+  min-height: 22px;
+  margin: 0;
+  padding: 0 var(--space-3, 8.4px) 0 var(--space-2, 5.6px);
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--n500) !important;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: normal;
+  text-transform: none;
+  list-style: none;
+  cursor: pointer;
+}
+body.showave-grid #leftCol :is(.grid-cabinet-library, .grid-mixed-text, .sw-checker-controls, .sw-checker-group) > summary::-webkit-details-marker { display: none; }
+body.showave-grid #leftCol :is(.grid-cabinet-library, .grid-mixed-text, .sw-checker-controls, .sw-checker-group) > summary::before {
+  content: "\25B6";
+  flex: 0 0 10px;
+  color: var(--n600);
+  font-size: 8px;
+  line-height: 1;
+  text-align: center;
+}
+body.showave-grid #leftCol :is(.grid-cabinet-library, .grid-mixed-text, .sw-checker-controls, .sw-checker-group)[open] > summary::before { content: "\25BC"; }
+body.showave-grid #leftCol :is(.grid-cabinet-library, .grid-mixed-text, .sw-checker-controls, .sw-checker-group) > summary:hover { color: var(--n200) !important; }
+body.showave-grid #leftCol :is(.grid-cabinet-library, .grid-mixed-text, .sw-checker-controls, .sw-checker-group) > summary:hover::before { color: var(--a200); }
+body.showave-grid #leftCol .sw-checker-summary {
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--n600);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body.showave-grid #leftCol .grid-cabinet-library.field > .field { padding-bottom: 3px; }
+body.showave-grid #leftCol .sw-checker-controls > .sw-checker-reset {
+  display: flex;
+  width: calc(100% - 2 * var(--space-3, 8.4px));
+  margin: 3px var(--space-3, 8.4px);
+}
+body.showave-grid #leftCol .grid-mixed-text > label {
+  display: block;
+  margin: 3px 0 2px;
+  padding: 0 var(--space-3, 8.4px);
+  color: var(--n500);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-align: left;
+}
+body.showave-grid #leftCol .grid-mixed-text > textarea {
+  display: block;
+  width: calc(100% - 2 * var(--space-3, 8.4px));
+  margin: 0 var(--space-3, 8.4px) 3px;
+}
+body.showave-grid #leftCol .cabling-panel {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 2px 0 2px var(--space-3, 8.4px);
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+body.showave-grid #leftCol .cabling-panel > label {
+  margin: 0;
+  color: var(--n500);
+  font-size: 11px;
+  font-weight: 400;
+}
+body.showave-grid #leftCol .cabling-panel .cabling-actions { padding: 0; }
+
+/* ---- Screens & Cabinets: the Mapper's screen tree -------------------------- */
+body.showave-grid #leftCol #mixedConfigPanel.field {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+body.showave-grid #leftCol #mixedConfigPanel > .field-title,
+body.showave-grid #leftCol #mixedZoneEditor .grid-screen-branch {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  margin: 0;
+  padding: 0 var(--space-3, 8.4px);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--glass-border, var(--line2));
+  background:
+    linear-gradient(180deg, var(--grid-ao-reflection-start) 0, var(--grid-ao-reflection-end) 72%),
+    color-mix(in srgb, var(--glass-bg, var(--head)) 82%, var(--head));
+  box-shadow: inset 0 2px 2px -1px var(--grid-ao-highlight), inset 0 -2px 3px -1px var(--grid-ao-caustic);
+  color: var(--n400);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: .01em;
+  text-align: left;
+  text-transform: none;
+}
+body.showave-grid #leftCol #mixedZoneEditor {
+  display: block;
+  gap: 0;
+  margin: 0;
+  border-top: 1px solid var(--line);
+  background: var(--strip);
+}
+body.showave-grid #leftCol #mixedZoneEditor .grid-screen-tree-item {
+  margin: 0;
+  border: 0 !important;
+  border-bottom: 1px solid var(--line) !important;
+  border-radius: 0;
+  background: var(--panel) !important;
+  box-shadow: none !important;
+}
+body.showave-grid #leftCol #mixedZoneEditor .grid-screen-tree-item > summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  height: auto;
+  padding: 3px var(--space-2, 5.6px);
+  border: 0 !important;
+  border-radius: 0;
+  background: var(--head) !important;
+  box-shadow: none !important;
+  color: var(--txt) !important;
+}
+body.showave-grid #leftCol #mixedZoneEditor .grid-screen-tree-item > summary:hover {
+  background: color-mix(in srgb, var(--color-accent) 10%, var(--head)) !important;
+}
+body.showave-grid #leftCol #mixedZoneEditor .grid-screen-tree-item:is([open], :focus-within) > summary {
+  background: color-mix(in srgb, var(--color-accent) 14%, var(--head)) !important;
+  box-shadow: inset 3px 0 0 var(--color-accent) !important;
+}
+body.showave-grid #leftCol #mixedZoneEditor .mixed-screen-heading { gap: 0; line-height: 1.2; }
+body.showave-grid #leftCol #mixedZoneEditor .mixed-screen-heading strong {
+  color: var(--n200);
+  font-size: 11px;
+  font-weight: 500;
+}
+body.showave-grid #leftCol #mixedZoneEditor .mixed-screen-heading small {
+  overflow: hidden;
+  color: var(--n600);
+  font-size: 9.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body.showave-grid #leftCol #mixedZoneEditor .mixed-screen-chevron {
+  flex: 0 0 10px;
+  width: 10px;
+  color: var(--n600);
+  font-size: 0 !important;
+  text-align: center;
+  transform: none !important;
+}
+body.showave-grid #leftCol #mixedZoneEditor .mixed-screen-chevron::before { content: "\25B6"; font-size: 8px; line-height: 1; }
+body.showave-grid #leftCol #mixedZoneEditor .grid-screen-tree-item[open] > summary .mixed-screen-chevron::before { content: "\25BC"; }
+body.showave-grid #leftCol #mixedZoneEditor :is(.grid-screen-icon-button, .mixed-screen-settings-button) {
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--n600) !important;
+  box-shadow: none !important;
+}
+body.showave-grid #leftCol #mixedZoneEditor :is(.grid-screen-icon-button, .mixed-screen-settings-button):hover {
+  background: transparent !important;
+  color: var(--a200) !important;
+}
+body.showave-grid #leftCol #mixedZoneEditor .grid-screen-visibility[aria-pressed="true"] { color: var(--color-accent) !important; }
+body.showave-grid #leftCol #mixedZoneEditor .grid-screen-delete:hover { color: var(--red, #df7474) !important; }
+body.showave-grid #leftCol #mixedZoneEditor .grid-screen-measures {
+  display: flex;
+  flex-direction: column;
+  padding: 2px var(--space-3, 8.4px) 3px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  font-size: 11px;
+}
+body.showave-grid #leftCol #mixedZoneEditor .grid-screen-measures > div {
+  display: grid;
+  grid-template-columns: var(--grid-ao-label) minmax(0, 1fr);
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+}
+body.showave-grid #leftCol #mixedZoneEditor .grid-screen-measures span { color: var(--n500); text-align: right; }
+body.showave-grid #leftCol #mixedZoneEditor .grid-screen-measures output { color: var(--n400); }
+body.showave-grid #leftCol #mixedZoneEditor .grid-screen-measures p {
+  margin: 0;
+  padding: 2px 0 2px var(--space-3, 8.4px);
+  color: var(--n600);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+body.showave-grid #leftCol #mixedZoneEditor :is(.mixed-screen-fields, .mixed-screen-settings) {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 2px 0 3px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+body.showave-grid #leftCol #mixedZoneEditor :is(.mixed-screen-fields, .mixed-screen-settings) > label:not(.mixed-screen-include) {
+  display: grid;
+  grid-template-columns: var(--grid-ao-label) minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 5px;
+  min-height: 24px;
+  margin: 0;
+  padding: 1px var(--space-3, 8.4px) 1px 0;
+  color: var(--n500);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.2;
+  text-align: right;
+}
+body.showave-grid #leftCol #mixedZoneEditor :is(.mixed-screen-fields, .mixed-screen-settings) > label > :is(input, select) { grid-column: 2; }
+body.showave-grid #leftCol #mixedZoneEditor :is(.mixed-screen-fields, .mixed-screen-settings) input[type="number"] { text-align: left; }
+body.showave-grid #leftCol #mixedZoneEditor .grid-screen-clipboard-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px var(--space-3, 8.4px) 4px;
+  border-bottom: 1px solid var(--line);
+}
+body.showave-grid #leftCol #mixedZoneEditor .grid-screen-clipboard-actions .button { min-width: 0; height: 24px; padding: 0 5px; font-size: 10.5px; }
+/* Cancel / Save is the Mapper's commit bar (.ao-commit) */
+body.showave-grid #leftCol #mixedZoneEditor .grid-screen-edit-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px var(--space-3, 8.4px);
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+body.showave-grid #leftCol #mixedZoneEditor .grid-screen-edit-actions > span {
+  flex: 1 1 100%;
+  color: var(--n600);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+body.showave-grid #leftCol #mixedZoneEditor .grid-screen-edit-actions > span:empty { display: none; }
+body.showave-grid #leftCol #mixedZoneEditor .grid-screen-edit-actions > .button { height: 24px; min-height: 24px; padding: 0 12px; font-size: 11px; }
+body.showave-grid #leftCol #mixedZoneEditor :is(.grid-screen-delete-confirm, .grid-screen-undo) {
+  gap: 4px;
+  padding: 4px var(--space-3, 8.4px);
+  border-bottom: 1px solid var(--line);
+  background: var(--inset);
+  color: var(--n400);
+  font-size: 10.5px;
+}
+body.showave-grid #leftCol #mixedZoneEditor .grid-screen-delete-confirm p { color: var(--n300); font-size: 10.5px; }
+/* + Screen actions under the tree sit together like the Mapper's tree plus menus */
+body.showave-grid #leftCol #mixedConfigPanel > .button-grid {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line);
+}
+body.showave-grid #leftCol #mixedConfigPanel > .button-grid > .button {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  border-radius: 0;
+}
+body.showave-grid #leftCol #mixedConfigPanel > .button-grid > .button + .button { border-left-width: 0 !important; }
+body.showave-grid #leftCol #mixedConfigPanel > .button-grid > .button:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+body.showave-grid #leftCol #mixedConfigPanel > .button-grid > .button:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+body.showave-grid #leftCol #mixedConfigPanel #addMixedZone {
+  display: inline-flex;
+  width: auto;
+  min-height: 24px;
+  margin: 0;
+}
+body.showave-grid #leftCol #mixedApplyPanel .button { justify-self: stretch; }
+
+/* ---- resizer: the Mapper's area split ------------------------------------ */
+body.showave-grid #topArea > #controlPanelResizer.panel-resizer {
+  position: relative;
+  inset: auto;
+  z-index: 2;
+  flex: 0 0 2px;
+  align-self: stretch;
+  width: 2px;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--line);
+  box-shadow: none;
+  outline: 0;
+  cursor: col-resize;
+  touch-action: none;
+}
+body.showave-grid #topArea > #controlPanelResizer.panel-resizer::before {
+  content: "";
+  position: absolute;
+  inset: 0 -3px;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transition: none;
+}
+body.showave-grid #topArea > #controlPanelResizer.panel-resizer:is(:hover, :focus-visible),
+body.showave-grid.resizing-controls #topArea > #controlPanelResizer.panel-resizer {
+  background: var(--theme-focus, #6082a6);
+}
+body.showave-grid #topArea > #controlPanelResizer.panel-resizer:is(:hover, :focus-visible)::before,
+body.showave-grid.resizing-controls #topArea > #controlPanelResizer.panel-resizer::before {
+  width: auto;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Beside the stage (above the Grid's 900px stack breakpoint) the panel is the
+   Mapper's left column: first in the row, one column of sections, and its
+   split stays usable. Older layers moved it to the right as a three-column
+   grid between 761 and 1180px and hid the resizer below 1180px. */
+@media (min-width: 901px) {
+  body.showave-grid #topArea > #leftCol.controls {
+    order: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  body.showave-grid:not(.side-panels-collapsed) #topArea > #controlPanelResizer.panel-resizer {
+    order: 0;
+    display: block;
+  }
+}
+/* Stacked under the stage the sections may form columns; the header spans them. */
+body.showave-grid #leftCol > .grid-panel-head { grid-column: 1 / -1; }
+
+/* ---- Show: the shared Show editor (ShowaveShowHeader, inline) as rows ------- */
+body.showave-grid #leftCol #gridShowFields { padding: 2px 0 3px; }
+body.showave-grid #leftCol #gridShowFields .sw-show-header {
+  border: 0;
+  background: transparent;
+}
+body.showave-grid #leftCol #gridShowFields .sw-show-editor {
+  padding: 0;
+  border: 0;
+}
+body.showave-grid #leftCol #gridShowFields .sw-show-field {
+  display: grid;
+  grid-template-columns: var(--grid-ao-label) minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 5px;
+  min-width: 0;
+  min-height: 24px;
+  margin: 0;
+  padding: 1px var(--space-3, 8.4px) 1px 0;
+}
+body.showave-grid #leftCol #gridShowFields .sw-show-field-description { align-items: start; }
+body.showave-grid #leftCol #gridShowFields .sw-show-field-description > span { padding-top: 4px; }
+body.showave-grid #leftCol #gridShowFields .sw-show-field > :is(input, textarea) { grid-column: 2; }
+body.showave-grid #leftCol #gridShowFields :is(.sw-show-note, .sw-show-status) {
+  margin: 0;
+  padding: 2px var(--space-3, 8.4px) var(--space-2, 5.6px);
+  color: var(--n600);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+body.showave-grid #leftCol #gridShowFields .sw-show-status { color: var(--txt-hi); }
+body.showave-grid #leftCol #gridShowFields .sw-show-status:empty { display: none; }

@@ -13,6 +13,7 @@
   const byId = id => document.getElementById(id);
   const themeInputs = [...document.querySelectorAll('input[name="appearanceTheme"]')];
   const modeInputs = [...document.querySelectorAll('input[name="appearanceMode"]')];
+  const designInputs = [...document.querySelectorAll('input[name="appearanceDesign"]')];
   const customPanel = byId('appearanceCustomControls');
   const resetButton = byId('appearanceCustomReset');
   const saveButton = byId('appearanceSave');
@@ -80,7 +81,8 @@
   }
 
   function customDefaults() {
-    const fromApi = appearance && appearance.defaults && appearance.defaults.custom;
+    const design = appearance && typeof appearance.getDesign === 'function' ? appearance.getDesign((getState() || {}).design) : null;
+    const fromApi = design && design.id !== 'studio' && design.colors || appearance && appearance.defaults && appearance.defaults.custom;
     const customTheme = themes().find(theme => theme && theme.id === 'custom');
     const fallback = {
       /* glassy-style-nav has no accent token; its system-blue blob is the
@@ -108,21 +110,104 @@
     else delete status.dataset.state;
   }
 
-  function paintSaveState() {
-    const saved = appearance && typeof appearance.isSaved === 'function' && appearance.isSaved();
-    if (saveLabel) saveLabel.textContent = saved ? 'Appearance saved' : 'Appearance preview';
+  /* Your default (2026-11-10). "Set as my default" keeps this look for this Windows user on this PC
+     through the session policy's appearanceDefault capability: the local helper writes
+     %LOCALAPPDATA%\SHOWAVE\Appearance\default.json, and the desktop app and the browser app both open
+     with it after a restart. "Restore SHOWAVE default" applies the SHOWAVE design everywhere and
+     removes your default. The panel says "Saved on this PC" only after the helper confirmed the
+     write. A record an earlier SHOWAVE kept in this browser only is reported as such. */
+  let defaultBusy = false, held = null;
+
+  function defaultStore() {
+    const policy = global.OpenLiveSessionPolicy, store = policy && policy.appearanceDefault;
+    return store && typeof store.save === 'function' && typeof store.clear === 'function' ? store : null;
+  }
+
+  function defaultSource() {
+    try {
+      const store = defaultStore(), status = store && typeof store.status === 'function' ? store.status() : null;
+      return status && status.source || null;
+    } catch (_) { return null; }
+  }
+
+  function currentSaveStatus() {
+    try { return appearance && typeof appearance.getSaveStatus === 'function' ? appearance.getSaveStatus() : null; }
+    catch (_) { return null; }
+  }
+
+  function hasOwnDefault() {
+    try { return !!(appearance && typeof appearance.getSavedState === 'function' && appearance.getSavedState()); }
+    catch (_) { return false; }
+  }
+
+  function lookOf(value) {
+    if (!value) return '';
+    const custom = value.custom || {}, dark = custom.dark || {}, light = custom.light || {};
+    const type = value.typography || { family: 'system', scale: value.fontScale || 100, weight: 'default', italic: false };
+    return [value.design || 'studio', value.theme, value.mode, dark.accent, dark.base, light.accent, light.base,
+      type.family, type.scale, type.weight, type.italic].map(String).join('|').toUpperCase();
+  }
+
+  function showSave(label, text, state) {
+    if (saveLabel) saveLabel.textContent = label;
     if (saveStatus) {
-      saveStatus.textContent = saved ? 'Your palette and interface fonts will return when you reopen this browser.'
-        : 'Changes are visible now. Save to keep them after restarting.';
-      saveStatus.dataset.state = saved ? 'saved' : 'preview';
+      saveStatus.textContent = text;
+      saveStatus.dataset.state = state;
+    }
+  }
+
+  /* The outcome of a save or restore stays on screen until the look changes again. */
+  function holdSave(label, text, state) {
+    held = { look: lookOf(getState()), label, text, state };
+    showSave(label, text, state);
+  }
+
+  function paintSaveState() {
+    if (defaultBusy) return;
+    if (held && held.look === lookOf(getState())) {
+      showSave(held.label, held.text, held.state);
+      return;
+    }
+    held = null;
+    const status = currentSaveStatus();
+    const saved = status ? !!status.saved : !!(appearance && typeof appearance.isSaved === 'function' && appearance.isSaved());
+    const own = hasOwnDefault(), factory = appearance && appearance.defaults && lookOf(getState()) === lookOf(appearance.defaults);
+    if (saved && defaultSource() === 'browser') {
+      showSave('Saved in this browser', 'An earlier SHOWAVE kept this look in this browser only. Set as my default to keep it on this PC for the desktop and browser apps.', 'saved');
+    } else if (saved) {
+      showSave('Your default', 'Saved on this PC for the desktop and browser apps.', 'saved');
+    } else if (factory && !own) {
+      showSave('SHOWAVE default', 'This is the SHOWAVE design. Set as my default to keep a look of your own on this PC.', 'default');
+    } else if (factory) {
+      showSave('SHOWAVE default', 'Shown until SHOWAVE closes; your default returns next time. Restore SHOWAVE default removes yours.', 'preview');
+    } else {
+      showSave('Appearance preview', own
+        ? 'Changes are visible now. Set as my default to replace your default on this PC.'
+        : 'Changes are visible now. Set as my default to open SHOWAVE this way on this PC.', 'preview');
     }
   }
 
   function saveDescription() {
-    const saved = appearance && typeof appearance.getSaveStatus === 'function' && appearance.getSaveStatus();
-    if (saved && saved.saved) return 'Saved on this PC.';
-    if (saved && saved.isDefault) return 'Startup default.';
-    return 'Unsaved changes. Save appearance to keep this choice after restarting.';
+    const status = currentSaveStatus();
+    if (status && status.saved) return defaultSource() === 'browser' ? 'Saved in this browser only.' : 'This is your default on this PC.';
+    if (status && status.isDefault) return 'This is the SHOWAVE default.';
+    return 'Set as my default to keep it on this PC.';
+  }
+
+  const reasonText = error => {
+    const text = String(error && error.message || error || 'The reason was not reported.').trim();
+    return /[.!?]$/.test(text) ? text : text + '.';
+  };
+
+  /* Keeps focus on the pressed key for keyboard users: the keys stay enabled and report busy. */
+  function runDefault(label, text, action, done, failed) {
+    defaultBusy = true;
+    [saveButton, restoreDefault].forEach(button => { if (button) button.setAttribute('aria-disabled', 'true'); });
+    showSave(label, text, 'saving');
+    let pending;
+    try { pending = Promise.resolve(action()); } catch (error) { pending = Promise.reject(error); }
+    return pending.then(result => { defaultBusy = false; done(result); }, error => { defaultBusy = false; failed(error); })
+      .then(() => { [saveButton, restoreDefault].forEach(button => { if (button) button.removeAttribute('aria-disabled'); }); });
   }
 
   const validFontName = value => typeof value === 'string' && value.trim() === value && value.length > 0 && value.length <= 120
@@ -219,7 +304,7 @@
        continuously, and each miss costs two 257-step solves; the cache keeps a
        held-down colour picker from re-deriving the same base sixty times a
        second. Nothing here is on a paint path either way. */
-    const key = `${mode}:${accent}:${base}`;
+    const key = `${(getState() || {}).design || 'studio'}:${mode}:${accent}:${base}`;
     if (contrastCache.has(key)) return contrastCache.get(key);
     let report = null;
     try {
@@ -237,8 +322,8 @@
     const target = Number(measured.contrast.target).toFixed(1);
     const lines = [];
     if (measured.contrast.reachable === false) {
-      lines.push(`${label} base ${measured.base}: secondary text reaches `
-        + `${Number(measured.contrast.achieved).toFixed(2)}:1 against raised controls, not `
+      lines.push(`${label} base ${measured.base}: ${measured.contrast.design ? 'interface text' : 'secondary text'} reaches `
+        + `${Number(measured.contrast.achieved).toFixed(2)}:1 against ${measured.contrast.design ? 'the surfaces of this design' : 'raised controls'}, not `
         + `${target}:1. Lighten or darken the base.`);
     }
     const chrome = measured.contrast.chrome;
@@ -262,6 +347,42 @@
     contrastReport.hidden = lines.length === 0;
   }
 
+  /* Interface design (2026-11-12). The tiles are native radios bound to the shared Appearance service:
+     choosing one applies that design with its own colours in every window at once, as a preview, and
+     Set as my default keeps it. The tile of a design saved as your default is tagged "My default". */
+  function designs() {
+    const list = appearance && appearance.designs;
+    return Array.isArray(list) ? list : [];
+  }
+
+  function designName(id) {
+    const record = designs().find(design => design && design.id === id);
+    return record && record.name || 'SHOWAVE Studio';
+  }
+
+  function designPrefix(state) {
+    const id = state && state.design || 'studio';
+    return id === 'studio' ? '' : `${designName(id)} · `;
+  }
+
+  function paintDesign(state) {
+    const active = state && state.design || 'studio';
+    let mine = null;
+    try {
+      const saved = appearance && typeof appearance.getSavedState === 'function' ? appearance.getSavedState() : null;
+      mine = saved ? saved.design || 'studio' : null;
+    } catch (_) { mine = null; }
+    designInputs.forEach(input => {
+      input.checked = input.value === active;
+      const choice = input.closest('.appearance-design-choice');
+      const tag = choice && choice.querySelector('.appearance-design-tag');
+      if (!tag) return;
+      if (!tag.dataset.tag) tag.dataset.tag = tag.textContent;
+      const own = mine === input.value && input.value !== 'studio';
+      tag.textContent = own ? 'My default' : tag.dataset.tag;
+      choice.toggleAttribute('data-my-default', own);
+    });
+  }
   function paint(state, options) {
     if (!state) return;
     applying = true;
@@ -269,6 +390,7 @@
     const mode = state.mode === 'dark' ? 'dark' : 'light';
     themeInputs.forEach(input => { input.checked = input.value === theme; });
     modeInputs.forEach(input => { input.checked = input.value === mode; });
+    paintDesign(state);
     setCustomVisual('dark', state.custom && state.custom.dark);
     setCustomVisual('light', state.custom && state.custom.light);
     if (customPanel) {
@@ -285,7 +407,7 @@
     paintSaveState();
     applying = false;
     if (!options || options.announce !== false) {
-      setStatus(`${themeName(theme)} · ${mode === 'dark' ? 'Dark' : 'Light'} is active across SHOWAVE. ${saveDescription()}`);
+      setStatus(`${designPrefix(state)}${themeName(theme)} · ${mode === 'dark' ? 'Dark' : 'Light'} is active across SHOWAVE. ${saveDescription()}`);
     }
   }
 
@@ -320,6 +442,21 @@
     return custom;
   }
 
+  designInputs.forEach(input => input.addEventListener('change', () => {
+    if (applying || !input.checked) return;
+    if (!appearance || typeof appearance.setDesign !== 'function') {
+      setStatus('The shared Appearance service is unavailable. Reload SHOWAVE and try again.', 'error');
+      paint(getState(), { announce: false });
+      return;
+    }
+    try {
+      const active = appearance.setDesign(input.value, { source: 'preferences-appearance' });
+      paint(active || getState(), { announce: false });
+      setStatus(`${designName(input.value)} is showing in every SHOWAVE window with its own colours. Any palette, Dark or Light still applies on top. ${saveDescription()}`);
+    } catch (error) {
+      setStatus(`The design was not changed: ${error && error.message || error}`, 'error');
+    }
+  }));
   themeInputs.forEach(input => input.addEventListener('change', () => {
     if (applying || !input.checked) return;
     commit({ theme: input.value }, `${themeName(input.value)} selected.`);
@@ -350,7 +487,19 @@
   if (fontScaleReset) fontScaleReset.addEventListener('click', () => commit({ fontScale: 100 }, 'Default text size restored.'));
   if (restoreDefault) restoreDefault.addEventListener('click', () => {
     const defaults = appearance && appearance.defaults;
-    if (defaults) commit(copy(defaults), 'Default dark appearance restored. Save to keep it.');
+    if (!defaults || defaultBusy) return;
+    commit(copy(defaults), 'SHOWAVE default applied in every SHOWAVE window.');
+    const store = defaultStore();
+    if (!store) {
+      showSave('Your default was not removed', 'The SHOWAVE default applies until SHOWAVE closes, but your default on this PC could not be reached from this window. Reopen Preferences from SHOWAVE.', 'error');
+      return;
+    }
+    runDefault('Restoring…', 'Removing your default from this PC…', () => store.clear(), () => {
+      holdSave('SHOWAVE default', 'SHOWAVE default restored. The desktop and browser apps on this PC open with it.', 'default');
+      setStatus('SHOWAVE default restored. Your default was removed from this PC.');
+    }, error => {
+      holdSave('Your default was not removed', `${reasonText(error)} The SHOWAVE default applies until SHOWAVE closes; your default returns next time.`, 'error');
+    });
   });
   if (fontSearch) fontSearch.addEventListener('input', paintFontList);
   if (fontRefresh) fontRefresh.addEventListener('click', loadFonts);
@@ -373,31 +522,36 @@
   });
 
   if (saveButton) saveButton.addEventListener('click', () => {
-    try {
-      if (!appearance || typeof appearance.save !== 'function') throw new Error('Reload Preferences to enable appearance saving.');
-      const result = appearance.save();
-      if (!result || result.ok !== true) throw new Error(result && result.error || 'Browser storage is unavailable.');
-      paintSaveState();
-      setStatus('Appearance saved. You can close Preferences.');
-    } catch (error) {
-      if (saveLabel) saveLabel.textContent = 'Appearance was not saved';
-      if (saveStatus) {
-        saveStatus.textContent = String(error.message || error);
-        saveStatus.dataset.state = 'error';
-      }
+    if (defaultBusy) return;
+    const state = getState(), store = defaultStore();
+    if (!state || !appearance) {
+      showSave('Your default was not saved', 'Reload Preferences to enable Set as my default.', 'error');
+      return;
     }
+    if (!store) {
+      showSave('Your default was not saved', 'Your default is saved by SHOWAVE on this PC, which this window cannot reach. Reopen Preferences from SHOWAVE.', 'error');
+      return;
+    }
+    const record = { version: 1, theme: state.theme, mode: state.mode, custom: copy(state.custom),
+      typography: state.typography ? copy(state.typography) : undefined, fontScale: state.fontScale, design: state.design };
+    runDefault('Saving…', 'Saving your default on this PC…', () => store.save(record), () => {
+      holdSave('Your default', 'Saved on this PC for the desktop and browser apps.', 'saved');
+      setStatus('Your default is saved on this PC. You can close Preferences.');
+    }, error => {
+      holdSave('Your default was not saved', `${reasonText(error)} This look still applies until SHOWAVE closes.`, 'error');
+    });
   });
 
   function connect() {
     appearance = global.OpenLiveAppearance || appearance;
     if (!appearance) {
-      themeInputs.concat(modeInputs).forEach(input => { input.disabled = true; });
+      themeInputs.concat(modeInputs, designInputs).forEach(input => { input.disabled = true; });
       if (resetButton) resetButton.disabled = true;
       [saveButton,fontFamily,fontSearch,fontScale,fontScaleReset,fontWeight,fontItalic,fontReset,fontRefresh,restoreDefault].filter(Boolean).forEach(control => { control.disabled = true; });
       setStatus('The shared Appearance service is unavailable.', 'error');
       return false;
     }
-    themeInputs.concat(modeInputs).forEach(input => { input.disabled = false; });
+    themeInputs.concat(modeInputs, designInputs).forEach(input => { input.disabled = false; });
     if (resetButton) resetButton.disabled = false;
     if (saveButton) saveButton.disabled = typeof appearance.save !== 'function';
     if (unsubscribe) unsubscribe();

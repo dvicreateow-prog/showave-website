@@ -133,7 +133,11 @@
      neutral white - which a hand-tuned table does not do; the previous file's
      palette drifted blue at full RGB, and open white is the single most
      looked-at state in any preview. */
-  const emitterColors = {red:'#ff3157', green:'#2fffa0', blue:'#3b82ff', white:'#f7fbff',
+  /* Red, green and blue are the ones GSL5's engine mixes a colour for (the sRGB primaries, sourceColorValues), so a
+     colour GSL5 asks for is drawn as asked (kit gsl5-led-colours-20261130). The catalogue hues they replace (red
+     #ff3157, green #2fffa0, blue #3b82ff) had no source and carried blue that red and green LEDs do not emit, so
+     gold drew peach. ACME publishes no LED wavelengths: LED colours per product stay a stated gap. */
+  const emitterColors = {red:'#ff0000', green:'#00ff00', blue:'#0000ff', white:'#f7fbff',
     amber:'#ffae32', uv:'#9b5cff', lime:'#b9ff3f', 'cold-white':'#dff5ff', 'warm-white':'#ffd8a6'};
   /* The physical hues above are the auditable block. Mixing has to happen in
      linear light or red+green+blue does not sum to a neutral white, so each is
@@ -141,7 +145,8 @@
      are the same nine colours, in the form the fold needs. */
   const EMITTERS = Object.freeze(Object.keys(emitterColors).reduce((out, key) => {
     const hex = emitterColors[key].slice(1);
-    const raw = [0, 2, 4].map(at => parseInt(hex.slice(at, at + 2), 16) / 255);
+    /* Decoded from sRGB to linear light, so each LED alone shows its own colour (stage-lights, 2026-11-27). */
+    const raw = [0, 2, 4].map(at => { const c = parseInt(hex.slice(at, at + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
     const peak = Math.max(...raw) || 1;
     out[key] = raw.map(component => component / peak);
     return out;
@@ -278,6 +283,19 @@
   /* ------------------------------------------------------------ the fold
      values (0..1 per attribute) + profile -> a Look the renderer can draw.
      No clock is consulted here at all. */
+  /* Where a CCT channel states its temperatures (stage-lights, 2026-11-26): null when its table states none, off on
+     a band without a temperature (Null, Off, No function), else the warmth of that band's kelvin within the table. */
+  function cctState(channel, value) {
+    const fns = Array.isArray(channel && channel.functions) ? channel.functions : [];
+    const kelvin = fn => { const m = /(\d{4,5})\s*k\b/i.exec(String(fn && (fn.name || fn.id) || '')); return m ? Number(m[1]) : NaN; };
+    const all = fns.map(kelvin).filter(Number.isFinite);
+    if (!all.length) return null;
+    const dmx = Math.round(level(value) * (channel.bits === 16 ? 65535 : 255));
+    const k = kelvin(fns.find(fn => dmx >= Number(fn.dmxStart) && dmx <= Number(fn.dmxEnd)));
+    if (!Number.isFinite(k)) return { off: true, warmth: 0 };
+    const hi = Math.max(...all), lo = Math.min(...all);
+    return { off: false, warmth: hi === lo ? 0.5 : (hi - k) / (hi - lo) };
+  }
   function evaluateLook(profile, options) {
     const config = options && typeof options === 'object' ? options : {};
     const index = channelIndex(profile);
@@ -287,7 +305,9 @@
     }
     const values = config.values && typeof config.values === 'object'
       ? config.values : presetValues(profile, config.preset);
-    const provenance = config.values ? 'live' : 'preset';
+    /* A caller may hand over values that are not live output (a Lighting Clip not yet triggered, kit
+       lighting-panel): it says provenance 'preset' and the plate keeps its SOURCE label. */
+    const provenance = config.values ? (config.provenance === 'preset' ? 'preset' : 'live') : 'preset';
     const at = channel => level(values[channel.attribute]);
 
     /* Master intensity. HTP across every dimmer/intensity channel. */
@@ -329,7 +349,9 @@
       /* CCT blends the two white points rather than adding a third colour. */
       index.cct.forEach(channel => {
         if (group.cell && channel.cell !== group.cell) return;
-        const warmth = 1 - at(channel), cold = EMITTERS['cold-white'], warm = EMITTERS['warm-white'];
+        const stated = cctState(channel, at(channel));
+        if (stated && stated.off) return;
+        const warmth = stated ? stated.warmth : 1 - at(channel), cold = EMITTERS['cold-white'], warm = EMITTERS['warm-white'];
         r += cold[0] * (1 - warmth) + warm[0] * warmth;
         g += cold[1] * (1 - warmth) + warm[1] * warmth;
         b += cold[2] * (1 - warmth) + warm[2] * warmth;
@@ -376,13 +398,21 @@
        not be drawn as if they did. 0.5 is the documented mechanical centre. */
     let beam = null;
     if (index.pan || index.tilt) {
+      const findSem = (list, sem) => list.find(c => text(c.semantic || c.attribute) === sem) || null;
+      const goboCh = findSem(index.gobo, 'gobo') || index.gobo[0] || null;
+      const goboRotCh = findSem(index.gobo, 'gobo-rotation');
+      const prismCh = findSem(index.prism, 'prism');
+      const prismRotCh = findSem(index.prism, 'prism-rotation');
       beam = {
         pan: index.pan ? at(index.pan) : 0.5,
         tilt: index.tilt ? at(index.tilt) : 0.5,
         zoom: index.zoom ? at(index.zoom) : null,
         iris: index.iris ? at(index.iris) : null,
         frost: index.frost ? at(index.frost) : null,
-        gobo: index.gobo.length ? at(index.gobo[0]) : null
+        gobo: goboCh ? at(goboCh) : null,
+        goboRotation: goboRotCh ? at(goboRotCh) : null,
+        prism: prismCh ? at(prismCh) : null,
+        prismRotation: prismRotCh ? at(prismRotCh) : null
       };
       /* Travel in degrees, when the personality states it (an R20 MIRROR
          line). The engine used to strip this on normalisation and this file
@@ -624,7 +654,7 @@
       return;
     }
 
-    const look = evaluateLook(profile, { preset, values: config.values });
+    const look = evaluateLook(profile, { preset, values: config.values, provenance: config.provenance });
 
     /* THE ONLY CLOCK IN THIS FILE. A strobing shutter is a real, timed thing
        and the rate comes from the profile's own function table. Above a third
@@ -809,3 +839,30 @@
   global.ShowaveGSL5Preview = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* The lighting view (kit lighting-panel-20261126, 2026-11-28): stage.html?view=monitor is the Stage's 3D view alone, for
+   the Show's Preview Monitor and its own window. stage.html reads this file after the shared hub and before the Stage
+   itself, so the monitor's script is written in here while the page is still being read: it then runs before anything
+   that uses the hub or the GSL5 link, and stage.html stays the Stage kits' own. Anywhere else this does nothing. */
+(function loadStageMonitor(global) {
+  try {
+    const doc = global && global.document, where = global && global.location;
+    if (!doc || !where || doc.readyState !== 'loading' || !/(^|\/)stage\.html$/.test(where.pathname) || !/[?&]view=monitor(&|$)/.test(where.search)) return;
+    doc.write('<link rel="stylesheet" href="showave-stage-monitor.css?v=lighting-view-1"><script src="showave-stage-monitor.js?v=lighting-view-1"><\/script>');
+  } catch (_) { /* the Stage as it was */ }
+})(typeof window !== 'undefined' ? window : undefined);
+
+/* Scene templates (kit stage-templates-20261130, 2026-11-30): SHOWAVE's ready-made looks in the Stage's Lights region
+   (Scenes › Templates) and the GSL5 part that plays them. Written in while each page is still being read, like the
+   lighting view above: stage.html (not its monitor) gets the templates and their tiles, gsl5.html the part that plays
+   them. Anywhere else this does nothing, and both pages stay their kits' own. */
+(function loadStageTemplates(global) {
+  try {
+    const doc = global && global.document, where = global && global.location;
+    if (!doc || !where || doc.readyState !== 'loading') return;
+    if (/(^|\/)stage\.html$/.test(where.pathname) && !/[?&]view=monitor(&|$)/.test(where.search))
+      doc.write('<link rel="stylesheet" href="showave-stage-templates.css?v=templates-1"><script src="showave-light-templates.js?v=templates-1"><\/script><script src="showave-stage-templates.js?v=templates-1"><\/script>');
+    else if (/(^|\/)gsl5\.html$/.test(where.pathname))
+      doc.write('<script src="gsl5-stage-templates.js?v=templates-1"><\/script>');
+  } catch (_) { /* the pages as they were */ }
+})(typeof window !== 'undefined' ? window : undefined);

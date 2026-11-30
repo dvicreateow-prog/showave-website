@@ -307,9 +307,9 @@ input[type=range].warn::-webkit-slider-thumb{ background:var(--red); }
 .layer .lfad .vfad i b{ left:50%; right:auto; margin-left:-7px; top:0;
   width:14px; height:13px; border-radius:2px; line-height:13px; text-align:center;
   font-size:9px; font-weight:700; }
-.layer .lfad .vfad.m i b{ background:var(--fader-m); color:#f2f4ff; }
-.layer .lfad .vfad.a i b{ background:var(--fader-a); color:#2a2200; }
-.layer .lfad .vfad.v i b{ background:var(--fader-v); color:#04220f; }
+.layer .lfad .vfad.m i b{ background:var(--fader-m); color:var(--fader-ink); }
+.layer .lfad .vfad.a i b{ background:var(--fader-a); color:var(--fader-ink); }
+.layer .lfad .vfad.v i b{ background:var(--fader-v); color:var(--fader-ink); }
 /* The composition strip's Master and Speed run SIDEWAYS. The layer strip's
    M/A/V are upright faders — layers.htm, "grab the 'V' slider to fade the layer
    in and out" — but the composition row is a 26px band across the top of the
@@ -329,7 +329,9 @@ input[type=range].warn::-webkit-slider-thumb{ background:var(--red); }
 .hfad b{ position:absolute; inset:0; display:flex; align-items:center;
   justify-content:flex-start; padding-left:5px; text-align:left; font-size:9px;
   color:#fff; text-shadow:0 0 2px rgba(0,0,0,.85); }
-/* Master is red and Speed is green in Layout Buttons/6.svg, each drawn twice
+/* (Strip colours, 2026-11-22: Master and Speed now take the interface accent,
+   --fader-fill; the drawing's red and green described here are history.)
+   Master is red and Speed is green in Layout Buttons/6.svg, each drawn twice
    - once at full width for the rail and once at the value for the fill - so
    the rail is the same hue held back rather than a neutral groove. By id
    because both carry class `m`: #cSpeed is not a second Master, and the
@@ -724,9 +726,13 @@ input[type=range].warn::-webkit-slider-thumb{ background:var(--red); }
 /* !important, because openlive-appearance.css paints every .layer .vfad with
    `background:var(--ctl-face) !important` for the shared chassis. The folded
    fader is the one that must not take it: its track IS a value readout. */
-.layer.folded > .lfad .vfad.v{ cursor:ew-resize; background:#a97c7c !important; }
-.layer.folded > .lfad .vfad.v > i{ background:#5170ff !important; }
-.layer.folded > .lfad .vfad.v > i > b{ background:transparent; color:#0d0d0d; }
+/* Strip colours (2026-11-22): the drawing's #a97c7c track and #5170ff fill
+   gave way to the interface accent, held back on the chassis for the track
+   (the composition Master and Speed rails' own arithmetic), with a light
+   letter that reads over both, as the sideways .hfad legends do. */
+.layer.folded > .lfad .vfad.v{ cursor:ew-resize; background:color-mix(in srgb,var(--fader-fill) 26%,var(--ctl-face,var(--inset))) !important; }
+.layer.folded > .lfad .vfad.v > i{ background:var(--fader-fill) !important; }
+.layer.folded > .lfad .vfad.v > i > b{ background:transparent; color:#fff; text-shadow:0 0 2px rgba(0,0,0,.85); }
 /* The fill is a rounded pill at BOTH ends in the drawing, sitting inside the
    track rather than being clipped flush by it - so the radius goes on <i> too,
    not only on the chassis. */
@@ -748,7 +754,7 @@ input[type=range].warn::-webkit-slider-thumb{ background:var(--red); }
      on left:50%. Undoing the chip's SIZE and RADIUS but leaving that offset
      put the letter at 5 - 7 = -2px, i.e. outside the fader's left edge. */
   margin-left:0;
-  background:transparent; border-radius:0; color:#0d0d0d;
+  background:transparent; border-radius:0; color:#fff;   /* light over the accent fill and its held-back track (strip colours, 2026-11-22) */
   font-size:9px; font-weight:700; transform:none; }
 /* the +/- handle next to the name [layers.htm] */
 /* width, not just flex-basis: .lfold is a grid child in .lrow2, where flex has
@@ -3240,7 +3246,7 @@ table.datatable tr.missing td{ color:#d98a80; }
 .layer .tfad i b{ position:absolute; left:50%; margin-left:-7px; top:50%; margin-top:-6.5px;
   width:14px; height:13px; border-radius:2px; background:var(--fader-t);
   display:flex; align-items:center; justify-content:center; pointer-events:none;
-  font-size:9px; font-weight:700; color:#04220f; text-shadow:none; }
+  font-size:9px; font-weight:700; color:var(--fader-ink); text-shadow:none; }
 .layer .tfad:focus-visible{ outline:1px solid var(--mint); outline-offset:1px; }
 .layer .tfad[aria-disabled="true"]{ cursor:default; opacity:.5; }
 
@@ -3543,16 +3549,26 @@ table.datatable tr.missing td{ color:#d98a80; }
      paint it cyan (#5ce1e6) on all four faders, and it is black here by
      request. Nothing measured says black - it is a decision, and the slot
      rule turns it into a carved groove rather than a flat stripe. */
+  /* STRIP COLOURS (showave-strip-colours-2026-11-22). The handle and fill
+     colours below USED TO BE the drawings' own (M #5170ff, A #ffde59, V and T
+     #00bf63, Master #ff3131, Speed #00bf63): stock Canva colours the user no
+     longer wanted on the strip's buttons. Their choice, 2026-11-22, "Studio
+     blue + silver": M, A, V and T are one silver cap with a dark letter (the
+     letter says which fader it is, as on the Broadcast T-bar), and every
+     sideways fill takes the interface accent, so it follows the interface
+     design and accent in Preferences (Studio #0A84FF; Speed a lighter tint). */
+  --fader-ink:#15181e;     /*  the letter on every silver handle          */
+  --fader-fill:var(--color-accent,#0A84FF); /* Master, groups, folded V  */
   --fader-track:#000000;   /*  the slot floor, shared by M, A, V and T.
                                NOT from the drawings - see above. The groove's
                                lit end is mixed off this one value, so this is
                                still the only number to change.             */
-  --fader-m:#5170ff;       /*  Master handle                              */
-  --fader-a:#ffde59;       /*  Audio handle                               */
-  --fader-v:#00bf63;       /*  Video handle                               */
-  --fader-t:#00bf63;       /*  Transition handle                          */
-  --fader-master:#ff3131;  /*  composition Master, sideways               */
-  --fader-speed:#00bf63;   /*  composition Speed, sideways                */
+  --fader-m:#c9ced8;       /*  Master handle                              */
+  --fader-a:#c9ced8;       /*  Audio handle                               */
+  --fader-v:#c9ced8;       /*  Video handle                               */
+  --fader-t:#c9ced8;       /*  Transition handle                          */
+  --fader-master:var(--fader-fill);  /*  composition Master, sideways               */
+  --fader-speed:color-mix(in srgb,var(--fader-fill) 70%,#fff);   /*  composition Speed, sideways                */
   /* 4, was 5, and the 5 was a MEASUREMENT ERROR of a specific kind worth
      recording. The drawings' rounded rects were read out of their path data,
      where the radius really is 5.00 at every control size. But those paths
@@ -4235,3 +4251,165 @@ input[type=range]::-webkit-slider-runnable-track{ height:var(--step-8); }
 .content-player-seek{display:block;width:calc(100% - 14px);margin:3px 7px;}
 .content-player-dialog [hidden]{display:none!important;}
 .content-player-dialog>footer{justify-content:space-between;align-items:center;}
+
+/* Lighting Clip panel (kit lighting-panel-20261126). These rules live in the Show's own sheet because the Show window
+   never loaded gsl5-library.css, where the panel's first styles were written, so its controls drew unstyled. */
+.lighting-card{display:flex;align-items:center;gap:9px;margin:7px 8px 6px;padding:7px 8px;border:1px solid var(--line2,#34373b);border-radius:5px;background:color-mix(in srgb,var(--txt,#cdd0d4) 4%,transparent)}
+.lighting-card-tile{flex:none;display:grid;place-items:center}
+.lighting-card-tile>svg{box-sizing:border-box;width:28px;height:28px;padding:4px;border-radius:6px;background:var(--tool-tile,#ffd100);color:var(--tool-ink,#17458f);stroke:currentColor;stroke-width:1.5;fill:none}
+.lighting-card-tile .showave-icon-tone{display:none}
+.lighting-card-text{flex:1 1 auto;min-width:0}
+.lighting-card-text strong,.lighting-card-text small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lighting-card-text strong{color:var(--txt-hi,#eef3f8);font-size:12px;font-weight:600;line-height:1.3}
+.lighting-card-text small{color:var(--txt-dim,#848b94);font-size:10px;line-height:1.3}
+.lighting-quantity-control{flex:none;display:grid;grid-template-columns:22px 40px 22px;align-items:center;gap:2px}
+.lighting-quantity-control :is(button,input),.lighting-effect-row button{box-sizing:border-box;min-height:22px;border:1px solid var(--line2,#35383d);border-radius:3px;background:var(--panel2,#16181b);color:var(--txt,#cdd2d8);font:600 11px/1 "Segoe UI",system-ui,sans-serif}
+.lighting-quantity-control button,.lighting-effect-row button{padding:0;cursor:pointer}
+.lighting-quantity-control input{width:100%;min-width:0;padding:2px 3px;text-align:center;appearance:textfield;-moz-appearance:textfield}
+.lighting-quantity-control input::-webkit-inner-spin-button,.lighting-quantity-control input::-webkit-outer-spin-button{appearance:none;-webkit-appearance:none;margin:0}
+.lighting-quantity-control button:hover,.lighting-effect-row button:hover:not(:disabled){border-color:var(--blue,#168cff);color:var(--txt-hi,#fff)}
+.lighting-chips{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:0 8px 7px}
+.lighting-chip{padding:1px 8px;border:1px solid var(--line2,#34373b);border-radius:10px;color:var(--txt-dim,#9aa0a7);font-size:10.5px;line-height:16px;white-space:nowrap}
+.lighting-chip b{color:var(--txt-hi,#eef3f8);font-weight:600}
+.lighting-chip.ok{border-color:#235234;background:#16301f;color:#8fe0a6}
+.lighting-chip.warn{border-color:#6b4f14;background:#3a2c10;color:#ffc963}
+.lighting-chip-action,.lighting-chip-link{padding:1px 9px;border-radius:10px;font:600 10.5px/16px "Segoe UI",system-ui,sans-serif;cursor:pointer}
+.lighting-chip-action{border:1px solid var(--blue,#168cff);background:var(--blue,#168cff);color:#fff}
+.lighting-chip-action:disabled{opacity:.5;cursor:default}
+.lighting-chip-link{margin-left:auto;border:1px solid transparent;background:transparent;color:var(--mint,#38c997)}
+.lighting-chip-link:hover{border-color:var(--mint,#38c997)}
+.lighting-segments{display:flex;min-width:0;border:1px solid var(--line2,#34373b);border-radius:4px;overflow:hidden}
+.lighting-segments button{flex:1 1 0;min-width:0;height:20px;padding:0 3px;border:0;border-left:1px solid var(--line2,#34373b);border-radius:0;background:transparent;color:var(--txt-dim,#9aa0a7);font:11px/1 "Segoe UI",system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.lighting-segments button:first-child{border-left:0}
+.lighting-segments button:hover{color:var(--txt-hi,#fff)}
+.lighting-segments button[aria-checked="true"]{background:color-mix(in srgb,var(--blue,#168cff) 28%,transparent);color:var(--txt-hi,#fff)}
+.lighting-segments button:disabled{cursor:default;opacity:.6}
+/* Source: each key is as wide as its own name and the spare room is shared, so "Open White" is not cut while "Home"
+   has room to spare. When the panel is too narrow for the four full names, the short ones take over. */
+.lighting-source-row{container-type:inline-size}
+.lighting-source-row .lighting-segments button{flex:1 1 auto}
+.lighting-short{display:none}
+@container (max-width:340px){.lighting-source-row .lighting-long{display:none}.lighting-source-row .lighting-short{display:inline}}
+.lighting-slider{display:flex;align-items:center;gap:6px;min-width:0}
+.lighting-slider input[type=range]{flex:1 1 auto;min-width:0}
+.lighting-slider input[type=number]{box-sizing:border-box;width:64px;min-height:20px;padding:2px 5px;border:1px solid var(--line2,#35383d);border-radius:3px;background:var(--panel2,#16181b);color:var(--txt,#cdd2d8);font:11px/1 "Segoe UI",system-ui,sans-serif}
+.lighting-slider output{flex:none;min-width:34px;color:var(--txt,#cdd2d8);font-size:11px;text-align:right}
+.lighting-slider span{flex:none;color:var(--txt-dim,#848b94);font-size:11px}
+/* Lighting Effects (step 3): each effect is a row that opens to its settings. The settings are the inspector's own
+   .prow rows, with the control sizes of Source, Intensity and Fade above. A key that is on has a soft fill of the
+   accent, never a line along one edge. */
+.lighting-effect{border-bottom:1px solid var(--line,#2d3035)}
+.lighting-effect-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:6px;min-height:34px;padding:4px 8px}
+.lighting-effect.bypassed :is(.lighting-effect-name,.lighting-effect-body){opacity:.5}
+.lighting-effect-row .lighting-effect-name{position:relative;min-width:0;min-height:26px;padding:0 0 0 13px;border:0;background:transparent;text-align:left;font-weight:400}
+.lighting-effect-name::before{content:'▶';position:absolute;left:1px;top:50%;transform:translateY(-50%);font-size:7px;color:var(--txt-dim,#9a9a9a)}
+.lighting-effect-name[aria-expanded="true"]::before{content:'▼'}
+.lighting-effect-name:disabled{cursor:default}
+.lighting-effect-name:disabled::before{content:''}
+.lighting-effect-name:focus-visible,.lighting-fx-more>summary:focus-visible{outline:1px solid var(--mint,#38c997);outline-offset:1px}
+.lighting-effect-row strong,.lighting-effect-row small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
+.lighting-effect-row strong{color:var(--txt-hi,#eef3f8);font-size:11px;font-weight:600}
+.lighting-effect-row small{color:var(--txt-dim,#848b94);font-size:10px;font-weight:400}
+.lighting-effect-row small.warn{color:var(--amber,#ffb547)}
+.lighting-effect-row .lighting-effect-toggle{font-size:10px;color:var(--txt-dim,#9aa0a7)}
+.lighting-effect-row .lighting-effect-toggle[aria-pressed="true"]{border-color:color-mix(in srgb,var(--blue,#168cff) 45%,var(--line2,#35383d));background:color-mix(in srgb,var(--blue,#168cff) 28%,transparent);color:var(--txt-hi,#fff)}
+.lighting-effect-actions{display:flex;gap:2px}
+.lighting-effect-actions button{width:22px}
+.lighting-effect-actions button:disabled{opacity:.25;cursor:default}
+.lighting-effect-body{padding:0 0 6px}
+.prow.lighting-fx-row{height:auto;min-height:24px}
+.lighting-fx-control{min-width:0;container-type:inline-size}
+/* The panel follows the window (about 392 px wide in a 1600 px window, 312 px in a 1280 px one). When a Speed row
+   runs out of room it gives up its second readout, which the row's own line above already says. */
+@container (max-width:190px){.lighting-fx-speed output{display:none}}
+@container (max-width:228px){.lighting-fx-speed.synced output{display:none}}
+.lighting-fx-shapes button{display:grid;place-items:center;height:22px;padding:0}
+.lighting-fx-shapes svg{display:block;width:24px;height:14px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.lighting-fx-speed input[type=number]{width:52px}
+.lighting-fx-speed span{white-space:nowrap}
+.lighting-fx-speed button{box-sizing:border-box;flex:none;width:24px;min-height:20px;margin-left:-4px;padding:0;border:1px solid var(--line2,#35383d);border-radius:3px;background:var(--panel2,#16181b);color:var(--txt,#cdd2d8);font:600 10px/1 "Segoe UI",system-ui,sans-serif;cursor:pointer}
+.lighting-fx-speed button:first-of-type{margin-left:0}
+.lighting-fx-speed button:hover:not(:disabled){border-color:var(--blue,#168cff);color:var(--txt-hi,#fff)}
+.lighting-fx-speed output{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt-dim,#848b94)}
+.lighting-fx-speed output.warn,.lighting-fx-speed input.warn{color:var(--amber,#ffb547)}
+.lighting-fx-speed input.warn{border-color:#6b4f14}
+.lighting-fx-row .lighting-fx-select{box-sizing:border-box;width:100%;height:20px;padding:0 4px;border:1px solid var(--line2,#35383d);border-radius:3px;background:var(--panel2,#16181b);color:var(--txt,#cdd2d8);font:11px/1 "Segoe UI",system-ui,sans-serif}
+.lighting-fx-more>summary{width:max-content;margin-left:108px;color:var(--txt-dim,#9aa0a7);font-size:10.5px;line-height:20px;cursor:pointer}
+.lighting-fx-more>summary:hover{color:var(--txt,#cdd0d4)}
+.lighting-notice{display:flex;align-items:flex-start;gap:6px;margin:6px 8px;padding:5px 8px;border:1px solid #6b4f14;border-radius:4px;background:#3a2c10;color:#ffc963;font-size:10.5px;line-height:1.4}
+.lighting-notice span{flex:1 1 auto;min-width:0}
+.lighting-notice button{flex:none;width:16px;height:16px;padding:0;border:0;border-radius:3px;background:transparent;color:inherit;font:600 12px/1 "Segoe UI",system-ui,sans-serif;cursor:pointer}
+.lighting-notice button:hover{background:color-mix(in srgb,#ffc963 22%,transparent)}
+.lighting-chip-link.open{border-color:var(--mint,#38c997)}
+.lighting-chip-link:disabled{opacity:.45;cursor:default;border-color:transparent}
+/* Step 4: colour and strobe on the Clip. A chosen swatch carries a dot in its middle, never a ring or an edge line. */
+.prow.lighting-look-row{height:auto;min-height:24px}
+.lighting-look-control{min-width:0;container-type:inline-size}
+.prow.lighting-look-row.idle .lighting-look-control{opacity:.45}
+.lighting-swatches{display:flex;align-items:center;justify-content:space-between;gap:2px;min-width:0}
+.lighting-swatches>button,.lighting-swatch-custom{position:relative;box-sizing:border-box;flex:0 0 auto;width:17px;height:17px;margin:0;padding:0;border:1px solid rgba(255,255,255,.25);border-radius:50%;background:var(--swatch,#fff);cursor:pointer}
+.lighting-swatches>button.white{background:#f4f4f2}
+.lighting-swatch-custom{background:conic-gradient(#f22,#fd0,#2d4,#0df,#25f,#e1e,#f22)}
+.lighting-swatch-custom.set{background:var(--swatch)}
+.lighting-swatch-custom input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer}
+.lighting-swatches [aria-checked="true"]::after{content:'';position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.75);pointer-events:none}
+.lighting-swatches>button:hover,.lighting-swatch-custom:hover{border-color:rgba(255,255,255,.7)}
+.lighting-swatches>button:focus-visible,.lighting-swatch-custom:focus-within{outline:1px solid var(--mint,#38c997);outline-offset:1px}
+@container (max-width:205px){.lighting-swatches>button,.lighting-swatch-custom{width:14px;height:14px}}
+.lighting-look-select{box-sizing:border-box;width:100%;height:20px;padding:0 4px;border:1px solid var(--line2,#35383d);border-radius:3px;background:var(--panel2,#16181b);color:var(--txt,#cdd2d8);font:11px/1 "Segoe UI",system-ui,sans-serif}
+.lighting-white span{flex:none;color:var(--txt-dim,#848b94);font-size:10.5px}
+.lighting-white button,.lighting-strobe button.reset{box-sizing:border-box;flex:none;width:22px;min-height:20px;padding:0;border:1px solid var(--line2,#35383d);border-radius:3px;background:var(--panel2,#16181b);color:var(--txt,#cdd2d8);font:600 11px/1 "Segoe UI",system-ui,sans-serif;cursor:pointer}
+.lighting-white button:hover{border-color:var(--blue,#168cff);color:var(--txt-hi,#fff)}
+.lighting-strobe{display:flex;align-items:center;gap:6px;min-width:0}
+.lighting-strobe .lighting-segments{flex:0 0 84px}
+.lighting-strobe input{box-sizing:border-box;flex:none;width:52px;min-height:20px;padding:2px 5px;border:1px solid var(--line2,#35383d);border-radius:3px;background:var(--panel2,#16181b);color:var(--txt,#cdd2d8);font:11px/1 "Segoe UI",system-ui,sans-serif}
+.lighting-strobe input:disabled{opacity:.5}
+.lighting-strobe span{flex:none;color:var(--txt-dim,#848b94);font-size:11px;white-space:nowrap}
+.lighting-strobe .warn{color:var(--amber,#ffb547)}
+.lighting-strobe input.warn{border-color:#6b4f14}
+@container (max-width:200px){.lighting-strobe{gap:4px}.lighting-strobe .lighting-segments{flex-basis:70px}.lighting-strobe input{width:44px}}
+.lighting-row-note{display:block;overflow:hidden;padding-left:6px;color:var(--txt-dim,#9aa0a7);font-size:10.5px;line-height:20px;white-space:nowrap;text-overflow:ellipsis}
+/* The segment groups clip their corners, which cut a focus ring down to one coloured edge: draw it inside instead. */
+.lighting-segments button:focus-visible{outline:none;box-shadow:inset 0 0 0 1px var(--mint,#38c997)}
+/* Shown while a Show's own lighting could not be handed to GSL5 (the Show keeps it; see show-lighting in app.js).
+   It sits above the session notice, which uses the same corner. */
+#showLightingNotice,#showLightingSizeNotice{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:9000;display:flex;align-items:center;gap:8px;max-width:min(760px,calc(100vw - 32px));padding:7px 8px 7px 12px;border:1px solid #6b4f14;border-radius:6px;background:#2b2210;color:#ffd98a;font:12px/1.35 "Segoe UI",system-ui,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.45)}
+#showLightingSizeNotice{bottom:128px}
+:is(#showLightingNotice,#showLightingSizeNotice) span{flex:1 1 auto;min-width:0}
+:is(#showLightingNotice,#showLightingSizeNotice) button{flex:none}
+.dropdown.lighting-fx-menu .dd-item.lighting-fx-menu-group{padding-top:4px;padding-bottom:1px;color:var(--menu-header,var(--menu-disabled,#8a8f96));font-size:10px}
+.lighting-empty,.lighting-list-note,.lighting-preview-line{padding:6px 10px;color:var(--txt-dim,#9aa0a7);font-size:10.5px;line-height:1.4}
+.lighting-needs-patch{color:var(--amber,#ffb547)!important}
+.lighting-lights{width:calc(100% - 16px);margin:4px 8px 2px;border-collapse:collapse;table-layout:fixed;font-size:10.5px}
+.lighting-lights th{padding:2px 4px;border-bottom:1px solid var(--line2,#34373b);color:var(--txt-dim,#848b94);font-weight:600;text-align:left}
+.lighting-lights td{padding:3px 4px;border-bottom:1px solid var(--line,#2d3035);color:var(--txt,#cdd0d4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lighting-lights :is(th,td):nth-child(1){width:30px}
+.lighting-lights :is(th,td):nth-child(3){width:62px}
+/* The mode is the same for every light of a Clip and is in the chip above; the name, with its number, gets the room. */
+.lighting-lights :is(th,td):nth-child(4){width:22%}
+.lighting-lights :is(th,td):nth-child(5){width:28px;text-align:right}
+.lighting-lights .lighting-address{font-family:Consolas,"Cascadia Mono",monospace;color:var(--amber,#ffb547)}
+.lighting-notes{padding:0 10px 7px;color:var(--txt-dim,#9aa0a7);font-size:10.5px}
+.lighting-notes summary{width:max-content;cursor:pointer;color:var(--txt,#cdd0d4)}
+.lighting-notes p{margin:4px 0 0;line-height:1.4}
+.lighting-hazard{color:var(--amber,#ffb547)!important}
+
+/* The lighting view (kit lighting-panel-20261126, step A): the Stage's 3D view over the Preview Monitor while a
+   Lighting Clip is previewed, and ⧉ in the monitor's foot for its own window. Hidden, the view keeps its size, so
+   the Stage does not re-measure. */
+.mon-body .lighting-view-frame { position:absolute; border:0; margin:0; padding:0; background:#000; z-index:2; visibility:hidden; pointer-events:none; }
+.mon-body .lighting-view-frame.on { visibility:visible; pointer-events:auto; }
+.mon-foot .lighting-view-pop { display:inline-grid; place-items:center; min-width:20px; height:18px; margin:0 3px 0 0; padding:0 4px; border:1px solid transparent;
+  border-radius:4px; background:transparent; color:inherit; font:inherit; font-size:13px; line-height:1; cursor:pointer; }
+.mon-foot .lighting-view-pop:hover { background:color-mix(in srgb,var(--mint,#38c997) 16%,transparent); color:var(--txt-hi,#fff); }
+.mon-foot .lighting-view-pop:focus-visible { outline:none; box-shadow:inset 0 0 0 1px var(--mint,#38c997); }
+.mon-foot .lighting-view-pop[hidden] { display:none; }
+
+/* Workspace startup uses the same progress arc as a loading Show Grid clip. */
+.sw-load-mark{display:grid;place-items:center;position:relative;width:48px;height:48px;margin:auto}
+.sw-load-mark .clip-loading-ring{width:48px;height:48px;background:conic-gradient(var(--color-accent,#008cff) var(--load-progress,22%),var(--line,#414447) 0);mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 0)}
+.sw-load-mark img{position:absolute;width:28px;height:28px}
+.sw-load-mark[data-pending] .clip-loading-ring{animation:clip-load-spin .85s linear infinite}
+.sw-load-value{font-variant-numeric:tabular-nums;color:var(--txt-dim,#aeb3ba);font-size:11px}
+@media(prefers-reduced-motion:reduce){.sw-load-mark[data-pending] .clip-loading-ring{animation:none}}
+

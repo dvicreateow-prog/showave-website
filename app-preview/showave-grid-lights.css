@@ -1,0 +1,133 @@
+/* SHOWAVE Grid Tool · Lights plan (kit grid-lights-20261127). The plan lies over the canvas area; the Grid Tool's own
+   canvases stay laid out underneath (hidden, not removed), so their measurements hold while Lights is open. The
+   bar and the card use the same glass as the Grid Tool's floating bars. A selected light gets a soft halo of its
+   own colour, never an edge line. */
+body.showave-grid.grid-lights-on .grid-viewport > :not(.grid-viewport-switch):not(.grid-lights) { visibility:hidden !important; }
+body.showave-grid .grid-lights {
+  position:absolute; inset:0; z-index:5; overflow:hidden; outline:0; touch-action:none;
+  background-color:color-mix(in srgb,var(--color-bg,#0d1014) 58%,transparent);
+  background-image:radial-gradient(var(--n900,#252a31) 1px,transparent 1px);
+  background-size:22px 22px;
+}
+body.showave-grid .grid-lights[hidden] { display:none !important; }
+body.showave-grid .grid-lights:focus-visible { box-shadow:inset 0 0 0 1px var(--color-accent,#4ea1ff); }
+.grid-lights-plan { position:absolute; inset:0; width:100%; height:100%; cursor:grab; user-select:none; }
+.grid-lights.panning .grid-lights-plan { cursor:grabbing; }
+.grid-lights-bar,.grid-lights-card {
+  position:absolute; z-index:2;
+  border:1px solid var(--glass-border,var(--line2,#34373b)); border-radius:var(--radius-md,8px);
+  background:color-mix(in srgb,var(--panel,#16181b) 86%,transparent);
+  box-shadow:0 8px 22px rgba(0,0,0,.28); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+}
+.grid-lights-bar { top:10px; right:10px; display:flex; align-items:center; gap:6px; max-width:calc(100% - 20px); padding:3px 4px 3px 10px; }
+.grid-lights-bar strong { flex:none; color:var(--txt-hi,#eef3f8); font-size:12px; font-weight:600; white-space:nowrap; }
+.grid-lights-universes { display:flex; flex-wrap:nowrap; gap:4px; min-width:0; overflow:hidden; }
+.grid-lights-chip { display:inline-flex; flex:none; align-items:center; gap:5px; padding:1px 7px; border:1px solid var(--line2,#34373b); border-radius:10px; color:var(--txt-dim,#9aa0a7); font-size:10.5px; line-height:16px; white-space:nowrap; }
+.grid-lights-chip i { width:7px; height:7px; border-radius:50%; background:var(--c); }
+.grid-lights-chip b { color:var(--txt-hi,#eef3f8); font-weight:600; }
+.grid-lights-chip.over { border-color:#6b4f14; background:#3a2c10; color:#ffc963; }
+.grid-lights-bar button { flex:none; min-width:26px; height:24px; padding:0 7px; border:1px solid transparent; border-radius:var(--radius-sm,5px); background:transparent; color:var(--txt,#cdd2d8); font:600 12px/1 "Segoe UI",system-ui,sans-serif; cursor:pointer; }
+.grid-lights-bar button:hover { background:color-mix(in srgb,var(--txt-hi,#fff) 7%,transparent); color:var(--txt-hi,#fff); }
+.grid-lights-bar button:focus-visible { outline:1px solid var(--color-accent,#4ea1ff); outline-offset:-1px; }
+.grid-lights-card { left:10px; bottom:10px; display:flex; flex-direction:column; gap:1px; max-width:min(440px,calc(100% - 20px)); padding:7px 11px; color:var(--txt,#cdd2d8); font-size:11px; line-height:1.45; }
+.grid-lights-card strong { color:var(--txt-hi,#eef3f8); font-size:12px; font-weight:600; }
+.grid-lights-card .gl-tip { color:var(--txt-dim,#9aa0a7); }
+.grid-lights-card .gl-note.good { color:var(--mint,#38c997); }
+.grid-lights-card .gl-note.warn { color:var(--amber,#ffb547); }
+.grid-lights-empty { position:absolute; inset:0; display:grid; place-items:center; margin:0; color:var(--txt-dim,#9aa0a7); pointer-events:none; }
+.grid-lights-empty[hidden] { display:none; }
+.grid-lights-plan text { font:10.5px "Segoe UI",system-ui,sans-serif; fill:var(--txt-dim,#9aa0a7); }
+.grid-lights-plan .gl-grid { stroke:color-mix(in srgb,var(--txt-dim,#9aa0a7) 14%,transparent); stroke-width:1; }
+.grid-lights-plan .gl-grid.major { stroke:color-mix(in srgb,var(--txt-dim,#9aa0a7) 30%,transparent); }
+.grid-lights-plan .gl-deck { fill:color-mix(in srgb,var(--txt-hi,#fff) 6%,transparent); stroke:color-mix(in srgb,var(--txt-hi,#fff) 42%,transparent); stroke-width:1.2; }
+.grid-lights-plan .gl-item { fill:color-mix(in srgb,var(--txt-hi,#fff) 3%,transparent); stroke:color-mix(in srgb,var(--txt-dim,#9aa0a7) 60%,transparent); stroke-width:1; stroke-dasharray:4 3; }
+.grid-lights-plan .gl-truss { stroke:#a9afb7; stroke-width:4; stroke-linecap:round; }
+.grid-lights-plan .gl-truss-ring { fill:none; stroke:#a9afb7; stroke-width:4; }
+.grid-lights-plan .gl-tower { fill:#a9afb7; }
+.grid-lights-plan .gl-wall { stroke:var(--color-accent,#4ea1ff); stroke-width:6; }
+.grid-lights-plan .gl-label.strong { fill:var(--txt,#cdd2d8); font-weight:600; }
+.grid-lights-plan .gl-label.dim { fill:color-mix(in srgb,var(--txt-dim,#9aa0a7) 80%,transparent); font-size:10px; }
+.grid-lights-plan .gl-edge { fill:var(--txt-dim,#9aa0a7); font-size:10px; letter-spacing:.14em; }
+.grid-lights-plan .gl-light { cursor:pointer; }
+.grid-lights-plan .gl-light .dot { fill:var(--c); stroke:rgba(0,0,0,.55); stroke-width:1; }
+.grid-lights-plan .gl-light.floor .dot { fill:color-mix(in srgb,var(--c) 22%,var(--panel,#16181b)); stroke:var(--c); stroke-width:2; }
+.grid-lights-plan .gl-light .halo { fill:color-mix(in srgb,var(--c) 28%,transparent); }
+.grid-lights-plan .gl-light .n { fill:#071018; font-size:10px; font-weight:700; text-anchor:middle; dominant-baseline:central; pointer-events:none; }
+.grid-lights-plan .gl-light.floor .n { fill:var(--txt-hi,#eef3f8); }
+.grid-lights-plan .gl-light .a { fill:var(--txt,#cdd2d8); font:10px Consolas,"Cascadia Mono",monospace; dominant-baseline:central; pointer-events:none; }
+.grid-lights-plan .gl-light.pending { opacity:.72; }
+/* Words sit on a halo of the background, so a label that has to cross a truss or a deck edge still reads. */
+.grid-lights-plan .gl-label,.grid-lights-plan .gl-edge,.grid-lights-plan .gl-light .a {
+  paint-order:stroke; stroke:color-mix(in srgb,var(--color-bg,#0d1014) 92%,transparent); stroke-width:3px; stroke-linejoin:round;
+}
+/* Live (kit grid-lights-live-20261130): each light in its colour and level as GSL5 plays it, with its universe colour
+   as the ring (dashed for a light on the floor); a moving head's line to where its beam goes; the templates row under
+   the plan. Selected chips and tiles get a soft accent fill, never an edge strip. */
+.grid-lights-plan .gl-light .glow { fill:var(--lc,transparent); opacity:0; pointer-events:none; }
+.grid-lights-plan .gl-light.live .glow { opacity:var(--lo,0); }
+.grid-lights-plan .gl-light.live .dot { fill:var(--lf,#16181b); stroke:var(--c); stroke-width:2.2; }
+.grid-lights-plan .gl-light.live.floor .dot { stroke-dasharray:3.2 2.2; }
+.grid-lights-plan .gl-light.live .n { fill:var(--lt,#eef3f8); }
+.grid-lights-plan .gl-beams { pointer-events:none; }
+.grid-lights-plan .gl-beam { fill:none; stroke-width:2; stroke-linecap:round; }
+.grid-lights-plan .gl-beam.off,.grid-lights-plan .gl-pool.off,.grid-lights-plan .gl-up.off { fill:none; stroke:color-mix(in srgb,var(--txt-dim,#9aa0a7) 70%,transparent); stroke-width:1.2; stroke-dasharray:4 3; }
+.grid-lights-plan .gl-pool { stroke:none; }
+.grid-lights-plan .gl-up { fill:none; stroke-width:1.6; stroke-dasharray:2.5 2.5; }
+.grid-lights-live { display:inline-flex; flex:none; align-items:center; gap:5px; padding:1px 8px; border-radius:10px; color:var(--txt-dim,#9aa0a7); font-size:10.5px; line-height:16px; white-space:nowrap; cursor:default; }
+.grid-lights-live::before { content:""; width:7px; height:7px; border-radius:50%; background:color-mix(in srgb,var(--txt-dim,#9aa0a7) 55%,transparent); }
+.grid-lights-live.on { color:var(--mint,#38c997); background:color-mix(in srgb,var(--mint,#38c997) 12%,transparent); }
+.grid-lights-live.on::before { background:var(--mint,#38c997); }
+.grid-lights-live.armed { color:var(--amber,#ffb547); background:color-mix(in srgb,var(--amber,#ffb547) 13%,transparent); }
+.grid-lights-live.armed::before { background:var(--amber,#ffb547); }
+.grid-lights-bar button[aria-pressed="true"] { background:color-mix(in srgb,var(--color-accent,#4ea1ff) 18%,transparent); color:var(--txt-hi,#fff); }
+.grid-lights.has-templates .grid-lights-card { bottom:calc(var(--glt-h,96px) + 20px); }
+.grid-lights-card .gl-live-line { display:flex; align-items:center; gap:6px; color:var(--txt,#cdd2d8); }
+.grid-lights-card .gl-live-line:empty { display:none; }
+.grid-lights-card .gl-live-line i { flex:none; width:10px; height:10px; border-radius:50%; box-shadow:0 0 0 1px rgba(0,0,0,.45),0 0 0 2px color-mix(in srgb,var(--txt-dim,#9aa0a7) 35%,transparent); }
+.grid-lights-card .gl-sheet { align-self:flex-start; height:24px; margin-top:5px; padding:0 10px; border:1px solid var(--line2,#34373b); border-radius:var(--radius-sm,5px); background:color-mix(in srgb,var(--txt-hi,#fff) 5%,transparent); color:var(--txt-hi,#eef3f8); font:600 11.5px/1 "Segoe UI",system-ui,sans-serif; cursor:pointer; }
+.grid-lights-card .gl-sheet:hover { background:color-mix(in srgb,var(--color-accent,#4ea1ff) 16%,transparent); }
+.grid-lights-card .gl-sheet:focus-visible { outline:1px solid var(--color-accent,#4ea1ff); outline-offset:1px; }
+.grid-lights-templates {
+  position:absolute; left:10px; right:10px; bottom:10px; z-index:2; display:flex; flex-direction:column; gap:6px; padding:6px 8px 8px;
+  border:1px solid var(--glass-border,var(--line2,#34373b)); border-radius:var(--radius-md,8px);
+  background:color-mix(in srgb,var(--panel,#16181b) 86%,transparent);
+  box-shadow:0 8px 22px rgba(0,0,0,.28); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+}
+.grid-lights-templates[hidden] { display:none; }
+.glt-head { display:flex; align-items:center; gap:8px; min-width:0; }
+.glt-seg { display:flex; flex:none; gap:2px; padding:2px; border:1px solid var(--line2,#34373b); border-radius:8px; }
+.glt-seg button { height:20px; padding:0 10px; border:0; border-radius:6px; background:transparent; color:var(--txt-dim,#9aa0a7); font:600 11px/1 "Segoe UI",system-ui,sans-serif; cursor:pointer; white-space:nowrap; }
+.glt-seg button:hover { color:var(--txt-hi,#fff); }
+.glt-seg button[aria-pressed="true"] { background:color-mix(in srgb,var(--color-accent,#4ea1ff) 22%,transparent); color:var(--txt-hi,#fff); }
+.glt-seg button:focus-visible { outline:1px solid var(--color-accent,#4ea1ff); outline-offset:1px; }
+/* A position's tile: a small plan of where the moving heads point (ShowaveLightTemplates.planSvg). */
+.glt-plan { display:block; height:24px; overflow:hidden; border-radius:3px; background:rgba(0,0,0,.28); }
+.glt-plan svg { display:block; width:100%; height:100%; }
+.glt-plan .lt-deck { fill:color-mix(in srgb,var(--txt-hi,#fff) 6%,transparent); stroke:color-mix(in srgb,var(--txt-dim,#9aa0a7) 55%,transparent); stroke-width:.6; }
+.glt-plan .lt-beam { stroke:var(--color-accent,#4ea1ff); stroke-width:1; stroke-linecap:round; opacity:.92; }
+.glt-plan .lt-beam.up { stroke-dasharray:2 1.6; }
+.glt-plan .lt-pool { fill:var(--color-accent,#4ea1ff); }
+.glt-plan .lt-light { fill:var(--txt-hi,#eef3f8); }
+.glt-fams { display:flex; flex-wrap:nowrap; gap:3px; min-width:0; overflow:hidden; }
+.glt-fams button,.glt-release { flex:none; height:22px; padding:0 9px; border:1px solid transparent; border-radius:11px; background:transparent; color:var(--txt-dim,#9aa0a7); font:600 11px/1 "Segoe UI",system-ui,sans-serif; cursor:pointer; white-space:nowrap; }
+.glt-fams button:hover,.glt-release:hover:not([disabled]) { background:color-mix(in srgb,var(--txt-hi,#fff) 7%,transparent); color:var(--txt-hi,#fff); }
+.glt-fams button[aria-pressed="true"] { background:color-mix(in srgb,var(--color-accent,#4ea1ff) 18%,transparent); color:var(--txt-hi,#fff); }
+.glt-release { border-color:var(--line2,#34373b); border-radius:var(--radius-sm,5px); color:var(--txt,#cdd2d8); }
+.glt-release[disabled] { opacity:.45; cursor:default; }
+.glt-fams button:focus-visible,.glt-release:focus-visible,.glt-fade input:focus-visible { outline:1px solid var(--color-accent,#4ea1ff); outline-offset:1px; }
+.glt-fade { display:inline-flex; flex:none; align-items:center; gap:4px; color:var(--txt-dim,#9aa0a7); font-size:11px; }
+.glt-fade input { width:48px; height:22px; padding:0 4px; border:1px solid var(--line2,#34373b); border-radius:var(--radius-sm,5px); background:color-mix(in srgb,var(--color-bg,#0d1014) 60%,transparent); color:var(--txt-hi,#eef3f8); font:11px Consolas,"Cascadia Mono",monospace; }
+.glt-status { flex:1; min-width:0; overflow:hidden; color:var(--txt-dim,#9aa0a7); font-size:11px; text-align:right; text-overflow:ellipsis; white-space:nowrap; }
+.glt-status.good { color:var(--mint,#38c997); }
+.glt-status.warn { color:var(--amber,#ffb547); }
+.glt-tiles { display:flex; gap:6px; min-height:52px; overflow-x:auto; overflow-y:hidden; padding-bottom:2px; scrollbar-width:thin; }
+.glt-tile { position:relative; display:flex; flex:none; flex-direction:column; justify-content:space-between; gap:6px; width:132px; height:52px; padding:7px 8px 6px; border:1px solid var(--line2,#34373b); border-radius:var(--radius-sm,6px); background:color-mix(in srgb,var(--txt-hi,#fff) 3%,transparent); color:var(--txt,#cdd2d8); font:600 11.5px/1.2 "Segoe UI",system-ui,sans-serif; text-align:left; cursor:pointer; }
+.glt-tile:hover { background:color-mix(in srgb,var(--txt-hi,#fff) 8%,transparent); color:var(--txt-hi,#fff); }
+.glt-tile[aria-pressed="true"] { background:color-mix(in srgb,var(--color-accent,#4ea1ff) 22%,transparent); color:var(--txt-hi,#fff); }
+.glt-tile:focus-visible { outline:1px solid var(--color-accent,#4ea1ff); outline-offset:1px; }
+.glt-tile[disabled] { opacity:.5; cursor:default; }
+.glt-name { overflow:hidden; padding-right:22px; text-overflow:ellipsis; white-space:nowrap; }
+.glt-bars { display:flex; gap:1px; height:7px; overflow:hidden; border-radius:2px; background:rgba(0,0,0,.4); }
+.glt-bars i { flex:1 1 0; min-width:1px; }
+.glt-marks { position:absolute; top:7px; right:7px; color:var(--txt-dim,#9aa0a7); font:700 9.5px/1 Consolas,"Cascadia Mono",monospace; letter-spacing:.06em; }
+.glt-empty { margin:0; padding:14px 4px; color:var(--txt-dim,#9aa0a7); font-size:11px; }

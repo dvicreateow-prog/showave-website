@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 'unsafe-inline'; img-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'self'; form-action 'none'"><script src="demo-guard.js?v=release-24"></script><script src="demo-data.js?v=release-24"></script><link rel="stylesheet" href="demo-boundary.css?v=release-24">
+<script src="openlive-session-policy.js?v=session-only-1"></script>
+<script src="openlive-control-icons.js?v=vector-2"></script>
+<link rel="stylesheet" href="openlive-icon-polish.css?v=vector-2">
+<script src="openlive-icon-polish.js?v=vector-2"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>SHOWAVE Stage: Stage and Lighting Preview</title>
+<link rel="icon" type="image/svg+xml" href="assets/brand/showave-prism-wolf-small.svg">
+<script src="showave-brand.js"></script>
+<script src="openlive-interface-typography.js?v=interface-fonts-1"></script>
+<script src="openlive-appearance.js?v=interface-fonts-1"></script>
+<link rel="stylesheet" href="arena.css">
+<link rel="stylesheet" href="nocturne.css">
+<link rel="stylesheet" href="windows.css">
+<link rel="stylesheet" href="openlive-appearance.css?v=liquid-glass-4">
+<link rel="stylesheet" href="openlive-start-splash.css">
+<link rel="stylesheet" href="showave-stage.css?v=stage-home-1">
+<link rel="stylesheet" href="showave-stage-lights.css?v=stage-lights-2">
+<script src="openlive-splash-cover.js" defer></script>
+<script src="showave-stage-welcome.js" defer></script>
+</head>
+<body class="showave-stage">
+<div id="stageRoot" class="stage-root">
+  <header class="stage-bar">
+    <div class="stage-title"><small>STAGE</small><strong>Stage &amp; Lighting Preview</strong></div>
+    <div class="stage-sources" aria-label="Linked systems">
+      <span class="stage-chip" id="stageGslStatus" data-state="off"><i aria-hidden="true"></i><span>GSL5 not running</span></span>
+      <button type="button" class="stage-btn" id="stageOpenGsl5" title="Open the GSL5 Lighting Library">Open GSL5</button>
+      <span class="stage-chip" id="stageGridStatus" data-state="off"><i aria-hidden="true"></i><span>Grid Tool · no screens yet</span></span>
+      <span class="stage-chip" id="stageBpmChip" data-state="live" title="Active show tempo"><i aria-hidden="true"></i><span>120 BPM</span></span>
+    </div>
+    <div class="stage-bar-actions">
+      <button type="button" class="stage-btn" id="stageDeskToggle" aria-controls="stageProductionDesk" aria-expanded="false">Lights &amp; sound</button><button type="button" class="stage-btn" id="stageVenueButton" title="Venue: deck, roof, hall or arena, audience"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 7 8 2.5 14.5 7M3 6v7.5h10V6M6 13.5v-4h4v4"/></svg>Venue</button>
+      <button type="button" class="stage-btn" id="stageEngineeringBtn" title="Rigging weights, 3-phase power balance, DMX patch, DXF &amp; PDF dossier"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13.5h12M3.5 11V6.5M8 11V3.5M12.5 11V5"/></svg>Rig &amp; Power</button>
+      <button type="button" class="stage-btn" id="stageSnapshotBtn" title="Save high-res PNG render of the 3D viewport"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9.5" rx="1.2"/><circle cx="8" cy="8.8" r="2.3"/><path d="M5.5 4 6.5 2.5h3L10.5 4"/></svg>PNG</button>
+      <button type="button" class="stage-btn" id="stageRecordBtn" aria-pressed="false" title="Record live WebM video from the 3D stage"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg><span>Rec</span></button>
+      <button type="button" class="stage-btn" id="stageCleanBtn" aria-pressed="false" title="Clean presentation view (Tab)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5.5V2.5h3M11 2.5h3v3M14 10.5v3h-3M5 13.5H2v-3"/></svg>Clean</button>
+      <button type="button" class="stage-btn" id="stageSaveShow" title="The stage is saved inside your SHOWAVE Show"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5h9l2 2v9h-11zM5 2.5v3.5h5V2.5M5 13.5V9.5h6v4"/></svg>Save Show</button>
+      <button type="button" class="stage-icon-btn" id="stageUndo" title="Undo stage edit (Ctrl+Z)" aria-label="Undo stage edit"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4 2.5 7l3 3"/><path d="M3 7h6.5a3.5 3.5 0 0 1 0 7H7"/></svg></button>
+      <button type="button" class="stage-icon-btn" id="stageRedo" title="Redo stage edit (Ctrl+Y)" aria-label="Redo stage edit"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 4l3 3-3 3"/><path d="M13 7H6.5a3.5 3.5 0 0 0 0 7H9"/></svg></button>
+      <button type="button" class="stage-btn primary" id="stageAddButton" aria-haspopup="menu" aria-expanded="false" aria-controls="stageAddMenu" title="Add to the stage (Shift+A)"><span aria-hidden="true">+</span> Add <kbd>Shift A</kbd></button>
+    </div>
+  </header>
+  <div class="stage-body">
+    <nav class="stage-rail" aria-label="Add to stage">
+      <h2>Stage</h2>
+      <button type="button" class="stage-tool" data-add="platform"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 7.5h13v3h-13zM3 10.5v3M13 10.5v3M8 10.5v3"/></svg>Platform</button>
+      <button type="button" class="stage-tool" data-add="stairs"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 13.5h3v-3h3v-3h3v-3h4"/></svg>Stairs</button>
+      <h2>Venue</h2>
+      <button type="button" class="stage-tool" data-add="room" title="Room from your measurements, with an optional grid of pillars"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM2 9.5h2.5M11.5 3v2.5"/></svg>Room</button>
+      <button type="button" class="stage-tool" data-add="venue-wall" title="A single wall"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 5h13v6h-13zM1.5 8h13M6 5v3M10 8v3"/></svg>Wall</button>
+      <button type="button" class="stage-tool" data-add="pillar" title="A pillar or column"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h6M5 13.5h6M6.5 2.5v11M9.5 2.5v11"/></svg>Pillar</button>
+      <h2>Truss</h2>
+      <button type="button" class="stage-tool" data-add="truss"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 6h14M1 10h14M1.5 10l3-4 3 4 3-4 3 4"/></svg>Truss</button>
+      <button type="button" class="stage-tool" data-add="truss-tower"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 1.5v12M10 1.5v12M6 4l4 3-4 3 4 3M4 14.5h8"/></svg>Tower</button>
+      <button type="button" class="stage-tool" data-add="truss-circle"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="4"/></svg>Circle</button>
+      <h2>Sound &amp; set</h2>
+      <button type="button" class="stage-tool" data-add="line-array"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 1.5h7v3h-7zM5 5l7 .6v3l-7-.6zM6 9.2l6.6 1.5v3L6 12.2z"/></svg>Line array</button>
+      <button type="button" class="stage-tool" data-add="booth"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5h11v6h-11zM1.5 6h13M5 10.5h6"/></svg>DJ booth</button>
+      <button type="button" class="stage-tool" data-add="podium"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 6.5h5l-.8 7H6.3zM4 4h8l-1 2.5H5z"/></svg>Podium</button>
+      <button type="button" class="stage-tool two-line" data-add="digital-podium" title="Digital podium: front display, speaker display, timer and microphone"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3.5h8l-1 2.5H5zM5.4 6h5.2l-.6 7.5H6z"/><rect x="6.7" y="7.4" width="2.6" height="4.4" rx=".3"/></svg><span>Digital<br>podium</span></button>
+      <button type="button" class="stage-tool two-line" data-add="digital-plinth" title="Digital plinth: panel discussion stand with a front display"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="2.5" width="6" height="11" rx=".5"/><rect x="6.4" y="4.5" width="3.2" height="5.6" rx=".3"/></svg><span>Digital<br>plinth</span></button>
+      <h2>Equipment</h2>
+      <button type="button" class="stage-tool two-line" data-add="model-file" title="Load a 3D model file (GLB, glTF or OBJ) of real equipment, shown at true size"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 13.5 4.6v6.8L8 14.2 2.5 11.4V4.6zM8 8 2.7 4.8M8 8l5.3-3.2M8 8v6"/></svg><span>3D model<br>file</span></button>
+      <h2>Screens</h2>
+      <button type="button" class="stage-tool" data-add="screen"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3" width="13" height="8" rx=".6"/><path d="M8 11v3M5.5 14h5"/></svg>Screen</button>
+      <button type="button" class="stage-tool" data-add="curved-screen"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5c4.2 1.6 8.8 1.6 13 0v8c-4.2 1.6-8.8 1.6-13 0z"/></svg>Curved</button>
+      <button type="button" class="stage-tool" data-add="round-screen"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.2"/></svg>Round</button>
+      <button type="button" class="stage-tool" data-add="panel-arc"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 12.5a5.5 5.5 0 0 1 11 0"/><path d="M2 8.2 3.6 9M4.2 4.3l1.3 1.4M8 2.5v2M11.8 4.3l-1.3 1.4M14 8.2l-1.6.8"/></svg>Panel arc</button>
+      <h2>Power</h2>
+      <button type="button" class="stage-tool" data-add="distro"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="4" width="11" height="9.5" rx="1"/><path d="M9 5.8 6.8 9h2.4L7 12.2M6 1.5v2.5M10 1.5v2.5"/></svg>Distro</button>
+      <h2>Lights</h2>
+      <button type="button" class="stage-tool" data-add="light" title="Add a light: the light library (Shift+A, Light…)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 1.5h5l-.9 4.5H6.4zM3.5 14.5 7 7M12.5 14.5 9 7M3.5 14.5h9"/></svg>Light</button>
+      <h2>Effects</h2>
+      <button type="button" class="stage-tool" data-add="sfx-spark"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 14.5h5M8 14.5V9M8 9C7 6 5 5 3 4.5M8 9c1-3 3-4 5-4.5M8 9V2"/></svg>Cold spark</button>
+      <button type="button" class="stage-tool" data-add="sfx-co2"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 14.5h2M8 14.5V10.5"/><path d="M5 10.5a2 2 0 0 1 .4-3.9 2.6 2.6 0 0 1 5-.9 2 2 0 0 1 .6 4.8z"/></svg>CO₂ jet</button>
+      <button type="button" class="stage-tool" data-add="sfx-flame"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.5c-2.4 0-4-1.7-4-3.8 0-2.6 2.6-3.6 2.8-6.7 2.5 1.5 5.2 4 5.2 6.7 0 2.1-1.6 3.8-4 3.8z"/></svg>Flame</button>
+      <button type="button" class="stage-tool" data-add="sfx-pyro"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.5V8.5M8 6V1.5M4.6 3.1l1.7 1.7M11.4 3.1 9.7 4.8M2.8 6.5h2.4M10.8 6.5h2.4"/></svg>Pyro</button>
+      <button type="button" class="stage-tool" data-add="sfx-confetti"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m2 14 4-6 2 2zM9.2 6l.9-1.9M11.7 8.4l1.9-.9M10.4 2.4l.4-.9M13.6 4.8l.9-.4M12.2 11.4l1 .5"/></svg>Confetti</button>
+    </nav>
+    <div class="stage-centre">
+      <div class="stage-vhead" id="stageViewHead" role="toolbar" aria-label="3D view">
+        <button type="button" class="stage-vmenu" data-menu="view" aria-haspopup="menu" aria-expanded="false">View</button>
+        <button type="button" class="stage-vmenu" data-menu="select" aria-haspopup="menu" aria-expanded="false">Select</button>
+        <button type="button" class="stage-vmenu" data-menu="add" aria-haspopup="menu" aria-expanded="false" title="Add to the stage (Shift+A opens the full list)">Add</button>
+        <button type="button" class="stage-vmenu" data-menu="item" aria-haspopup="menu" aria-expanded="false">Item</button>
+        <span class="stage-vsep" aria-hidden="true"></span>
+        <button type="button" data-shell="magnet" data-click="#stageMagnet" aria-pressed="true" title="Magnet: snap to 0.25 m, edges, rows and deck tops (M)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3v5a4 4 0 0 0 8 0V3M4 5.500h2.600M9.400 5.500H12"/></svg>Magnet</button>
+        <button type="button" data-shell="symmetry" data-click="#stageSymmetry" aria-pressed="false" title="Live symmetry: mirror twins follow every change (L)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M4.500 5 2 8l2.500 3M11.500 5 14 8l-2.500 3"/></svg>Symmetry</button>
+        <span class="stage-vfill"></span>
+        <div class="stage-vseg stage-displays" id="stageDisplays" role="group" aria-label="Displays: what the LED screens show">
+          <span class="stage-displays-name"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3" width="13" height="8" rx=".6"/><path d="M8 11v3M5.5 14h5"/></svg>Displays</span>
+          <button type="button" data-displays="off" aria-pressed="false" title="Displays off: every screen is dark">Off</button>
+          <button type="button" data-displays="test" aria-pressed="true" title="Test card on every screen">Test</button>
+          <button type="button" data-displays="live" aria-pressed="false" title="Turn the displays on: SHOWAVE Live programme"><i class="stage-lamp" aria-hidden="true"></i><span data-displays-label>Live</span></button>
+          <button type="button" class="stage-vmenu" data-menu="displays" aria-haspopup="menu" aria-expanded="false" title="Choose what the displays show: SHOWAVE Live, Broadcast, Sign, the Grid Tool, a holding slide and more" aria-label="Choose what the displays show">&#9662;</button>
+        </div>
+        <button type="button" data-shell="showhide" title="Show or hide the venue, the audience, lights, screens and other kinds of things"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.500 8S3.900 3.500 8 3.500 14.500 8 14.500 8 12.100 12.500 8 12.500 1.500 8 1.500 8z"/><circle cx="8" cy="8" r="2"/></svg>Show / hide<em hidden></em></button>
+        <button type="button" class="stage-vmenu" data-menu="overlays" aria-haspopup="menu" aria-expanded="false" title="What is drawn over the picture: grid, axis lines, name tags, PA coverage, bloom"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="8" r="4"/><circle cx="10" cy="8" r="4"/></svg>Overlays</button>
+        <div class="stage-vseg" role="group" aria-label="View">
+          <button type="button" data-shade="build" aria-pressed="true" title="Build view: even light on neutral grey, for placing things">Build</button>
+          <button type="button" data-shade="show" aria-pressed="false" title="Show view: your lights, haze and night or day">Show</button>
+        </div>
+      </div>
+      <nav class="stage-tools" id="stageTools" aria-label="Tools">
+        <button type="button" class="stage-tbtn" data-shell="select" aria-pressed="false" title="Select: click to select, drag a selected thing to move it. No gizmo." aria-label="Select"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.500v10l2.800-2.400 1.900 4.200 1.700-.800-1.900-4.200H12z"/></svg></button>
+        <button type="button" class="stage-tbtn" data-tool-run="box" title="Box select: drag a box around things" aria-label="Box select"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.500 2.500h3M8 2.500h3M13.500 2.500v3M13.500 8v3M2.500 5v3M2.500 10.500v3h3M8 13.500h3"/></svg></button>
+        <button type="button" class="stage-tbtn gap" data-shell="move" aria-pressed="true" title="Move: arrows along X, Y and Z (T)" aria-label="Move"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.500v13M1.500 8h13M8 1.500 6.200 3.500M8 1.500l1.800 2M8 14.500l-1.800-2M8 14.500l1.800-2M1.500 8l2-1.800M1.500 8l2 1.800M14.500 8l-2-1.800M14.500 8l-2 1.800"/></svg></button>
+        <button type="button" class="stage-tbtn" data-shell="turn" aria-pressed="false" title="Turn: rings to turn, tilt and roll (R)" aria-label="Turn"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.600-3.700M13.500 2v3h-3"/></svg></button>
+        <button type="button" class="stage-tbtn" data-tool-run="scale" title="Scale the selection: move the mouse, click to confirm" aria-label="Scale"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.500" y="7.500" width="6" height="6"/><path d="M9 7 13.500 2.500M10 2.500h3.500V6"/></svg></button>
+        <button type="button" class="stage-tbtn gap" data-tool-run="measure" title="Measure between two points (Shift+M)" aria-label="Measure"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11 11 2l3 3-9 9zM5.500 7.500 7 9M8 5l1.500 1.500"/></svg></button>
+        <button type="button" class="stage-tbtn gap" data-tool-run="add" aria-haspopup="menu" title="Add to the stage (Shift+A opens the full list)" aria-label="Add to the stage"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 3 12 5.500v5L7 13 2 10.500v-5zM7 8 2.200 5.600M7 8l4.800-2.400M7 8v5M13 1.500v3M11.500 3h3"/></svg></button>
+      </nav>
+    <section class="stage-viewport" aria-label="3D stage">
+      <canvas id="stageCanvas" tabindex="0" aria-label="3D stage view. Click to select, drag to move, drag empty space to orbit, right-drag to pan, wheel to zoom. Drop a video or image to play on LED screens."></canvas>
+<img id="dinnerReference" hidden alt="Original dinner render" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#101113;z-index:4"><div id="dinnerLooks" hidden style="position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:5;background:#15171a;padding:4px;border:1px solid #494949;border-radius:4px;white-space:nowrap"><select id="dinnerCueSelect" aria-label="Dinner lighting cue"><option value="0">White descent</option><option value="1">Amber cross</option><option value="2">Violet and blue fan</option><option value="3">Gold resolve</option></select> <button type="button" id="dinnerRefToggle" aria-pressed="false">Original render</button></div><aside id="stageProductionDesk" role="region" aria-label="Stage lights and sound" hidden><header><strong>Lights &amp; sound</strong><button type="button" id="deskClose" aria-label="Close lights and sound">×</button></header><section><label>Stage fixture<select id="deskFixture"></select></label><div><button id="deskAdd" type="button">+ Add spotlight</button> <button id="deskRemove" type="button">Remove light</button></div><fieldset id="deskChannels"><label>Dimmer % <output id="desk-value-level"></output><input type="range" id="desk-level" min="0" max="100" step="1"></label><label>Pan offset ° <output id="desk-value-pan"></output><input type="range" id="desk-pan" min="-180" max="180" step="1"></label><label>Tilt offset ° <output id="desk-value-tilt"></output><input type="range" id="desk-tilt" min="-90" max="90" step="1"></label><label>Beam width × <output id="desk-value-zoom"></output><input type="range" id="desk-zoom" min="0.25" max="3" step="0.05"></label><label>Colour <input id="desk-color" type="color"></label><button type="button" id="deskReset">Reset to cue</button></fieldset></section><section id="deskTransport"><strong>Dinner soundtrack</strong><audio id="deskAudio" controls preload="none" aria-label="Dinner soundtrack"></audio></section><details><summary>Included components</summary><label><input type="checkbox" data-component="deck" checked> Stage deck and set</label><label><input type="checkbox" data-component="rig" checked> Production rig</label><label><input type="checkbox" data-component="art" checked> Screen artwork</label><label><input type="checkbox" data-component="furniture" checked> Curtain and equipment</label><label><input type="checkbox" data-component="seating" checked> Conference seating</label><label><input type="checkbox" data-component="sound" checked> Dinner soundtrack</label></details></aside><div id="stageLabels" class="stage-labels" aria-hidden="true"></div>
+      <div class="stage-ball" id="stageBall" role="group" aria-label="View direction: click an axis to look along it, drag to turn the view"></div>
+      <div class="stage-ballnav" id="stageBallNav" role="group" aria-label="Move the view"></div>
+      <button type="button" class="stage-fold stage-fold-tools" id="stageToolsFold" title="Fold the tool column away" aria-label="Fold the tool column away">&lsaquo;</button>
+      <button type="button" class="stage-fold stage-fold-side" id="stageSideFold" title="Fold the side panel away (N)" aria-label="Fold the side panel away">&rsaquo;</button>
+      <div class="stage-float stage-views" role="group" aria-label="Views">
+        <button type="button" data-view="front" aria-pressed="false" title="Front, orthographic (1)">Front <kbd>1</kbd></button>
+        <button type="button" data-view="top" aria-pressed="false" title="Top plan, orthographic (2)">Top <kbd>2</kbd></button>
+        <button type="button" data-view="side" aria-pressed="false" title="Side, orthographic (3)">Side <kbd>3</kbd></button>
+        <button type="button" data-view="orbit" aria-pressed="true" title="Free 3D view (4)">3D <kbd>4</kbd></button>
+        <button type="button" data-view="audience" aria-pressed="false" title="From the audience (5)">Audience <kbd>5</kbd></button>
+        <select id="stageCamMore" aria-label="More camera angles" title="Jump to preset camera angles">
+          <option value="">Angles…</option>
+          <option value="stage-left">Stage Left Wing</option>
+          <option value="stage-right">Stage Right Wing</option>
+          <option value="dj-close">Center / DJ Close-Up</option>
+          <option value="roof-catwalk">Roof Grid High</option>
+          <option value="foh">FOH Console</option>
+        </select>
+        <button type="button" id="stageAutoOrbit" aria-pressed="false" title="Smooth cinematic camera tour around the stage">Tour ↻</button>
+      </div>
+      <div class="stage-float stage-nav" role="group" aria-label="Viewport tools">
+        <button type="button" data-gizmo="move" aria-pressed="true" title="Gizmo: move along X, Y, Z (T)">Move <kbd>T</kbd></button>
+        <button type="button" data-gizmo="rotate" aria-pressed="false" title="Gizmo: turn, tilt forward, roll (R)">Turn <kbd>R</kbd></button>
+        <button type="button" id="stageSymmetry" aria-pressed="false" title="Live symmetry: mirror twins follow every change (L)">Symmetry <kbd>L</kbd></button>
+        <button type="button" id="stageMagnet" aria-pressed="true" title="Magnet: snap to 0.25 m, edges, rows and deck tops (M)">Magnet <kbd>M</kbd></button>
+        <button type="button" id="stageBloom" aria-pressed="true" title="HDR cinematic bloom &amp; lens halos">Bloom</button>
+        <button type="button" id="stagePaCoverage" aria-pressed="false" title="Show PA line array dispersion coverage rays">PA SPL</button>
+        <button type="button" id="stageFoh" title="Camera at FOH, 3 m up (H)">FOH <kbd>H</kbd></button>
+        <button type="button" id="stageFrame" title="Frame everything, or the selection (F)">Frame <kbd>F</kbd></button>
+        <button type="button" id="stageKeys" aria-pressed="false" aria-controls="stageKeysPanel" title="Keyboard shortcuts and the Blender keys switch (?)">Keys <kbd>?</kbd></button>
+      </div>
+      <div class="stage-float stage-keys" id="stageKeysPanel" role="dialog" aria-label="Keyboard shortcuts" hidden></div>
+      <div class="stage-float stage-stats" id="stageStats" aria-live="polite"></div>
+      <div class="stage-preview-badge" id="stagePreviewBadge" hidden>PREVIEW LOOK · this view only · nothing is sent to lights</div>
+      <button type="button" class="stage-float stage-exit-clean" id="stageExitClean" hidden title="Exit clean presentation mode (Tab)">Exit Clean View <kbd>Tab</kbd></button>
+      <output class="stage-coords" id="stageCoordinates" hidden></output>
+      <div class="stage-drop-hint" id="stageDropHint" hidden>Drop a video (MP4/WebM) or picture (PNG/JPG/SVG) onto a display to play it there, or anywhere else for every Stage screen</div>
+      <div class="stage-empty stage-welcome" id="stageEmpty" role="group" aria-labelledby="stageWelcomeTitle" hidden>
+        <div id="showave-start-panel">
+        <header class="showave-start-hero stage-home-hero">
+          <div class="showave-cover-frames" aria-hidden="true"><img class="showave-cover-frame" alt="" src="assets/brand/showave-splash-default-1.jpg"><img class="showave-cover-frame" alt="" src="assets/brand/showave-splash-default-2.jpg"></div>
+          <div class="showave-start-brand" id="stageWelcomeTitle"><i class="showave-start-mark" aria-hidden="true"></i>SHOWAVE Stage</div>
+          <div class="showave-start-credit"><span>Founded by</span><b>Godrick Shankofa</b><span>Afro Unity Group</span></div>
+          <button type="button" id="stageWelcomeClose" aria-label="Close the start page" title="Close and start with an empty stage (Esc)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.25 4.25 7.5 7.5m0-7.5-7.5 7.5"/></svg></button>
+        </header>
+        <div class="stage-welcome-body">
+          <section aria-labelledby="stageWelcomeStart">
+            <h2 id="stageWelcomeStart">Start with</h2>
+            <button type="button" id="stageEmptyStart" title="An outdoor concert stage: roof on towers, PA wings, subwoofers, barrier, front of house and a crowd"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 12.5h12M3.5 12.5V7L8 3.5 12.500 7v5.500M6 12.500v-3h4v3"/></svg><span>Standard stage</span><em>concert</em></button>
+            <button type="button" id="stageEmptyConference" title="A hall, a low stage with steps, the digital podium, a high table, three screens, a VIP row and theatre rows"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11v6h-11zM5 13h6M8 10v3"/></svg><span>Standard conference</span><em>254 seats</em></button>
+            <button type="button" data-start="gala" title="A stage with steps, the digital podium, a backdrop screen, a dance floor and twenty round tables"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="5" cy="9.5" r="2.5"/><circle cx="11.5" cy="6" r="2"/><path d="M5 12v2M11.5 8v2"/></svg><span>Gala dinner</span><em>200 seats</em></button>
+            <button type="button" data-start="launch" title="A small stage, a launch screen, the digital plinth, a signing table, a VIP row and guest rows"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13.5h10M4.5 13.5v-5h7v5M6.5 8.5V5h3v3.5M8 5V2.5"/></svg><span>Launch or signing</span><em>93 seats</em></button>
+            <button type="button" data-start="wedding" title="The high table on the stage facing the guests, a backdrop screen, a DJ booth, a dance floor and fifteen round tables"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13.500S3 10.400 3 6.800A2.600 2.600 0 0 1 8 5.700a2.600 2.600 0 0 1 5 1.100c0 3.600-5 6.700-5 6.700z"/></svg><span>Wedding reception</span><em>159 seats</em></button>
+            <span id="stageHallStarts" style="display:contents"></span>
+          </section>
+          <section aria-labelledby="stageWelcomeBring">
+            <h2 id="stageWelcomeBring">Bring in</h2>
+            <button type="button" data-bring="grid" title="Screens laid out in the Grid Tool and sent to the Stage"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h5v4H2zM9 3h5v4H9zM2 9h5v4H2zM9 9h5v4H9z"/></svg><span>Grid Tool screens</span><em id="stageWelcomeGrid">none sent yet</em></button>
+            <button type="button" data-bring="gsl5" title="Open the GSL5 Lighting Library: lights patched there hang on the Stage"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 1.5h5l-.9 4.5H6.400zM3.500 14.500 7 7M12.500 14.500 9 7M3.500 14.500h9"/></svg><span>Lights from GSL5</span><em>open GSL5</em></button>
+            <button type="button" data-bring="model" title="Load a 3D model file of real equipment, shown at true size"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 13.5 4.6v6.8L8 14.2 2.5 11.4V4.6zM8 8 2.7 4.8M8 8l5.3-3.2M8 8v6"/></svg><span>A 3D model file…</span><em>GLB, glTF, OBJ</em></button>
+            <button type="button" data-bring="venue" title="A venue of your own: an outdoor stage, an indoor hall, an arena or an open space"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 7 8 2.5 14.5 7M3 6v7.5h10V6M6 13.5v-4h4v4"/></svg><span>A venue…</span><em>hall, arena, outdoor</em></button>
+          </section>
+        </div>
+        <div class="stage-welcome-foot">
+          <div><button type="button" id="stageEmptyAdd" title="Close this page and open the Add menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span>Start empty: add items…</span></button></div>
+          <div><button type="button" data-bring="keys" title="Keyboard shortcuts"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="4" width="12" height="8" rx="1"/><path d="M4.5 7h1M7.5 7h1M10.5 7h1M5 9.5h6"/></svg><span>Keys…</span></button></div>
+          <p>Each starting point is built from things the Stage already has, and every part can be changed afterwards. The stage is saved with your Show.</p>
+        </div>
+      </div>
+      </div>
+      <div class="stage-nogl" id="stageNoGl" hidden>WebGL2 is not available here, so the 3D stage cannot be drawn. It needs a graphics driver with WebGL2.</div>
+      <div class="stage-float stage-console" role="group" aria-label="Preview console">
+        <div class="stage-console-row">
+          <div class="stage-seg" role="group" aria-label="What the lights show">
+            <button type="button" data-mode="live" aria-pressed="true" title="Show what GSL5 is doing">Live GSL5</button>
+            <button type="button" data-mode="preview" aria-pressed="false" title="Preview looks in this view only">Preview</button>
+          </div>
+          <div class="stage-looks" role="group" aria-label="Preview looks, this view only">
+            <button type="button" data-look="blackout" aria-pressed="false" title="Master blackout (K)">Blackout</button>
+            <button type="button" data-look="full" aria-pressed="false">Full on</button>
+            <button type="button" data-look="strobe" aria-pressed="false">Strobe</button>
+            <button type="button" data-look="auto1" aria-pressed="false" title="Auto 1: colour wash">A1</button>
+            <button type="button" data-look="auto2" aria-pressed="false" title="Auto 2: rainbow chase">A2</button>
+            <button type="button" data-look="auto3" aria-pressed="false" title="Auto 3: ballyhoo">A3</button>
+            <button type="button" data-look="auto4" aria-pressed="false" title="Auto 4: fan and pulse">A4</button>
+            <button type="button" data-look="auto5" aria-pressed="false" title="Auto 5: white hits">A5</button>
+            <button type="button" data-look="auto6" aria-pressed="false" title="Auto 6: sunset">A6</button>
+          </div>
+          <span class="stage-sep" aria-hidden="true"></span>
+          <div class="stage-cues" role="group" aria-label="Pro Show Cues">
+            <button type="button" data-look="cue1" aria-pressed="false" title="Cue 1: Intro silhouette &amp; cyan backlight">C1 Intro</button>
+            <button type="button" data-look="cue2" aria-pressed="false" title="Cue 2: Broadcast TV keylight &amp; soft wash">C2 Key</button>
+            <button type="button" data-look="cue3" aria-pressed="false" title="Cue 3: Center podium V-pinspot convergence">C3 Focus</button>
+            <button type="button" data-look="cue4" aria-pressed="false" title="Cue 4: Symmetric scissor X-cross beams">C4 Cross</button>
+            <button type="button" data-look="cue5" aria-pressed="false" title="Cue 5: Aerial sky fan with 8-facet prism &amp; gobos">C5 Prism</button>
+            <button type="button" data-look="cue6" aria-pressed="false" title="Cue 6: Pre-drop strobe build &amp; blinder hits">C6 Build</button>
+            <button type="button" data-look="cue7" aria-pressed="false" title="Cue 7: Mainstage drop full-on beams, lasers &amp; FX">C7 Drop</button>
+            <button type="button" data-look="cue8" aria-pressed="false" title="Cue 8: Changeover safety blue">C8 Work</button>
+          </div>
+          <button type="button" class="stage-toggle" id="stageDirector" aria-pressed="false" title="Auto Director: sequence through pro cues on musical bars">Auto Dir</button>
+          <button type="button" class="stage-toggle" id="stageBlinder" aria-pressed="false" title="Blinder flash (B): warm tungsten punch">Blinder <kbd>B</kbd></button>
+        </div>
+        <div class="stage-console-row">
+          <div class="stage-families" role="group" aria-label="Fixture families">
+            <button type="button" class="stage-fam" data-family="mover" aria-pressed="true" title="Toggle moving heads">Movers</button>
+            <button type="button" class="stage-fam" data-family="par" aria-pressed="true" title="Toggle PAR &amp; wash lights">Wash</button>
+            <button type="button" class="stage-fam" data-family="bar" aria-pressed="true" title="Toggle LED bars &amp; matrices">Bars</button>
+            <button type="button" class="stage-fam" data-family="strobe" aria-pressed="true" title="Toggle strobes &amp; blinders">Strobe</button>
+            <button type="button" class="stage-fam" data-family="laser" aria-pressed="true" title="Toggle lasers">Lasers</button>
+            <button type="button" class="stage-fam" data-family="crowd" aria-pressed="true" title="Toggle audience jump animation">Crowd</button>
+          </div>
+          <span class="stage-sep" aria-hidden="true"></span>
+          <label class="stage-slider"><span>Speed</span><input type="range" id="stageSpeed" min="0.25" max="4" step="0.05" aria-label="Preview speed"></label>
+          <div class="stage-bpm-box" role="group" aria-label="Tempo &amp; audio">
+            <label class="stage-bpm-input"><span>BPM</span><input type="number" id="stageBpm" min="40" max="240" step="1" value="120" aria-label="BPM"></label>
+            <button type="button" class="stage-mini" id="stageTap" title="Tap tempo">Tap</button>
+            <button type="button" class="stage-mini" id="stageBpmSync" aria-pressed="true" title="Sync tempo to SHOWAVE composition clock">Sync</button>
+            <button type="button" class="stage-mini" id="stageMic" aria-pressed="false" title="React visuals &amp; pulses to live microphone audio">Mic</button>
+          </div>
+          <button type="button" class="stage-toggle" id="stageEffects" aria-pressed="false" title="Effects follow the auto looks in Preview: sparks, CO₂, flames, pyro, confetti, hazers and lasers (X)"><span>Effects</span></button>
+          <button type="button" class="stage-toggle" id="stageFire" title="Fire the selected effects, or all of them, in this view only (P)"><span>Fire</span></button>
+          <span class="stage-sep" aria-hidden="true"></span>
+          <div class="stage-colours" role="group" aria-label="Look colours: click shows one colour, Ctrl+click builds the set the auto looks use">
+            <button type="button" class="stage-swatch" data-colour="#d41367" title="Cranberry" style="--swatch:#d41367"></button>
+            <button type="button" class="stage-swatch" data-colour="#0067c8" title="Azure" style="--swatch:#0067c8"></button>
+            <button type="button" class="stage-swatch" data-colour="#17458f" title="Royal Blue" style="--swatch:#17458f"></button>
+            <button type="button" class="stage-swatch" data-colour="#f7a81b" title="Gold" style="--swatch:#f7a81b"></button>
+            <button type="button" class="stage-swatch" data-colour="#00a2e0" title="Sky Blue" style="--swatch:#00a2e0"></button>
+            <button type="button" class="stage-swatch" data-colour="#e02927" title="Cardinal" style="--swatch:#e02927"></button>
+            <select id="stageMoreColours" aria-label="More colours"></select>
+            <button type="button" class="stage-mini" id="stageSignature" title="Looks use the six signature colours">Signature</button>
+            <small id="stageColourSet">Signature colours</small>
+          </div>
+          <span class="stage-sep" aria-hidden="true"></span>
+          <button type="button" class="stage-toggle" id="stageNight" aria-pressed="false" title="Night or day"><span>Night</span></button>
+          <label class="stage-slider"><span>Haze</span><input type="range" id="stageHaze" min="0" max="1.5" step="0.01" aria-label="Haze"></label>
+          <label class="stage-slider"><span>Ambient</span><input type="range" id="stageAmbient" min="0" max="1" step="0.01" aria-label="Ambient light"></label>
+          <label class="stage-slider"><span>House</span><input type="range" id="stageHouse" min="0" max="1" step="0.01" aria-label="House lights"></label>
+          <label class="stage-select"><span>Screens</span><select id="stageScreenContent" aria-label="Screen content">
+            <option value="test">Test card</option>
+            <option value="show">Live SHOWAVE Show</option>
+            <option value="preview">Live SHOWAVE Preview</option>
+            <option value="broadcast">Live Broadcast programme</option>
+            <option value="sign">Live Sign</option>
+            <option value="grid">Grid Tool pixel map</option>
+            <optgroup label="Holding slide">
+              <option value="hold:checks">Small checks</option>
+              <option value="hold:modules">Modules</option>
+              <option value="hold:cabinets">Cabinets</option>
+              <option value="hold:mask">Panel mask</option>
+              <option value="hold:plain">Plain</option>
+            </optgroup>
+            <option value="visual-prism">Visual · Prism pulse</option>
+            <option value="visual-spectrum">Visual · Audio spectrum</option>
+            <option value="visual-plasma">Visual · Neon flow</option>
+            <option value="visual-banner">Visual · Show slate</option>
+            <option value="file">Video / image file…</option>
+            <option value="colour">Screen colours</option>
+            <option value="off">Off</option>
+          </select></label>
+          <button type="button" class="stage-mini" id="stagePickMedia" hidden title="Choose local video or image">Media…</button>
+          <label class="stage-slider"><span>Level</span><input type="range" id="stageScreenLevel" min="0" max="1.5" step="0.01" aria-label="Screen brightness"></label>
+        </div>
+      </div>
+      <input type="file" id="stageMediaFile" accept="video/*,image/*" hidden>
+      <input type="file" id="stageJsonFile" accept=".json,application/json" hidden>
+    </section>
+    </div>
+    <aside class="stage-side" aria-label="Stage contents and inspector">
+      <div class="stage-split" id="stageSideSplit" role="separator" aria-orientation="vertical" aria-label="Side panel width: drag, or use the left and right arrow keys" tabindex="0"></div>
+      <section class="stage-outliner" id="stageOutliner" aria-label="Stage contents"></section>
+      <details class="stage-add-panel" id="stageAddPanel" open aria-label="Add to Stage">
+        <summary class="mon-head" title="Open or collapse Add to Stage">Add to Stage</summary>
+        <div class="stage-add-body">
+          <div class="stage-src-filters"><label><span>Category</span><select data-add-cat aria-label="Category of things to add"><option value="">All items</option></select></label><label><span>Search</span><input type="search" data-add-search placeholder="Search stage items" aria-label="Search things to add to the Stage" autocomplete="off"></label></div>
+          <div class="stage-src-types" data-add-list role="group" aria-label="Things to add to the Stage"></div>
+        </div>
+      </details>
+      <section class="stage-inspector" id="stageInspector" aria-label="Selected item"></section>
+    </aside>
+  </div>
+  <footer class="stage-foot"><span class="stage-hints" id="stageHints" aria-label="Keys for what you are doing"></span><span id="stageMessage" role="status" aria-live="polite"></span><span class="stage-counts" id="stageCounts"></span><span class="stage-foot-hint">Shared with SHOWAVE · drop video/images onto screens · preview looks never send DMX</span></footer>
+  <input type="file" id="stageModelFile" accept=".glb,.gltf,.obj,.mtl" multiple hidden aria-label="3D model file">
+  <div class="stage-add-menu" id="stageAddMenu" role="menu" aria-label="Add to stage" hidden>
+    <div class="stage-add-lights"><h3>Lights</h3><button type="button" role="menuitem" data-add="stage-desk">Stage lights and sound…</button><button type="button" role="menuitem" data-add="quick-wash">Place wash light</button><button type="button" role="menuitem" data-add="conference-rig">Victoria Hall conference rig</button><button type="button" role="menuitem" data-add="light" title="Choose a light in the light library, then place it by pointing">Browse light library…</button><button type="button" role="menuitem" data-add="light-row" title="Choose a light, then click a truss to hang an evenly spaced row along it">Row of lights on a truss…</button><button type="button" role="menuitem" data-add="lights" title="Hang lights on the truss, tower or platform that is selected">Hang on the selected truss</button></div>
+    <div><h3>Stage</h3><button type="button" role="menuitem" data-add="platform">Platform</button><button type="button" role="menuitem" data-add="riser">Riser 2 × 2 m</button><button type="button" role="menuitem" data-add="stairs">Stairs</button></div>
+    <div><h3>Venue</h3><button type="button" role="menuitem" data-add="room">Room</button><button type="button" role="menuitem" data-add="venue-wall">Wall</button><button type="button" role="menuitem" data-add="pillar">Pillar</button></div>
+    <div><h3>Truss</h3><button type="button" role="menuitem" data-add="truss">Straight truss</button><button type="button" role="menuitem" data-add="truss-tower">Truss tower</button><button type="button" role="menuitem" data-add="truss-circle">Circle truss</button></div>
+    <div><h3>Sound &amp; set</h3><button type="button" role="menuitem" data-add="line-array">Line array</button><button type="button" role="menuitem" data-add="booth">DJ booth</button><button type="button" role="menuitem" data-add="podium">Podium</button><button type="button" role="menuitem" data-add="digital-podium">Digital podium</button><button type="button" role="menuitem" data-add="digital-podium-c">Digital podium TM23S-C</button><button type="button" role="menuitem" data-add="digital-plinth">Digital plinth</button></div>
+    <div><h3>Seating</h3><button type="button" role="menuitem" data-add="seating-theatre">Theatre rows</button><button type="button" role="menuitem" data-add="seating-classroom">Classroom</button><button type="button" role="menuitem" data-add="seating-banquet">Banquet rounds</button><button type="button" role="menuitem" data-add="seating-cabaret">Cabaret</button><button type="button" role="menuitem" data-add="seating-ushape">U-shape</button><button type="button" role="menuitem" data-add="seating-boardroom">Boardroom</button><button type="button" role="menuitem" data-add="seating-vip">VIP sofas</button></div>
+    <div><h3>Equipment</h3><button type="button" role="menuitem" data-add="model-file">3D model file…</button><span id="stageLibraryList" style="display:contents"></span></div>
+    <div><h3>Screens</h3><button type="button" role="menuitem" data-add="screen">LED screen</button><button type="button" role="menuitem" data-add="curved-screen">Curved screen</button><button type="button" role="menuitem" data-add="round-screen">Round screen</button><button type="button" role="menuitem" data-add="panel-arc">Panel arc</button></div>
+    <div><h3>Power</h3><button type="button" role="menuitem" data-add="distro">Power distro</button></div>
+    <div><h3>Effects</h3><button type="button" role="menuitem" data-add="sfx-spark">Cold spark</button><button type="button" role="menuitem" data-add="sfx-co2">CO₂ jet</button><button type="button" role="menuitem" data-add="sfx-flame">Flame</button><button type="button" role="menuitem" data-add="sfx-pyro">Aerial pyro</button><button type="button" role="menuitem" data-add="sfx-confetti">Confetti cannon</button></div>
+    <div><h3>Templates</h3><button type="button" role="menuitem" data-add="hall-renders">Victoria Hall production renders…</button><button type="button" role="menuitem" data-add="standard">Standard stage</button><button type="button" role="menuitem" data-add="conference">Standard conference</button><button type="button" role="menuitem" data-add="gala">Gala dinner</button><button type="button" role="menuitem" data-add="launch">Launch or signing</button><button type="button" role="menuitem" data-add="wedding">Wedding reception</button><span id="stageHallTemplates" style="display:contents"></span></div>
+  </div>
+  <div class="stage-modal-backdrop" id="stageEngModal" hidden role="dialog" aria-modal="true" aria-labelledby="stageEngTitle">
+    <div class="stage-modal">
+      <header class="stage-modal-head">
+        <div><small>AV ENGINEERING &amp; EXPORTS</small><h2 id="stageEngTitle">Rigging, Power, DMX &amp; CAD Dossier</h2></div>
+        <div class="stage-modal-tools">
+          <label class="stage-select"><span>Phase V</span><select id="stageEngVoltage"><option value="230">230V / 400V (EU 3Φ)</option><option value="120">120V / 208V (US 3Φ)</option></select></label>
+          <button type="button" class="stage-btn" id="stageEngDxf">AutoCAD .DXF</button>
+          <button type="button" class="stage-btn" id="stageEngCsv">Crew .CSV</button>
+          <button type="button" class="stage-btn primary" id="stageEngPdf">PDF Dossier</button>
+          <button type="button" class="stage-btn" id="stageEngSaveJson">Save .JSON</button>
+          <button type="button" class="stage-btn" id="stageEngLoadJson">Load .JSON</button>
+          <button type="button" class="stage-icon-btn" id="stageEngClose" aria-label="Close">×</button>
+        </div>
+      </header>
+      <div class="stage-eng-body" id="stageEngBody"></div>
+    </div>
+  </div>
+</div>
+<script src="demo-venue.js"></script><script src="openlive-hub.js"></script><script>
+const cubeFaces = ['Left','Front','Right','Back','Top'].map((name,i)=>({
+ id:'ox-'+name.toLowerCase(),name:'Cube 1 · '+name,cols:4,rows:4,enabled:true,
+ cabinet:{widthMm:500,heightMm:500,pixelsW:128,pixelsH:128},
+ physical:{xMm:i*2000,yMm:0,widthMm:2000,heightMm:2000},
+ output:{xPx:i*512,yPx:0,widthPx:512,heightPx:512},raster:{widthPx:512,heightPx:512},
+ fold3d:{build:'demo-ox',kind:'cube',order:i,foldDeg:i>0 && i<4?90:0,bendDeg:0,anchor:i===1,top:i===4}
+}));
+window.OpenLiveHub.set('grid.screens',{'demo-ox':{id:'demo-ox',name:'OX Cube',screenLayout:{schema:'showave-grid-layout.v2',version:2,layoutId:'demo-ox',cards:cubeFaces}}});
+</script>
+<script src="gsl5-engine.js?v=gsl5-authoring-4"></script>
+<script src="gsl5-samples.js?v=gsl5-1"></script>
+<script src="gsl5-preview.js?v=stage-c1"></script>
+<script src="showave-stage-people.js?v=stage-p1"></script>
+<script src="showave-stage-fixtures.js?v=stage-l1"></script>
+<script src="showave-stage-gl.js?v=stage-v1"></script>
+<script src="showave-stage-venue.js?v=stage-h1"></script>
+<script src="showave-stage-seating.js?v=stage-st1"></script>
+<script src="openlive-signing-source.js?v=stage-s1"></script>
+<script src="showave-output-checker.js?v=stage-d1"></script>
+<script src="showave-stage-media.js?v=stage-d1"></script>
+<script src="showave-stage-engineering.js?v=stage-c1"></script>
+<script src="showave-stage-models.js?v=stage-m2"></script>
+<script src="showave-fixture-models.js?v=fixture-models-1"></script>
+<script src="showave-equipment-models.js?v=equipment-models-1"></script>
+<script src="showave-stage-optics.js?v=stage-optics-1"></script>
+<script src="showave-stage-colours.js?v=stage-colours-1"></script>
+<script src="showave-stage-desk.js"></script><script src="showave-stage.js?v=stage-w2"></script>
+<script src="showave-stage-shell.js?v=stage-w1"></script>
+<script src="showave-stage-lights.js?v=stage-lights-2"></script>
+<dialog id="hallProductionRenders" style="width:min(85vw,1050px);max-height:85vh;overflow:auto;background:#17191c;color:#eee;border:1px solid #50545a"><form method="dialog" style="position:sticky;top:0;background:#17191c;display:flex;align-items:center;justify-content:space-between;padding:.5em"><strong>Victoria Hall · HR conference production renders</strong><button autofocus>Close</button></form><figure style="margin:.75em"><img loading="lazy" width="1440" height="810" style="display:block;width:100%;height:auto" src="showave-venue-models/serena-victoria-hall/audience.webp" alt="Audience view"><figcaption>Audience view</figcaption></figure><figure style="margin:.75em"><img loading="lazy" width="1440" height="810" style="display:block;width:100%;height:auto" src="showave-venue-models/serena-victoria-hall/seating.webp" alt="Conference seating"><figcaption>Conference seating</figcaption></figure><figure style="margin:.75em"><img loading="lazy" width="1440" height="810" style="display:block;width:100%;height:auto" src="showave-venue-models/serena-victoria-hall/fixture.webp" alt="Fixture detail"><figcaption>Fixture detail</figcaption></figure><figure style="margin:.75em"><img loading="lazy" style="display:block;width:100%;height:auto" src="showave-venue-models/serena-victoria-hall/theatre-reference.webp" alt="Victoria Hall · theatre layout"><figcaption>Victoria Hall · theatre layout</figcaption></figure><figure style="margin:.75em"><img loading="lazy" style="display:block;width:100%;height:auto" src="showave-venue-models/serena-victoria-hall/chair-detail.webp" alt="Victoria Hall · crown-back chair"><figcaption>Victoria Hall · crown-back chair</figcaption></figure></dialog></body>
+</html>

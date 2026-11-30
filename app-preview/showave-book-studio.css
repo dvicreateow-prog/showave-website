@@ -1,0 +1,56 @@
+/* SHOWAVE Book Studio workspace (showave-book-studio-2026-11-15).
+   Chrome only: every colour is a SHOWAVE system theme token (panel, line, text, accent, amber, red), so the bar follows
+   the user's theme, accent and light or dark mode. The Book Flip Films studio below keeps its own look. */
+body.showave-book-studio { margin:0; height:100vh; overflow:hidden; background:var(--panel); color:var(--txt); }
+body.showave-book-studio [hidden] { display:none !important; }
+.bks-root { display:grid; grid-template-rows:auto minmax(0,1fr); height:100vh; min-height:0; }
+.bks-root button { font:inherit; }
+
+.bks-bar { display:flex; align-items:center; gap:12px; min-height:44px; padding:6px 10px 6px 14px; border-bottom:1px solid var(--line); background:var(--panel); }
+.bks-title { display:flex; flex-direction:column; line-height:1.15; min-width:0; }
+.bks-title small { color:var(--txt-dim); font-size:9.5px; font-weight:650; letter-spacing:.12em; }
+.bks-title strong { color:var(--txt-hi); font-size:14px; font-weight:650; white-space:nowrap; }
+.bks-chip { display:inline-flex; align-items:center; gap:7px; height:26px; padding:0 10px; border:1px solid var(--line2); border-radius:999px; background:var(--inset); color:var(--txt); font-size:11.5px; font-weight:600; white-space:nowrap; }
+.bks-chip i { width:8px; height:8px; border-radius:50%; background:var(--txt-dim); }
+.bks-chip[data-state="live"] i { background:var(--mint, var(--color-accent)); box-shadow:0 0 8px color-mix(in srgb,var(--mint, var(--color-accent)) 70%,transparent); }
+.bks-chip[data-state="rest"] i { background:var(--amber); }
+.bks-chip[data-state="armed"] i { background:var(--red); box-shadow:0 0 8px color-mix(in srgb,var(--red) 70%,transparent); }
+.bks-where { flex:1 1 auto; min-width:0; overflow:hidden; color:var(--txt-dim); font-size:11.5px; text-overflow:ellipsis; white-space:nowrap; }
+.bks-actions { display:flex; align-items:center; gap:6px; margin-left:auto; }
+.bks-btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; height:28px; padding:0 11px; border:1px solid var(--line2); border-radius:var(--radius-sm,6px); background:var(--ctl-face, var(--inset)); color:var(--txt-hi); font-size:11.5px; font-weight:600; cursor:pointer; white-space:nowrap; }
+.bks-btn:hover:not(:disabled) { border-color:color-mix(in srgb,var(--color-accent) 55%,var(--line2)); background:color-mix(in srgb,var(--color-accent) 14%,var(--inset)); }
+.bks-btn:disabled { opacity:.45; cursor:default; }
+.bks-btn.primary { height:32px; padding:0 16px; border-color:color-mix(in srgb,var(--color-accent) 70%,transparent); background:var(--color-accent); color:var(--txt-on-accent, #fff); }
+.bks-btn.primary:hover:not(:disabled) { background:color-mix(in srgb,var(--color-accent) 86%,var(--txt-hi)); }
+.bks-stop[data-armed] { border-color:color-mix(in srgb,var(--red) 75%,transparent); background:color-mix(in srgb,var(--red) 22%,var(--inset)); }
+.bks-root button:focus-visible { outline:2px solid var(--color-accent); outline-offset:1px; }
+
+.bks-body { position:relative; min-width:0; min-height:0; overflow:hidden; background:var(--panel); }
+.bks-body > iframe { position:absolute; inset:0; display:block; width:100%; height:100%; border:0; background:var(--panel); }
+.bks-panel { position:absolute; inset:0; display:grid; place-content:center; justify-items:center; gap:10px; padding:24px; text-align:center; }
+.bks-panel h1 { margin:0; color:var(--txt-hi); font-size:17px; font-weight:650; }
+.bks-panel p { max-width:560px; margin:0; color:var(--txt); font-size:12.5px; line-height:1.5; overflow-wrap:anywhere; }
+.bks-panel pre { box-sizing:border-box; width:min(760px, calc(100vw - 48px)); max-height:40vh; margin:4px 0 0; padding:10px 12px; overflow:auto; border:1px solid var(--line2); border-radius:var(--radius-sm,6px); background:var(--inset); color:var(--txt); font:11px/1.45 ui-monospace, Consolas, monospace; text-align:left; white-space:pre-wrap; overflow-wrap:anywhere; }
+.bks-spinner { width:26px; height:26px; border:2px solid var(--line2); border-top-color:var(--color-accent); border-radius:50%; animation:bks-spin .9s linear infinite; }
+.bks-panel:not([data-kind="busy"]) .bks-spinner { display:none; }
+@keyframes bks-spin { to { transform:rotate(360deg); } }
+/* Views (2026-11-17): Films is the studio; Screens is the Grid Tool canvas of this origin, filling the same space. */
+.bks-views { display:inline-flex; align-items:center; gap:2px; padding:2px; border:1px solid var(--line2); border-radius:var(--radius-sm,6px); background:var(--inset); }
+.bks-view { height:26px; padding:0 12px; border:1px solid transparent; border-radius:calc(var(--radius-sm,6px) - 2px); background:transparent; color:var(--txt); font-size:12px; font-weight:600; cursor:pointer; }
+.bks-view:hover { color:var(--txt-hi); }
+.bks-view[aria-selected="true"] { border-color:color-mix(in srgb,var(--color-accent) 55%,transparent); background:color-mix(in srgb,var(--color-accent) 20%,var(--panel)); color:var(--txt-hi); }
+.bks-layout { display:inline-flex; align-items:center; gap:7px; color:var(--txt-dim); font-size:11.5px; white-space:nowrap; }
+.bks-layout select { max-width:260px; height:28px; font:inherit; font-size:12px; }
+.bks-root[data-view="screens"] #bksFrame,
+.bks-root[data-view="screens"] #bksPanel { display:none !important; }
+@media (prefers-reduced-motion: reduce) { .bks-spinner { animation-duration:2.4s; } }
+
+.bks-bar { min-height:30px; padding:3px 7px; gap:7px; flex-wrap:wrap; background:linear-gradient(var(--head),var(--panel)); }
+.bks-title { flex-direction:row; align-items:baseline; gap:6px; }
+.bks-title small { font-size:10px; letter-spacing:.02em; }
+.bks-title strong { font-size:12px; }
+.bks-root button,.bks-layout select { font-family:inherit; font-size:11.5px; }
+.bks-btn,.bks-view,.bks-layout select,.bks-chip { height:23px; border-radius:3px; padding:0 7px; }
+.bks-btn,.bks-view[aria-selected="true"] { box-shadow:inset 0 1px rgb(255 255 255 / .12),0 1px 1px rgb(0 0 0 / .35); }
+.bks-views { padding:1px; border-radius:4px; }
+.bks-actions { flex-wrap:wrap; gap:4px; }

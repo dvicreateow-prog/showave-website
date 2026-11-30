@@ -3,13 +3,14 @@ window.OpenLiveLayerInspector=(()=>{
   'use strict';
   const fields=[['x','X (%)',100],['y','Y (%)',100],['w','Width (%)',100],['h','Height (%)',100],['rotation','Rotation (°)',1],['opacity','Opacity (%)',100]];
   const inputFields=[['x','Input X (%)'],['y','Input Y (%)'],['w','Input width (%)'],['h','Input height (%)']];
-  const creativeTypes={'lower-third':'Lower third',ticker:'Ticker',countdown:'Countdown timer',qr:'QR code','product-card':'Product card'};
+  const creativeTypes={'lower-third':'Lower third',ticker:'Ticker',countdown:'Countdown timer',qr:'QR code','product-card':'Product card','event-slide':'Event slide'};
   function creativeDescription(source){
     const config=source.config||{};
     if(source.sourceType==='lower-third')return [config.line1,config.line2].filter(Boolean).join(' · ');
     if(source.sourceType==='ticker')return config.text||'';
     if(source.sourceType==='qr')return [config.label,config.url].filter(Boolean).join(' · ');
     if(source.sourceType==='product-card')return [config.title,config.price].filter(Boolean).join(' · ');
+    if(source.sourceType==='event-slide')return [config.title,config.light].filter(Boolean).join(' ');
     return 'Edit duration and appearance in Properties.';
   }
   function align(rect,edge){

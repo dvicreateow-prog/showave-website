@@ -1,0 +1,277 @@
+/* SHOWAVE Sign: Scenes strip and Programme monitor (scenes module; DESIGN §12, STUDIO-API §15).
+   Every rule is scoped under #signingRoot (or .sg-root in an undocked window or portal). Monitors, thumbnails and
+   their overlays are content: they stay on --content-black in both modes and use fixed light ink (DESIGN §18). */
+
+:is(#signingRoot,.sg-root) :is(.sg-sc-strip,.sg-sc-pgm) [hidden] { display:none !important; }
+
+/* ================================================================ strip (area body 124: 8 top, 10 bottom) */
+:is(#signingRoot,.sg-root) .sg-sc-strip {
+  position:relative; flex:1 1 auto; display:flex; align-items:flex-start; min-width:0; min-height:0;
+  box-sizing:border-box; padding:8px 0 0 8px; overflow:hidden; background:var(--panel);
+}
+
+/* ---- take block: 192 x 106 = 16 + 3 + 63 + 3 + 21 ---- */
+:is(#signingRoot,.sg-root) .sg-sc-take {
+  flex:0 0 192px; width:192px; height:106px; display:grid; grid-template-rows:16px 63px 21px; row-gap:3px; min-width:0;
+}
+:is(#signingRoot,.sg-root) .sg-sc-take-head { display:flex; align-items:center; gap:6px; min-width:0; }
+:is(#signingRoot,.sg-root) .sg-sc-take-name {
+  min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  color:var(--n200); font-size:11px; font-weight:600; line-height:16px; font-variant-numeric:tabular-nums;
+}
+:is(#signingRoot,.sg-root) .sg-sc-take-name.is-empty { color:var(--n500); font-weight:400; }
+:is(#signingRoot,.sg-root) .sg-sc-take-main { display:flex; gap:6px; min-width:0; }
+
+/* PVW monitor: 112 x 63, amber frame (Broadcast .bc-preview-frame) */
+:is(#signingRoot,.sg-root) .sg-sc-pvw-mon {
+  flex:0 0 112px; width:112px; height:63px; border-color:var(--sg-pvw); cursor:pointer;
+}
+:is(#signingRoot,.sg-root) .sg-sc-pvw-mon.is-empty { border-color:var(--monitor-edge,#0d0d0d); cursor:default; }
+:is(#signingRoot,.sg-root) .sg-sc-pvw-mon:not(.is-empty):hover { box-shadow:0 0 0 1px color-mix(in srgb,var(--sg-pvw) 45%,transparent); }
+:is(#signingRoot,.sg-root) .sg-sc-mon-empty {
+  position:absolute; inset:0; display:grid; place-items:center; color:#909192; font-size:10px; pointer-events:none;
+}
+:is(#signingRoot,.sg-root) .sg-thumb > canvas.sg-sc-mon-canvas,
+:is(#signingRoot,.sg-root) .sg-sc-monitor > canvas.sg-sc-mon-canvas {
+  position:absolute; inset:auto; display:block; object-fit:fill; image-rendering:auto;
+}
+
+/* TAKE: 74 x 63 lit key (SHOWAVE .btn.on + Broadcast .bc-go), fading red, or idle outline */
+:is(#signingRoot,.sg-root) .sg-sc-take-btn.btn {
+  position:relative; overflow:hidden; flex:0 0 74px; width:74px; height:63px; min-height:63px; margin:0; padding:0;
+  box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
+  border-radius:4px; font:inherit; line-height:1; cursor:pointer; opacity:1;
+  transition:background-color 120ms var(--sg-ease), color 120ms var(--sg-ease), border-color 120ms var(--sg-ease);
+}
+:is(#signingRoot,.sg-root) .sg-sc-take-label {
+  position:relative; font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; line-height:12px;
+}
+:is(#signingRoot,.sg-root) .sg-sc-take-sub {
+  position:relative; max-width:68px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font-size:9px; font-weight:600; line-height:10px; opacity:.75; font-variant-numeric:tabular-nums;
+}
+:is(#signingRoot,.sg-root) .sg-sc-take-sweep { position:absolute; inset:0 auto 0 0; width:0; background:rgba(255,255,255,.18); pointer-events:none; }
+:is(#signingRoot,.sg-root) .sg-sc-take-btn.btn.on:hover:not(:disabled) {
+  background-image:var(--sw-depth-sheen-on,linear-gradient(transparent,transparent)),linear-gradient(180deg,var(--a300),var(--a500) 55%,var(--a600)) !important;
+}
+:is(#signingRoot,.sg-root) .sg-sc-take-btn.btn.is-fading {
+  color:#fff !important; border-color:var(--sg-pgm-deep) !important; text-shadow:0 1px 1px rgba(0,0,0,.45);
+  background:var(--sg-pgm) !important;
+  background-image:linear-gradient(180deg,var(--sg-pgm-hi),var(--sg-pgm) 55%,var(--sg-pgm-deep)) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 0 14px -3px var(--sg-pgm) !important;
+}
+:is(#signingRoot,.sg-root) .sg-sc-take-btn.is-fading .sg-sc-take-sweep { animation:sg-sc-sweep var(--sg-sc-fade,.8s) linear forwards; }
+:is(#signingRoot,.sg-root) .sg-sc-take-btn.is-fading .sg-sc-take-sub { opacity:.9; }
+@keyframes sg-sc-sweep { from { width:0; } to { width:100%; } }
+:is(#signingRoot,.sg-root) .sg-sc-take-btn.btn.is-idle,
+:is(#signingRoot,.sg-root) .sg-sc-take-btn.btn.is-idle:hover {
+  background:transparent !important; background-image:none !important; box-shadow:none !important;
+  border:1px solid var(--n800); color:var(--n600); cursor:default; opacity:1;
+}
+:is(#signingRoot,.sg-root) .sg-sc-take-btn.btn.is-idle .sg-sc-take-sub { opacity:1; }
+:is(#signingRoot,.sg-root) .sg-sc-take-btn.btn:focus-visible { outline:2px solid var(--theme-focus); outline-offset:-2px; }
+
+/* row 3: [◂][▸] · Cut | Fade · 0.8 s */
+:is(#signingRoot,.sg-root) .sg-sc-take-ctrl { display:flex; align-items:center; gap:6px; min-width:0; height:21px; }
+:is(#signingRoot,.sg-root) .sg-sc-nav { display:inline-flex; flex:0 0 auto; }
+:is(#signingRoot,.sg-root) .sg-sc-nav .btn.sq.sg-sc-nav-btn {
+  width:22px; min-width:22px; height:21px; padding:0; box-sizing:border-box; border-radius:0;
+}
+:is(#signingRoot,.sg-root) .sg-sc-nav .btn.sq.sg-sc-nav-btn:first-child { border-radius:var(--radius-sm,4px) 0 0 var(--radius-sm,4px); }
+:is(#signingRoot,.sg-root) .sg-sc-nav .btn.sq.sg-sc-nav-btn + .btn { margin-left:-1px; border-radius:0 var(--radius-sm,4px) var(--radius-sm,4px) 0; }
+:is(#signingRoot,.sg-root) .sg-sc-nav .btn .sg-icon { width:14px; height:14px; }
+:is(#signingRoot,.sg-root) .sg-sc-trans-seg .sg-seg-btn { height:21px; min-width:36px; padding:0 6px; font-size:10.5px; }
+:is(#signingRoot,.sg-root) .sg-sc-fade-unit { flex:0 0 52px; width:52px; height:21px; margin-left:auto; }
+:is(#signingRoot,.sg-root) .sg-sc-fade-unit .sg-unit-input { flex:0 0 30px; width:30px; height:21px; padding:0 4px; font-size:11px; }
+:is(#signingRoot,.sg-root) .sg-sc-fade-unit .sg-unit-cell { height:21px; }
+
+:is(#signingRoot,.sg-root) .sg-sc-divider { flex:0 0 1px; width:1px; height:106px; margin-left:8px; background:var(--line2); }
+
+/* ---- scrolling cards (scroller top 4 + 4 px focus room; 6 px scrollbar lane at the bottom) ---- */
+:is(#signingRoot,.sg-root) .sg-sc-wrap { position:relative; flex:1 1 auto; min-width:0; height:120px; margin-top:-4px; }
+:is(#signingRoot,.sg-root) .sg-sc-scroller {
+  position:relative; height:120px; box-sizing:border-box; padding:4px 8px; overflow-x:auto; overflow-y:hidden;
+  overscroll-behavior-x:contain;
+}
+:is(#signingRoot,.sg-root) .sg-sc-scroller::-webkit-scrollbar { height:6px; }
+:is(#signingRoot,.sg-root) .sg-sc-scroller::-webkit-scrollbar-track { background:transparent; }
+:is(#signingRoot,.sg-root) .sg-sc-scroller::-webkit-scrollbar-thumb { background:var(--n800); border:0; border-radius:3px; }
+:is(#signingRoot,.sg-root) .sg-sc-scroller::-webkit-scrollbar-thumb:hover { background:var(--n700); }
+:is(#signingRoot,.sg-root) .sg-sc-track { display:flex; align-items:flex-start; gap:6px; width:max-content; height:106px; }
+:is(#signingRoot,.sg-root) .sg-sc-list { display:flex; gap:6px; height:106px; outline:0; }
+:is(#signingRoot,.sg-root) .sg-sc-list:empty { display:none; }
+:is(#signingRoot,.sg-root) .sg-sc-fade {
+  position:absolute; top:4px; width:12px; height:106px; z-index:4; pointer-events:none; opacity:0; transition:opacity 120ms var(--sg-ease);
+}
+:is(#signingRoot,.sg-root) .sg-sc-fade.is-left { left:0; background:linear-gradient(90deg,var(--panel),transparent); }
+:is(#signingRoot,.sg-root) .sg-sc-fade.is-right { right:0; background:linear-gradient(270deg,var(--panel),transparent); }
+:is(#signingRoot,.sg-root) .sg-sc-fade.is-on { opacity:1; }
+:is(#signingRoot,.sg-root) .sg-sc-insert {
+  position:absolute; top:4px; width:2px; height:106px; margin-left:-1px; z-index:6; border-radius:1px; pointer-events:none;
+  background:var(--color-accent); box-shadow:0 0 0 1px color-mix(in srgb,var(--color-accent) 30%,transparent);
+}
+:is(#signingRoot,.sg-root) .sg-sc-wrap.sg-drop.over { outline-offset:-2px; }
+
+/* ---- card: 144 x 106; thumbnail 142 x 80; name row 24 ---- */
+:is(#signingRoot,.sg-root) .sg-sc-card {
+  position:relative; flex:0 0 144px; width:144px; height:106px; box-sizing:border-box; display:flex; flex-direction:column;
+  overflow:hidden; border:1px solid var(--line2); border-radius:var(--sg-r-card,3px); background:var(--head);
+  cursor:pointer; user-select:none; touch-action:pan-x;
+  transition:border-color 120ms var(--sg-ease), box-shadow 120ms var(--sg-ease);
+}
+:is(#signingRoot,.sg-root) .sg-sc-card:hover { border-color:var(--n700); }
+:is(#signingRoot,.sg-root) .sg-sc-card:focus-visible { outline:2px solid var(--theme-focus); outline-offset:2px; }
+:is(#signingRoot,.sg-root) .sg-sc-card.is-pvw { border-color:var(--sg-pvw); box-shadow:0 0 0 1px var(--sg-pvw); }
+:is(#signingRoot,.sg-root) .sg-sc-card.is-pgm { border-color:var(--sg-pgm); box-shadow:var(--sg-pgm-glow,0 0 10px -3px var(--sg-pgm)); }
+:is(#signingRoot,.sg-root) .sg-sc-card.is-dragging {
+  z-index:5; cursor:grabbing; border-color:var(--n700); box-shadow:var(--sg-float-shadow); transition:none;
+}
+:is(#signingRoot,.sg-root) .sg-sc-track.is-reordering .sg-sc-card:not(.is-dragging) { cursor:grabbing; }
+:is(#signingRoot,.sg-root) .sg-sc-thumb {
+  flex:0 0 80px; width:142px; height:80px; border:0; border-radius:0; overflow:hidden;
+}
+:is(#signingRoot,.sg-root) .sg-sc-thumb > canvas.sg-sc-thumb-canvas,
+:is(#signingRoot,.sg-root) .sg-sc-thumb > canvas.sg-sc-thumb-ink {
+  position:absolute; inset:auto; display:block; object-fit:fill; pointer-events:none;
+}
+:is(#signingRoot,.sg-root) .sg-sc-card.is-pgm .sg-sc-thumb::before {
+  content:''; position:absolute; inset:0 0 auto 0; height:2px; z-index:3; background:var(--sg-pgm);
+}
+:is(#signingRoot,.sg-root) .sg-sc-tally { position:absolute; left:4px; top:4px; z-index:3; box-shadow:0 1px 2px rgba(0,0,0,.45); }
+:is(#signingRoot,.sg-root) .sg-sc-warn {
+  position:absolute; right:4px; top:4px; z-index:3; width:12px; height:12px; display:block; color:var(--amber);
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.6));
+}
+:is(#signingRoot,.sg-root) .sg-sc-warn .sg-icon { width:12px; height:12px; }
+:is(#signingRoot,.sg-root) .sg-sc-chip {
+  position:absolute; right:4px; bottom:4px; z-index:3; height:16px; box-sizing:border-box; display:inline-flex; align-items:center; gap:3px;
+  padding:0 2px; border-radius:2px; background:rgba(0,0,0,.55); color:#CCCDCF;
+  font-size:9.5px; font-weight:600; line-height:16px; font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+:is(#signingRoot,.sg-root) .sg-sc-chip.has-text { padding:0 4px 0 2px; }
+:is(#signingRoot,.sg-root) .sg-sc-chip-icon { display:inline-grid; place-items:center; width:12px; height:12px; }
+:is(#signingRoot,.sg-root) .sg-sc-chip-icon .sg-icon { width:12px; height:12px; }
+:is(#signingRoot,.sg-root) .sg-sc-chip-text { display:inline-flex; align-items:center; gap:1px; }
+:is(#signingRoot,.sg-root) .sg-sc-chip-text:empty { display:none; }
+:is(#signingRoot,.sg-root) .sg-sc-chip-check { width:10px; height:10px; stroke-width:2; }
+:is(#signingRoot,.sg-root) .sg-sc-namerow {
+  position:relative; flex:0 0 24px; height:24px; box-sizing:border-box; display:flex; align-items:center; gap:2px;
+  padding:0 4px 0 6px; border-top:1px solid var(--line);
+}
+:is(#signingRoot,.sg-root) .sg-sc-index { flex:0 0 18px; width:18px; color:var(--n500); font-size:10px; font-weight:600; font-variant-numeric:tabular-nums; }
+:is(#signingRoot,.sg-root) .sg-sc-name {
+  flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  color:var(--n200); font-size:11px; font-weight:600;
+}
+:is(#signingRoot,.sg-root) .sg-sc-card.is-pgm .sg-sc-name,
+:is(#signingRoot,.sg-root) .sg-sc-card.is-pvw .sg-sc-name { color:var(--n100); }
+:is(#signingRoot,.sg-root) .sg-sc-trans {
+  flex:0 0 auto; margin-left:2px; color:var(--n500); font-size:9.5px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+:is(#signingRoot,.sg-root) .sg-sc-more {
+  position:absolute; right:3px; top:3px; width:18px; height:17px; display:none; place-items:center; margin:0; padding:0;
+  border:0; border-radius:3px; background:var(--head); color:var(--n400); cursor:pointer;
+}
+:is(#signingRoot,.sg-root) .sg-sc-more .sg-icon { width:14px; height:14px; }
+:is(#signingRoot,.sg-root) .sg-sc-more:hover { background:var(--btn-hi); color:var(--n100); }
+:is(#signingRoot,.sg-root) .sg-sc-card:is(:hover,:focus-within):not(.is-dragging):not(.is-renaming) .sg-sc-more { display:grid; }
+:is(#signingRoot,.sg-root) .sg-sc-card:is(:hover,:focus-within):not(.is-renaming) .sg-sc-trans { visibility:hidden; }
+:is(#signingRoot,.sg-root) .sg-sc-card .sg-input.sg-sc-rename {
+  flex:1 1 auto; min-width:0; height:18px; padding:0 4px; font-size:11px; font-weight:600; cursor:text; user-select:text;
+}
+:is(#signingRoot,.sg-root) .sg-sc-card.is-renaming .sg-sc-trans { display:none; }
+
+/* ---- Add card: 64 x 106 dashed ---- */
+:is(#signingRoot,.sg-root) .sg-sc-add {
+  flex:0 0 64px; width:64px; height:106px; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:4px; margin:0; padding:0; border:1px dashed var(--n800); border-radius:var(--sg-r-card,3px); background:transparent;
+  color:var(--n500); font:inherit; font-size:10.5px; cursor:pointer;
+  transition:border-color 120ms var(--sg-ease), color 120ms var(--sg-ease), background-color 120ms var(--sg-ease);
+}
+:is(#signingRoot,.sg-root) .sg-sc-add .sg-icon { width:16px; height:16px; }
+:is(#signingRoot,.sg-root) .sg-sc-add:hover:not(:disabled) { border-color:var(--n700); color:var(--n200); background:var(--sg-hover-wash); }
+:is(#signingRoot,.sg-root) .sg-sc-add:focus-visible { outline:2px solid var(--theme-focus); outline-offset:2px; }
+:is(#signingRoot,.sg-root) .sg-sc-add:disabled { opacity:.45; cursor:default; }
+:is(#signingRoot,.sg-root) .sg-sc-empty {
+  align-self:center; max-width:180px; color:var(--n500); font-size:11px; line-height:1.45;
+}
+
+/* ---- "On screens through SHOWAVE" card (DESIGN §13.2 card paint) ---- */
+:is(#signingRoot,.sg-root) .sg-sc-hint {
+  position:relative; flex:0 0 268px; width:268px; height:106px; box-sizing:border-box; display:flex; flex-direction:column; gap:4px;
+  margin-left:2px; padding:6px 8px 8px 11px; border:1px solid var(--line2); border-radius:var(--sg-r-card,3px);
+  background:var(--panel2); box-shadow:inset 3px 0 0 var(--color-accent);
+}
+:is(#signingRoot,.sg-root) .sg-sc-hint-title { display:flex; align-items:center; gap:5px; height:16px; min-width:0; color:var(--n100); font-size:11px; }
+:is(#signingRoot,.sg-root) .sg-sc-hint-title > .sg-icon { width:14px; height:14px; color:var(--a300,var(--color-accent)); }
+:is(#signingRoot,.sg-root) .sg-sc-hint-title strong { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+:is(#signingRoot,.sg-root) .sg-sc-hint-close {
+  flex:0 0 16px; width:16px; height:16px; display:grid; place-items:center; margin:0 -3px 0 0; padding:0;
+  border:0; border-radius:3px; background:transparent; color:var(--n500); cursor:pointer;
+}
+:is(#signingRoot,.sg-root) .sg-sc-hint-close .sg-icon { width:12px; height:12px; }
+:is(#signingRoot,.sg-root) .sg-sc-hint-close:hover { color:var(--n100); background:var(--btn-hi); }
+:is(#signingRoot,.sg-root) .sg-sc-hint-text {
+  flex:1 1 auto; min-height:0; margin:0; overflow:hidden; color:var(--n400); font-size:10.5px; line-height:1.38;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3;
+}
+:is(#signingRoot,.sg-root) .sg-sc-hint-actions { display:flex; align-items:center; gap:8px; min-width:0; }
+:is(#signingRoot,.sg-root) .sg-sc-link {
+  margin:0; padding:0; border:0; background:none; color:var(--a300,var(--color-accent)); font:inherit; font-size:10.5px;
+  text-align:left; cursor:pointer; white-space:nowrap; text-decoration:underline; text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);
+  text-underline-offset:2px;
+}
+:is(#signingRoot,.sg-root) .sg-sc-link:hover { color:var(--n100); text-decoration-color:currentColor; }
+
+/* ================================================================ programme area */
+:is(#signingRoot,.sg-root) .sg-sc-pgm { flex:1 1 auto; display:flex; flex-direction:column; min-width:0; min-height:0; background:var(--panel); }
+:is(#signingRoot,.sg-root) .sg-sc-monitor {
+  position:relative; flex:1 1 auto; min-height:0; overflow:hidden; box-sizing:border-box; cursor:pointer;
+  background:var(--sw-depth-pad-well,none),var(--content-black,#000);
+  border:1px solid var(--monitor-edge,#0d0d0d); border-top:2px solid var(--sg-pgm);
+}
+:is(#signingRoot,.sg-root) .sg-sc-pgm.is-standby .sg-sc-monitor { border-top-color:var(--monitor-edge,#0d0d0d); cursor:default; }
+:is(#signingRoot,.sg-root) .sg-sc-standby {
+  position:absolute; inset:0; display:grid; place-items:center; padding:0 16px; text-align:center;
+  color:#A2A3A5; font-size:11px; pointer-events:none;
+}
+:is(#signingRoot,.sg-root) .sg-sc-foot {
+  flex:0 0 20px; height:20px; box-sizing:border-box; display:flex; align-items:center; gap:6px; min-width:0;
+  padding:0 4px 0 6px; background:var(--panel);
+}
+:is(#signingRoot,.sg-root) .sg-sc-foot-plate { flex:0 0 auto; }
+:is(#signingRoot,.sg-root) .sg-sc-foot-name {
+  flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  color:var(--n200); font-size:11px; font-weight:600; font-variant-numeric:tabular-nums;
+}
+:is(#signingRoot,.sg-root) .sg-sc-foot-name.is-empty { color:var(--n500); font-weight:400; }
+:is(#signingRoot,.sg-root) .sg-sc-foot-state { flex:0 0 auto; display:inline-flex; align-items:center; gap:4px; color:var(--n300); font-size:10.5px; }
+:is(#signingRoot,.sg-root) .sg-sc-foot-dot { width:6px; height:6px; border-radius:50%; background:var(--amber); }
+:is(#signingRoot,.sg-root) .sg-sc-foot-spacer { flex:1 1 auto; min-width:4px; }
+:is(#signingRoot,.sg-root) .sg-sc-foot-tools { flex:0 0 auto; display:inline-flex; align-items:center; gap:1px; }
+:is(#signingRoot,.sg-root) .sg-sc-foot-btn {
+  width:20px; height:18px; display:grid; place-items:center; margin:0; padding:0; border:0; border-radius:3px;
+  background:transparent; color:var(--n400); cursor:pointer;
+  transition:color 120ms var(--sg-ease), background-color 120ms var(--sg-ease);
+}
+:is(#signingRoot,.sg-root) .sg-sc-foot-btn .sg-icon { width:14px; height:14px; }
+:is(#signingRoot,.sg-root) .sg-sc-foot-btn:hover:not(:disabled):not([aria-disabled="true"]) { color:var(--n100); background:var(--btn-hi); }
+:is(#signingRoot,.sg-root) .sg-sc-foot-btn:is(:disabled,[aria-disabled="true"]) { color:var(--n600); opacity:.6; cursor:default; }
+:is(#signingRoot,.sg-root) .sg-sc-foot-btn:focus-visible { outline:2px solid var(--theme-focus); outline-offset:-2px; }
+:is(#signingRoot,.sg-root) .sg-sc-foot-btn.is-playing:not(:disabled):not([aria-disabled="true"]) { color:var(--n100); }
+:is(#signingRoot,.sg-root) .sg-sc-foot-btn.is-live:not(:disabled):not([aria-disabled="true"]) { color:var(--n100); background:color-mix(in srgb,var(--n100) 8%,transparent); }
+:is(#signingRoot,.sg-root) .sg-sc-foot-res {
+  flex:0 0 auto; margin-left:4px; color:var(--n500); font-size:10.5px; font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+
+/* ---- hint popover (portal: .sg-pop.sg-root) ---- */
+.sg-root.sg-sc-hint-pop .sg-sc-pop { display:flex; flex-direction:column; gap:6px; }
+.sg-root.sg-sc-hint-pop .sg-sc-pop-title { color:var(--n100); font-size:11.5px; font-weight:600; }
+.sg-root.sg-sc-hint-pop .sg-sc-pop-text { margin:0; color:var(--n300); font-size:10.5px; line-height:1.45; }
+.sg-root.sg-sc-hint-pop .sg-sc-pop-text.is-dim { color:var(--n500); }
+.sg-root.sg-sc-hint-pop .sg-sc-pop-actions { display:flex; gap:4px; flex-wrap:wrap; margin-top:2px; }
+
+/* ---- motion preferences ---- */
+@media (prefers-reduced-motion: reduce) {
+  :is(#signingRoot,.sg-root) :is(.sg-sc-card,.sg-sc-add,.sg-sc-fade,.sg-sc-take-btn) { transition:none; }
+}

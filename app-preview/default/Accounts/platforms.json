@@ -1,0 +1,526 @@
+{
+  "schema": "showave.platform-catalogue/1",
+  "source": "Platform ids and names measured from GET https://api.restream.io/v2/platform/all, which is documented as public and unauthenticated. Ids match Restream's numbering so the .avc parser and API contract stay aligned. Their logo CDN is deliberately NOT referenced: SHOWAVE does not hotlink a third party's assets. CORRECTED after an adversarial audit that attacked each blocking verdict: Twitch and Facebook both have device/code-entry flows the first pass missed, Kick requires a client_secret and dislikes 127.0.0.1, and Trovo has shut down.",
+  "keyModelLegend": {
+    "_what": "keyModel / goLive / keyNote come from an 11-agent, adversarially verified research pass (2026-09-02) over each platform's OWN help pages. A platform WITHOUT these three fields was not researched: the UI must say nothing about its key behaviour - absence must never render as 'reusable'.",
+    "keyModel": {
+      "persistent": "the platform keeps the stream key across sessions; it changes only on the events keyNote lists",
+      "persistent-optional": "reusable only after the operator turns a platform setting on; otherwise single-use",
+      "per-broadcast": "the platform issues a fresh key per broadcast; a stored one buys nothing durable",
+      "undocumented": "the platform's own help never documents a stream key; what is known comes from a third party"
+    },
+    "goLive": {
+      "push": "starting the encoder is the whole go-live",
+      "push-with-setting": "starting the encoder goes live once a platform-side setting is in place",
+      "click": "the operator must still click Go Live on the platform every show"
+    },
+    "keyNote": "one operator-facing sentence: what a stored key buys and what must still be done on the platform; anything the research labelled inferred or NOT DOCUMENTED is marked so inside the sentence"
+  },
+  "platforms": [
+    {
+      "platformId": 1,
+      "name": "Twitch",
+      "url": "http://twitch.tv",
+      "reach": "account",
+      "note": "Two routes. Paste a key: Twitch says outright that unless it is reset you need not re-enter the key each time, and a bare push is live viewing - zero API calls. Connect the account via Twitch's device-code flow (no redirect, no client secret): SHOWAVE reads the key from your channel at Go, which only saves re-pasting after a reset or password change. Refresh tokens expire after 30 days of inactivity, so a month without streaming means signing in again; SHOWAVE will say so. Twitch documents no expiry for the key itself (none found on any page read).",
+      "ingestExample": "rtmp://<region>.contribute.live-video.net/app/<stream-key>",
+      "ingestList": "https://ingest.twitch.tv/ingests",
+      "provider": "twitch",
+      "keyModel": "persistent",
+      "goLive": "push",
+      "keyNote": "A stored key is all Twitch needs: starting the encoder is live viewing, the title and category set once in the Creator Dashboard carry over as last-streamed (inferred from the API definition, not stated in help), and the key changes only on a manual Reset, a password change, a Twitch-initiated reset after a takeover or a platform-wide reset (2021-10-07); one broadcast is capped at 48 h."
+    },
+    {
+      "platformId": 2,
+      "name": "Cybergame",
+      "url": "http://cybergame.tv",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 4,
+      "name": "Smashcast",
+      "url": "https://www.smashcast.tv/",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 5,
+      "name": "Youtube",
+      "url": "https://www.youtube.com",
+      "reach": "account",
+      "provider": "youtube",
+      "note": "Two routes. Paste a key: YouTube reloads the Stream-tab key across sessions, so a stored key goes live on push with zero API calls once Auto-start & auto-stop are on in Studio. Connect the account: SHOWAVE creates the broadcast, sets its title and provisions the ingest, so no key is typed - optional polish over the key path, not a prerequisite for it.",
+      "ingestExample": "rtmps://a.rtmp.youtube.com/live2/<stream-key>",
+      "keyModel": "persistent",
+      "goLive": "push-with-setting",
+      "keyNote": "A stored key is reloaded by YouTube across sessions, so starting the encoder puts the channel live and stopping it ends the stream - provided Auto-start & auto-stop are on in YouTube Studio > Go Live > Stream (their default state is NOT DOCUMENTED) and the one-time Create stream, privacy and phone verification are done; first enablement can take up to 24 h."
+    },
+    {
+      "platformId": 6,
+      "name": "Ustream",
+      "url": "http://ustream.tv",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 10,
+      "name": "Vaughn live",
+      "url": "http://vaughnlive.tv",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 14,
+      "name": "Niconico",
+      "url": "http://live.nicovideo.jp",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 15,
+      "name": "MLG",
+      "url": "http://majorleaguegaming.com",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 16,
+      "name": "Douyu",
+      "url": "http://www.douyutv.com",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 17,
+      "name": "Livehouse",
+      "url": "https://livehouse.in",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 19,
+      "name": "Mixer",
+      "url": "https://mixer.com/",
+      "reach": "blocked",
+      "note": "Mixer closed on 22 July 2020 and no longer accepts broadcasts. This legacy entry is retained to identify imported destinations.",
+      "sources": [
+        "https://news.xbox.com/en-us/2020/06/22/bringing-more-players-into-our-gaming-vision/"
+      ]
+    },
+    {
+      "platformId": 20,
+      "name": "LiveEdu",
+      "url": "https://www.livecoding.tv",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 21,
+      "name": "Cavetube",
+      "url": "http://gae.cavelis.net",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 24,
+      "name": "Picarto",
+      "url": "https://www.picarto.tv/",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 25,
+      "name": "Youtube Stream Now",
+      "url": "https://www.youtube.com/",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 26,
+      "name": "Breakers.tv",
+      "url": "http://breakers.tv/",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 27,
+      "name": "Vapers.tv",
+      "url": "http://vapers.tv/",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 28,
+      "name": "Instagib.tv",
+      "url": "http://instagib.tv/",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 29,
+      "name": "Custom RTMP",
+      "url": "",
+      "reach": "key",
+      "note": "Configure a receiving RTMP or RTMPS endpoint. The receiving service controls key lifetime, metadata, and whether a separate publish action is required.",
+      "ingestExample": "rtmp://your-server/app/<stream-key>"
+    },
+    {
+      "platformId": 32,
+      "name": "Younow",
+      "url": "https://www.younow.com/",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 33,
+      "name": "Chew",
+      "url": "https://chew.tv/",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 35,
+      "name": "Mobcrush",
+      "url": "https://www.mobcrush.com/",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 37,
+      "name": "Facebook",
+      "url": "https://www.facebook.com/",
+      "reach": "key",
+      "note": "SHOWAVE currently uses a Live Producer stream key; its Facebook account connector is not implemented. Restream supports account authorization and managed Page selection, while Groups use manual keys. Automatic Page/Profile publishing in SHOWAVE still needs a verified Meta application and publishing adapter.",
+      "keyModel": "persistent-optional",
+      "goLive": "click",
+      "keyNote": "For this manual route, enable Persistent stream key in Live Producer to reuse the key. Set the title and post details on Facebook, send the preview, then click Go Live there or configure a scheduled event to start automatically. One persistent key supports one live video at a time; the key does not grant metadata updates.",
+      "sources": [
+        "https://support.restream.io/en/articles/6158091-stream-to-a-facebook-page",
+        "https://support.restream.io/en/articles/4798898-stream-to-a-facebook-group",
+        "https://support.restream.io/en/articles/6592038-create-a-facebook-live-event-with-restream"
+      ]
+    },
+    {
+      "platformId": 38,
+      "name": "Periscope",
+      "url": "https://www.periscope.tv/",
+      "reach": "blocked",
+      "note": "Periscope ended live broadcasting on 31 March 2021. Use the separate X destination for an eligible X account; a saved Periscope key cannot connect it.",
+      "sources": [
+        "https://help.x.com/en/using-x/periscope-faq"
+      ]
+    },
+    {
+      "platformId": 40,
+      "name": "AfreecaTV",
+      "url": "http://www.afreecatv.com/",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 43,
+      "name": "Bilibili",
+      "url": "https://live.bilibili.com/",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 48,
+      "name": "FC2 Live",
+      "url": "https://live.fc2.com",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 49,
+      "name": "Steam",
+      "url": "https://steamcommunity.com/",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 51,
+      "name": "Huya",
+      "url": "https://www.huya.com",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 54,
+      "name": "StreamCraft",
+      "url": "https://streamcraft.com/",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 55,
+      "name": "Tele2",
+      "url": "https://esport.tele2.ru",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 57,
+      "name": "DLive",
+      "url": "https://dlive.tv",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 58,
+      "name": "Zhanqi.tv",
+      "url": "https://www.zhanqi.tv",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 59,
+      "name": "LinkedIn",
+      "url": "https://www.linkedin.com",
+      "reach": "key",
+      "note": "SHOWAVE currently uses the URL and key for a scheduled LinkedIn event. LinkedIn offers a vetted Live Events API program, and Restream supports profile/Page authorization with event creation. SHOWAVE's automatic account connector still needs approved application access and a publishing adapter.",
+      "keyModel": "per-broadcast",
+      "goLive": "click",
+      "keyNote": "Schedule the event on LinkedIn, then use Live Studio > Manage streams > Prepare to go live > Get URL for that event's URL and key. Send a preview and click Go live on LinkedIn; stop with End Stream there. These credentials belong to the event, so a saved destination is not a reusable broadcast.",
+      "sources": [
+        "https://www.linkedin.com/help/linkedin/answer/a564446",
+        "https://www.linkedin.com/help/linkedin/answer/a7798566",
+        "https://www.linkedin.com/developers/news/featured-updates/live-events",
+        "https://support.restream.io/en/articles/2897856-stream-to-linkedin"
+      ]
+    },
+    {
+      "platformId": 60,
+      "name": "Nimo TV",
+      "url": "https://www.nimo.tv",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 61,
+      "name": "Naver TV",
+      "url": "https://tv.naver.com",
+      "reach": "blocked",
+      "note": "Naver TV ended service on 30 September 2026 and no longer accepts broadcasts. This retired entry is retained to identify imported destinations. Existing creators can migrate or download their content before 30 September 2027.",
+      "sources": [
+        "https://help.naver.com/service/17223/contents/25393?lang=ko&osType=COMMONOS",
+        "https://help.naver.com/service/17223/contents/22572?lang=ko&osType=COMMONOS"
+      ]
+    },
+    {
+      "platformId": 62,
+      "name": "kakaoTV",
+      "url": "https://tv.kakao.com",
+      "reach": "blocked",
+      "note": "kakaoTV closed on 30 June 2026 and no longer accepts broadcasts. This legacy entry is retained to identify imported destinations.",
+      "sources": [
+        "https://tv.kakao.com/",
+        "https://kakao-tv.tistory.com/323"
+      ]
+    },
+    {
+      "platformId": 63,
+      "name": "V LIVE",
+      "url": "https://www.vlive.tv",
+      "reach": "blocked",
+      "note": "V LIVE ended its original service on 31 December 2022 when it moved into Weverse. Legacy V LIVE ingest credentials cannot connect to Weverse; SHOWAVE does not have a Weverse publishing integration.",
+      "sources": ["https://help.naver.com/notice/noticeView.help?lang=ko&noticeNo=8972&page=1&serviceNo=30021"]
+    },
+    {
+      "platformId": 65,
+      "name": "Loots",
+      "url": "https://live.loots.com",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 66,
+      "name": "Dailymotion",
+      "url": "https://www.dailymotion.com",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 67,
+      "name": "TikTok",
+      "url": "https://tiktok.com",
+      "reach": "key",
+      "note": "SHOWAVE currently uses a TikTok stream key when the account has access. Restream supports TikTok login and authorization subject to LIVE eligibility, plus a custom-key fallback. SHOWAVE's automatic LIVE publishing connector is not implemented; ordinary TikTok Login Kit access alone does not establish broadcast-provisioning access.",
+      "keyModel": "undocumented",
+      "goLive": "click",
+      "keyNote": "Confirm that your account provides a stream URL and key, set the title and category in TikTok, and complete its go-live controls for the manual route. Key lifetime has not been verified, so check it before each show. A saved key does not grant LIVE eligibility or automatic metadata updates.",
+      "sources": [
+        "https://support.restream.io/en/articles/6721574-stream-to-tiktok",
+        "https://developers.tiktok.com/docs/en/login-kit-overview",
+        "https://developers.tiktok.com/docs/en/getting-started-create-an-app"
+      ]
+    },
+    {
+      "platformId": 68,
+      "name": "Mixcloud",
+      "url": "https://www.mixcloud.com",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 69,
+      "name": "Trovo",
+      "url": "https://www.trovo.live",
+      "reach": "blocked",
+      "note": "Trovo's live streaming service ceased on 30 June 2026."
+    },
+    {
+      "platformId": 70,
+      "name": "Nonolive",
+      "url": "https://www.nonolive.com/",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 71,
+      "name": "Twitter",
+      "url": "https://twitter.com",
+      "reach": "key",
+      "note": "SHOWAVE currently uses an X Producer Source URL and key. X documents account authentication for compatible encoders and Restream supports Authorize app. SHOWAVE's automatic X account/publishing connector has not been implemented or verified; a manual source remains available.",
+      "keyModel": "persistent",
+      "goLive": "click",
+      "keyNote": "The saved key belongs to a reusable X Source. For the manual route, create a Broadcast in Producer, choose its name, category, audience and Source, send a preview, then click Create broadcast or use its scheduled start. A source supports one live broadcast at a time; confirm account eligibility on X.",
+      "sources": [
+        "https://help.x.com/en/using-x/x-live",
+        "https://help.x.com/en/using-x/how-to-use-live-producer",
+        "https://support.restream.io/en/articles/5594822-stream-to-x"
+      ]
+    },
+    {
+      "platformId": 72,
+      "name": "Telegram",
+      "url": "https://t.me",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 73,
+      "name": "Instagram",
+      "url": "https://instagram.com",
+      "reach": "key",
+      "note": "SHOWAVE uses Instagram Live Producer with a key for each broadcast. Restream documents the same manual key and platform Go Live steps. A supported no-paste Instagram publishing connector has not been verified for SHOWAVE.",
+      "keyModel": "per-broadcast",
+      "goLive": "click",
+      "keyNote": "For each show, create the Live Video on Instagram, choose its title and audience, and enter its fresh key. Keep Instagram open, send the preview, then click Go Live there. End on Instagram before stopping the encoder. Metadata and account eligibility are managed on Instagram.",
+      "sources": [
+        "https://support.restream.io/en/articles/6379108-stream-to-instagram"
+      ]
+    },
+    {
+      "platformId": 74,
+      "name": "Amazon Live",
+      "url": "https://www.amazon.com/live",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 75,
+      "name": "Kick",
+      "url": "https://kick.com/",
+      "reach": "account",
+      "provider": "kick",
+      "note": "Paste a key - this is Kick's documented go-live: paste the Stream URL and key, set title and category in the dashboard, start the encoder; no API call. Connect the account is UNPROVEN here: Kick's token endpoint lists client_secret as REQUIRED, so it is not a pure public client, and Kick documents a known problem with 127.0.0.1 redirect URIs (it recommends localhost, or a sacrificial query parameter containing 127.0.0.1 before redirect_uri); SHOWAVE uses 127.0.0.1. The dashboard may show the Stream URL without ':443/app'; the documented custom-RTMP form carries it (inferred from Kick's own instruction to append ':443/app' for LiveU).",
+      "ingestExample": "rtmps://fa723fc1b171.global-contribute.live-video.net:443/app/<key>",
+      "keyModel": "persistent",
+      "goLive": "push-with-setting",
+      "keyNote": "A stored key goes live on push once stream title and category are set in the Creator Dashboard (Kick: without them the stream 'may not start correctly') and the encoder stays inside H.264 CBR, 8000 kbps, 1080p60, stereo 48 kHz; persistence is CONCLUDED from Kick documenting no rotation other than a manual Reset, which discards the old key."
+    },
+    {
+      "platformId": 76,
+      "name": "Slack",
+      "url": "https://slack.com",
+      "reach": "blocked",
+      "note": "SHOWAVE does not yet provide a Slack webinar integration. Streaming to a Slack audience requires a connected workspace and a webinar service; a generic RTMP key does not create that workflow.",
+      "sources": [
+        "https://support.restream.io/en/articles/16033686-host-live-webinars"
+      ]
+    },
+    {
+      "platformId": 77,
+      "name": "Rumble",
+      "url": "https://rumble.com",
+      "reach": "key",
+      "note": "SHOWAVE uses Rumble's stream URL and key. Rumble offers a reusable static key, optionally linked to a template, as well as stream-specific keys. Restream supports Rumble authorization and profile/channel selection; SHOWAVE's automatic Rumble account connector is not implemented.",
+      "keyModel": "persistent",
+      "goLive": "push-with-setting",
+      "keyNote": "Use a Rumble Static Stream Key to keep the same URL and key across shows. Associate a template on Rumble to create a new broadcast when the encoder starts; otherwise create the intended stream on Rumble first. Per-show keys also exist and are not persistent. Template metadata stays managed on Rumble.",
+      "sources": [
+        "https://rumble.support/help/static-stream-key-instructions",
+        "https://rumble.support/en/help/how-to-setup-a-livestream",
+        "https://support.restream.io/en/articles/9322994-stream-to-rumble"
+      ]
+    },
+    {
+      "platformId": 78,
+      "name": "Custom SRT",
+      "url": "https://github.com/Haivision/srt",
+      "reach": "blocked",
+      "note": "This installed SHOWAVE encoder does not support SRT output. Use an RTMP or RTMPS receiving endpoint where your provider offers one.",
+      "ingestExample": "srt://host:port?streamid=<id>"
+    },
+    {
+      "platformId": 79,
+      "name": "Substack",
+      "url": "https://substack.com",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 80,
+      "name": "Mux",
+      "url": "https://www.mux.com/",
+      "reach": "key",
+      "note": "Paste the RTMP or RTMPS ingest URL with the stream key. The relay carries it."
+    },
+    {
+      "platformId": 81,
+      "name": "Custom WHIP",
+      "url": "",
+      "reach": "whip",
+      "note": "WHIP is the one push protocol the browser tab speaks unaided - no helper needed.",
+      "ingestExample": "https://host/whip/<endpoint>"
+    },
+    {
+      "platformId": 82,
+      "name": "Custom HLS PUSH",
+      "url": "",
+      "reach": "blocked",
+      "note": "HLS push output is not implemented in this SHOWAVE build. Its HTTP upload workflow cannot use the existing RTMP stream-key form."
+    },
+    {
+      "platformId": 83,
+      "name": "Embed Player",
+      "url": "https://player.restream.io",
+      "reach": "blocked",
+      "note": "SHOWAVE does not yet provide a hosted embed player and playback service. This catalogue entry cannot be connected by entering an RTMP stream key."
+    },
+    {
+      "platformId": 84,
+      "name": "Patreon",
+      "url": "https://www.patreon.com/",
+      "reach": "key",
+      "note": "Patreon documents a manual external-encoder route for eligible published creator pages. SHOWAVE has no automatic Patreon account, metadata or membership-audience adapter; configure those on Patreon.",
+      "keyModel": "per-broadcast",
+      "goLive": "click",
+      "keyNote": "Create a Patreon Live and choose Other streaming service for a fresh session URL/key. Set its title and audience on Patreon, send the preview, then press Start Live there. Stop the encoder first, then end on Patreon. Credentials from another Live are not reusable.",
+      "sources": [
+        "https://support.patreon.com/hc/en-us/articles/35597591801997-Going-Live-on-Patreon-through-OBS",
+        "https://support.patreon.com/hc/en-gb/articles/35594631117197-Live-FAQ",
+        "https://support.restream.io/en/articles/15398147-stream-to-patreon"
+      ]
+    },
+    {
+      "platformId": 85,
+      "name": "Webinar",
+      "url": "https://restream.io",
+      "reach": "blocked",
+      "note": "SHOWAVE's hosted webinar workflow is not implemented. Attendee access, invitations, playback and event controls need a webinar service; an RTMP stream key alone does not provide them."
+    }
+  ]
+}

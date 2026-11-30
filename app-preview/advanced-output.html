@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 'unsafe-inline'; img-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'self'; form-action 'none'"><script src="demo-guard.js?v=actual-14-1"></script><script src="demo-data.js?v=actual-14-1"></script><link rel="stylesheet" href="demo-boundary.css?v=actual-14-1">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 'unsafe-inline'; img-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'self'; form-action 'none'"><script src="demo-guard.js?v=release-24"></script><script src="demo-data.js?v=release-24"></script><link rel="stylesheet" href="demo-boundary.css?v=release-24">
 <script src="openlive-session-policy.js?v=session-only-1"></script>
 <script src="openlive-control-icons.js?v=vector-2"></script>
 <link rel="stylesheet" href="openlive-icon-polish.css?v=vector-2">
 <script src="openlive-icon-polish.js?v=vector-2"></script>
 <meta charset="utf-8">
 <title>SHOWAVE Map: Output Mapping</title>
-<link rel="icon" type="image/svg+xml" href="assets/brand/showave-mark.svg">
+<link rel="icon" type="image/svg+xml" href="assets/brand/showave-prism-wolf-small.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="showave-brand.js"></script>
 <script src="openlive-interface-typography.js?v=interface-fonts-1"></script>
@@ -47,6 +47,8 @@
     <div class="mb-right"><span id="mbMsg" role="status" aria-live="polite"></span></div>
   </header>
 
+  <div data-showave-show-header></div>
+
   <!-- ===== the editor ===== -->
   <div id="aoHost"></div>
 
@@ -80,16 +82,19 @@
 <script src="resolume-extracted.js"></script>
 <script src="arena-live.js"></script>
 <script src="openlive-screens.js"></script>
-<script src="openlive-screen-render.js"></script>
+<script src="openlive-screen-render.js?v=shared-arrangement-3"></script>
 <script src="openlive-routing.js"></script>
 <script src="openlive-hub.js"></script>
+<script src="showave-grid-layout.js?v=shared-arrangement-2"></script>
 <script src="openlive-channel-routing.js"></script>
 <script src="openlive-platform-workflows.js"></script>
 <script src="openlive-map-platform-picker.js"></script>
 <script src="openlive-map-category-picker.js?v=compact-feedback-1"></script>
 <script src="openlive-show-info-legacy.js"></script>
 <script src="openlive-show-info.js"></script>
-<script src="openlive-output-editor.js?v=broadcast-corner-messages-1"></script>
+<script src="showave-show-header.js?v=show-metadata-1"></script>
+<script src="openlive-account-browser.js?v=privacy-consent-1"></script>
+<script src="openlive-output-editor.js?v=shared-arrangement-3"></script>
 <script>
 /* The ported Advanced Output editor, driven by this tree's own ArenaBus.
 
@@ -219,6 +224,12 @@ const editor = window.OpenLiveOutputEditor.mount(host, { setup: setup, stage: 'i
    Input Selection stage.  The Hub is the shared durable library; subscribing
    here makes an already-open Advanced Output window update immediately. */
 const HUB = window.OpenLiveHub;
+let lastGridLayoutRequest='';
+// A Grid request opens once, within a minute of being sent. Map marks it handled in the Hub (after the
+// current notification), so a later Map mount or reload does not replay it.
+const openSharedGridRequest=value=>{if(!value?.layoutId||!value?.requestId||value.handledAt||value.requestId===lastGridLayoutRequest||!(Date.now()-Number(value.at)<60000))return;lastGridLayoutRequest=value.requestId;setTimeout(()=>{if(HUB.get('grid.layoutRequest')?.requestId===value.requestId)HUB.set('grid.layoutRequest',{...value,handledAt:Date.now()},{reason:'grid-layout-opened'});},0);editor.openGridLayout(String(value.layoutId));};
+if(HUB)HUB.ready().then(()=>{HUB.subscribe('grid.layoutRequest',openSharedGridRequest);const target=new URLSearchParams(location.search).get('gridLayout');if(target)editor.openGridLayout(target);});
+addEventListener('message',event=>{if(event.origin!==location.origin||event.data?.type!=='showave:grid-layout:open'||!event.data.layoutId)return;editor.openGridLayout(String(event.data.layoutId));});
 if(HUB) HUB.ready().then(() => {
   const applyFixtures = value => {
     const items = value && Array.isArray(value.items) ? value.items : [];
@@ -339,7 +350,7 @@ if(window.OpenLiveDisplays && window.OpenLiveDisplays.list){
 
   btn('Save & Close', 'ao-btn-primary',
       'Write the screen setup and routing now, then close.')
-    .addEventListener('click', () => { msg('Output setup kept for this session'); leave(); });
+    .addEventListener('click', () => { persist(); msg('Output setup saved'); leave(); });
 })();
 
 /* The editor redraws from its own tick; the frame maps below are read on each
@@ -541,44 +552,53 @@ function paintFeedPill(){
 }
 
 const ENCODED_QUEUE = new Map();
+const ENCODED_DECODE_TIMEOUT_MS = 2000;
 function queueEncodedFrame(id, url){
   let rec = ENCODED_QUEUE.get(id);
-  if(!rec){ rec = {busy:false, pending:null, generation:0}; ENCODED_QUEUE.set(id, rec); }
+  if(!rec){ rec = {busy:false, pending:null, generation:0, cancel:null, timeouts:0}; ENCODED_QUEUE.set(id, rec); }
   if(SOURCE_LAST.get(id) === url) return;
   SOURCE_LAST.set(id, url);
-  rec.pending = url;                         /* retain only the newest waiting frame */
+  rec.pending = url;
   if(rec.busy) return;
-
   const decodeNext = () => {
     if(!rec.pending){ rec.busy = false; return; }
     rec.busy = true;
     const next = rec.pending; rec.pending = null;
-    const generation = ++rec.generation;
-    const img = new Image();
-    const finish = () => { rec.busy = false; if(rec.pending) decodeNext(); };
-    img.onload = () => {
-      if(generation === rec.generation){
-        const cs = setup.compositionSize();
-        const cw = cs.width || 1920, ch = cs.height || 1080;
-        let c = SOURCE_IMG.get(id);
-        if(c && c.close){ try { c.close(); } catch(e){} c = null; }
-        if(!c || c.tagName !== 'CANVAS') c = document.createElement('canvas');
-        if(c.width !== cw || c.height !== ch){ c.width = cw; c.height = ch; }
-        const g2 = c.getContext('2d');
-        g2.imageSmoothingEnabled = true; g2.imageSmoothingQuality = 'high';
-        g2.clearRect(0, 0, cw, ch);
-        g2.drawImage(img, 0, 0, cw, ch);
-        SOURCE_IMG.set(id, c);
-        SOURCE_AT.set(id, performance.now());
-        noteFrame('bus');
-      }
-      finish();
+    const generation = ++rec.generation, img = new Image();
+    let settled=false, deadline=0;
+    const finish = failed => {
+      if(settled)return;settled=true;clearTimeout(deadline);
+      img.onload=null;img.onerror=null;rec.cancel=null;rec.busy=false;
+      if(failed&&SOURCE_LAST.get(id)===next)SOURCE_LAST.delete(id);
+      if(rec.pending)decodeNext();
     };
-    img.onerror = finish;
-    img.src = next;
+    rec.cancel = () => {rec.generation++;rec.pending=null;finish(true);try{img.src='';}catch(e){}};
+    deadline=setTimeout(()=>{if(settled)return;rec.timeouts++;rec.generation++;finish(true);try{img.src='';}catch(e){}},ENCODED_DECODE_TIMEOUT_MS);
+    img.onload = () => {
+      if(settled)return;
+      try{
+        if(generation === rec.generation){
+          const cs = setup.compositionSize();
+          const cw = cs.width || 1920, ch = cs.height || 1080;
+          let c = SOURCE_IMG.get(id);
+          if(c && c.close){ try { c.close(); } catch(e){} c = null; }
+          if(!c || c.tagName !== 'CANVAS') c = document.createElement('canvas');
+          if(c.width !== cw || c.height !== ch){ c.width = cw; c.height = ch; }
+          const g2 = c.getContext('2d');
+          if(!g2)throw Error('Source decode surface unavailable');
+          g2.imageSmoothingEnabled = true; g2.imageSmoothingQuality = 'high';
+          g2.clearRect(0, 0, cw, ch);g2.drawImage(img, 0, 0, cw, ch);
+          SOURCE_IMG.set(id, c);SOURCE_AT.set(id, performance.now());noteFrame('bus');
+        }
+      }catch(e){finish(true);return;}
+      finish(false);
+    };
+    img.onerror = () => finish(true);
+    try{img.src = next;}catch(e){finish(true);}
   };
   decodeNext();
 }
+
 
 if(BUS) BUS.onFrames(data => {
   for(const id in data){
@@ -590,7 +610,7 @@ if(BUS) BUS.onFrames(data => {
        rescale. drawImage takes it directly. */
     if(typeof ImageBitmap !== 'undefined' && f instanceof ImageBitmap){
       const queued = ENCODED_QUEUE.get(id);
-      if(queued){ queued.generation++; queued.pending = null; }
+      if(queued){ if(queued.cancel)queued.cancel(); else {queued.generation++;queued.pending=null;queued.busy=false;} }
       const previous = SOURCE_IMG.get(id);
       SOURCE_IMG.set(id, f);
       SOURCE_AT.set(id, performance.now());
@@ -1019,7 +1039,10 @@ function sliceTree(){
          Virtual/Spout/NDI Screen and for hardware-owned outputs. */
       raster: deviceRaster(sc),
       followComposition: !!(sc.deviceFollowsComposition && sc.deviceFollowsComposition()),
-      slices: (sc.slices() || []).map(sl => ({
+      slices: (sc.slices() || []).filter(sl=>{
+        const spec=sl.gridSpec,origin=spec?.screenLayout?.origin;
+        return !((spec?.sharedLayoutId||origin?.nativeApplied&&String(origin.aggregateSliceId)===String(sl.uniqueId))&&!routedSliceActive(sl));
+      }).map(sl => ({
         id: String(sl.uniqueId),
         name: sl.name || 'Slice',
         kind: sliceKind(sl),
@@ -1045,6 +1068,10 @@ function publishSlices(force){
   paintWhere();
   if(BUS && BUS.slices) BUS.slices(tree);
 }
+editor.on('performance',()=>{
+  for(const owner of [window.parent,window.opener,window]){try{if(!owner||owner.closed)continue;const button=owner.document.getElementById('openlive-performance-toggle'),panel=owner.document.getElementById('openlive-performance-panel');if(button){if(!panel||panel.hidden)button.click();button.focus();return;}}catch(error){}}
+  msg('Open Performance in the main SHOWAVE window for hardware and video playback measurements. WebGL2 availability alone does not prove hardware acceleration.',true);
+});
 editor.on('route', () => publishSlices());
 editor.on('select', () => { publishSlices(); reportSources(); });
 /* Driven from tickOnce (see slicePump above) so it keeps running while this
@@ -1343,7 +1370,7 @@ function syncOutputDemand(){
   for(const [id, e] of [...openWindows]){
     if(!e || !e.win || e.win.closed){
       openWindows.delete(id);
-      try { if(editor.setScreenEnabled) editor.setScreenEnabled(id, false); } catch(err){}
+      try { if(editor.setOutputState) editor.setOutputState(id, {state:'stopped'}); } catch(err){}
     }
     else live = true;
   }
@@ -1582,7 +1609,6 @@ function presentScreen(id, mode, index, disp, options){
       display: hasDescriptor ? disp : null });
   }
   if(!w){
-    try { if(editor.setScreenEnabled) editor.setScreenEnabled(id, false); } catch(e){}
     const error = 'Could not open output: ' + (DS.lastError || 'the browser blocked the popup');
     try { if(editor.setOutputState) editor.setOutputState(id, {state:'error', error}); } catch(e){}
     msg(error, true);
@@ -1676,7 +1702,7 @@ editor.on('device', ev => {
     closeOutputForScreen(id);
     return;
   }
-  if(outputOff && ev && ev.source === 'inspector'){
+  if(outputOff && ev && (ev.source === 'inspector' || ev.source === 'tree')){
     try { editor.setFlag('outputOff', false); } catch(e){}
   }
   const sc = screenById(id);
@@ -1716,8 +1742,9 @@ editor.on('screen', ev => {
   const list = hostDisplays || ((DS && DS.list && DS.list()) || []);
   const index = displayIndexFor(list, d);
   if(index < 0){
-    if(editor.setScreenEnabled) editor.setScreenEnabled(id, false);
-    msg('Assigned display is unavailable. Allow display access or choose another Device.', true);
+    const error = 'Assigned display is unavailable. Allow display access or choose another Device.';
+    try { if(editor.setOutputState) editor.setOutputState(id, {state:'stopped', error}); } catch(e){}
+    msg(error, true);
     return;
   }
   presentScreen(id, 'fullscreen', index, list[index], {ensure:true});
@@ -1867,7 +1894,6 @@ window.__openliveOutput = {
   closeScreen(id){ return closeOutputForScreen(id); },
   surfaceClosed(id, sourceWindow){
     const removed = closeOutputForScreen(id, sourceWindow);
-    if(removed && editor.setScreenEnabled) editor.setScreenEnabled(id, false);
     return removed;
   },
   setUiVisible(value){
@@ -2359,6 +2385,7 @@ addEventListener('beforeunload', () => { try { editor.destroy(); } catch(e){} })
 <link rel="stylesheet" href="openlive-areas.css">
 <link rel="stylesheet" href="openlive-phone-mirror.css">
 <link rel="stylesheet" href="openlive-tool-areas.css">
+<link rel="stylesheet" href="openlive-depth-polish.css?v=depth-2">
 <script src="openlive-phone-mirror.js"></script>
 <script src="openlive-areas.js"></script>
 <script src="openlive-tool-areas.js"></script>

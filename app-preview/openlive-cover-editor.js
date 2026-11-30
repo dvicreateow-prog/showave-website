@@ -21,7 +21,7 @@
       </div>
       <div id="showave-cover-editor-adjust" hidden>
         <button id="showave-cover-editor-back" type="button">‹ Choose another image</button>
-        <div class="showave-cover-crop"><canvas id="showave-cover-editor-canvas" width="640" height="320" tabindex="0" aria-label="Cover crop preview. Drag to position the image or use the position sliders."></canvas><div class="showave-cover-crop-guides" aria-hidden="true"></div><div class="showave-cover-crop-identity" aria-hidden="true"><strong>SHOWAVE</strong><small class="showave-cover-crop-version">0.1.0-preview.6</small><span>Godrick Shankofa<small>Afro Unity Ground</small></span></div></div>
+        <div class="showave-cover-crop"><canvas id="showave-cover-editor-canvas" width="640" height="320" tabindex="0" aria-label="Cover crop preview. Drag to position the image or use the position sliders."></canvas><div class="showave-cover-crop-guides" aria-hidden="true"></div><div class="showave-cover-crop-identity" aria-hidden="true"><strong>SHOWAVE</strong><small class="showave-cover-crop-version">0.1.0-preview.6</small><span>Godrick Shankofa<small>Afro Unity Group</small></span></div></div>
         <p id="showave-cover-editor-name"></p><p class="showave-cover-hint">Drag the image to frame it. Your cover keeps its SHOWAVE identity overlay.</p>
         <div class="showave-cover-adjustments">
           <label for="showave-cover-editor-zoom">Zoom <output id="showave-cover-editor-zoom-value">100%</output></label><input id="showave-cover-editor-zoom" type="range" min="1" max="5" step=".01" value="1">
@@ -121,10 +121,36 @@
     if (session) return;
     if (!options?.cover?.openDraft) throw new Error('The cover editor is still starting. Please try again.');
     session = { ...options, focus: document.activeElement };
-    enterHomeEditMode();
+    const workspace = options.workspaceBranding === true;
+    const logo = workspace && options.workspaceRole === 'logo';
+    const background = workspace && options.workspaceRole === 'background';
+    const ratio = Number(options.aspectRatio);
+    session.aspectRatio = logo ? 1 : workspace && Number.isFinite(ratio) && ratio > 0 ? Math.max(.25, Math.min(40, ratio)) : 2;
+    backdrop.dataset.workspaceBranding = String(workspace);
+    canvas.width = Math.round(640 * Math.min(1, session.aspectRatio)); canvas.height = Math.round(canvas.width / session.aspectRatio);
+    canvas.style.aspectRatio = `${canvas.width} / ${canvas.height}`;
+    canvas.setAttribute('aria-label', logo ? 'Workspace logo preview. Position your logo within the square or use the position sliders.' : workspace ? 'Workspace branding preview. Drag to fill the strip or use the position sliders.' : 'Cover crop preview. Drag to position the image or use the position sliders.');
+    $('editor-title').textContent = logo ? 'Workspace logo' : background ? 'Workspace background' : workspace ? 'Workspace branding' : 'Cover image';
+    $('editor-dialog').querySelector('header p').textContent = logo ? 'Choose a logo for the square area. It is saved separately from the workspace background and Home.' : background ? 'Choose an image or GIF for the workspace background. It is saved separately from your logo and Home.' : workspace ? 'Choose an image or GIF for this workspace strip. Its image and settings are saved separately from Home.' : 'Select a picture, then adjust how it fills your cover.';
+    $('editor-close').title = workspace ? 'Close workspace branding editor' : 'Close cover editor';
+    $('editor-close').setAttribute('aria-label', $('editor-close').title);
+    backdrop.querySelector('.showave-cover-crop-identity').hidden = workspace;
+    backdrop.querySelector('.showave-cover-hint').textContent = logo ? 'Your whole logo fits inside the square. Transparent areas stay transparent. Drag or use zoom, position and rotation to adjust it.' : workspace ? 'Drag to fill the whole strip. Adjust zoom, position and rotation to frame your image.' : 'Drag the image to frame it. Your cover keeps its SHOWAVE identity overlay.';
+    $('editor-save').textContent = logo ? 'Save logo' : background ? 'Save background' : workspace ? 'Save branding' : 'Save cover';
+    $('choice-defaults').textContent = logo ? 'Use SHOWAVE logo' : background ? 'Clear workspace background' : workspace ? 'Clear workspace image' : 'Use the default slideshow';
+    $('choice-current').querySelector('span').textContent = logo ? 'Current workspace logo' : background ? 'Current workspace background' : workspace ? 'Current workspace image' : 'Current cover';
+    $('choice-current').querySelector('img').alt = logo ? 'Your current workspace logo' : background ? 'Your current workspace background' : workspace ? 'Your current workspace image' : 'Your current cover';
+    if (workspace) document.body.append(backdrop);
+    else enterHomeEditMode();
     backdrop.querySelector('.showave-cover-crop-version').textContent = global.OpenLiveDesktop?.version || document.getElementById('showave-start-version')?.textContent?.trim() || '0.1.0-preview.6';
-    const defaults = options.cover.defaultUrls;
-    $('choice-1').querySelector('img').src = defaults[0]; $('choice-2').querySelector('img').src = defaults[1];
+    const defaults = options.cover.defaultUrls || [];
+    $('editor-choices').querySelector('h3').hidden = workspace || !defaults.length;
+    for (let index = 0; index < 2; index++) {
+      const choice = $('choice-' + (index + 1)), img = choice.querySelector('img');
+      choice.hidden = workspace || !defaults[index];
+      if (!choice.hidden) img.src = defaults[index];
+      else img.removeAttribute('src');
+    }
     const current = options.cover.get(); $('choice-current').hidden = !current.custom;
     if (current.custom) $('choice-current').querySelector('img').src = current.posterUrl || current.url;
     choices(); backdrop.hidden = false;
@@ -158,7 +184,7 @@
     try {
       // URLs come only from the bundled pair or the service's saved Blob URL.
       const current = session.cover.get();
-      if (!session.cover.defaultUrls.includes(url) && !(current.custom && current.url === url)) throw new Error('Choose a local cover image.');
+      if (!(session.cover.defaultUrls || []).includes(url) && !(current.custom && current.url === url)) throw new Error('Choose a local image.');
       const response = await fetch(url, { signal: controller.signal, credentials: 'omit' });
       if (!response.ok) throw new Error('This cover could not be opened. Try uploading the image.');
       const blob = await response.blob();
@@ -167,20 +193,27 @@
     } catch (error) { if (session && generation === token && error.name !== 'AbortError') message(error.message || 'This image could not be opened.', true); }
   }
   $('editor-upload').addEventListener('click', () => { if (!saving) session?.onUpload?.(); });
-  $('choice-1').addEventListener('click', () => editURL(session.cover.defaultUrls[0], 'Default cover (original)'));
-  $('choice-2').addEventListener('click', () => editURL(session.cover.defaultUrls[1], 'Default cover (muted)'));
+  $('choice-1').addEventListener('click', () => editURL(session.cover.defaultUrls[0], 'Default cover — original'));
+  $('choice-2').addEventListener('click', () => editURL(session.cover.defaultUrls[1], 'Default cover — muted'));
   $('choice-current').addEventListener('click', () => editURL(session.cover.get().url, session.cover.get().name));
   $('choice-defaults').addEventListener('click', async () => {
     if (!session || saving) return;
-    saving = true; buttons(); message('Restoring the default images…');
+    const workspace = session.workspaceBranding === true;
+    const item = session.workspaceRole === 'logo' ? 'logo' : session.workspaceRole === 'background' ? 'background' : 'image';
+    saving = true; buttons(); message(session.workspaceRole === 'logo' ? 'Restoring the SHOWAVE logo…' : workspace ? 'Clearing the workspace ' + item + '…' : 'Restoring the default images…');
     try { const value = await session.cover.reset(); session.onSaved?.(value); saving = false; close(); }
-    catch (error) { saving = false; buttons(); message(error.message || 'The defaults could not be restored.', true); }
+    catch (error) { saving = false; buttons(); message(error.message || (workspace ? 'The workspace ' + item + ' could not be cleared.' : 'The defaults could not be restored.'), true); }
   });
   $('editor-save').addEventListener('click', async () => {
     if (!draft || saving || !session) return;
-    saving = true; buttons(); message('Saving your cover…');
-    try { const value = await session.cover.commitDraft(draft, pose); session.onSaved?.(value); saving = false; close(); }
-    catch (error) { saving = false; buttons(); message(error.message || 'Your cover could not be saved. Try again.', true); }
+    const workspace = session.workspaceBranding === true;
+    const item = session.workspaceRole === 'logo' ? 'logo' : session.workspaceRole === 'background' ? 'background' : 'branding';
+    saving = true; buttons(); message(workspace ? 'Saving your workspace ' + item + '…' : 'Saving your cover…');
+    try {
+      const value = workspace ? await session.cover.commitDraft(draft, pose, { aspectRatio: session.aspectRatio }) : await session.cover.commitDraft(draft, pose);
+      session.onSaved?.(value); saving = false; close();
+    }
+    catch (error) { saving = false; buttons(); message(error.message || (workspace ? 'Your workspace ' + item + ' could not be saved. Try again.' : 'Your cover could not be saved. Try again.'), true); }
   });
   for (const name of ['close', 'cancel']) $('editor-' + name).addEventListener('click', close);
   $('editor-back').addEventListener('click', choices);
@@ -198,8 +231,8 @@
   canvas.addEventListener('pointermove', event => {
     if (!drag || drag.id !== event.pointerId || !draft || saving) return;
     const scale = canvas.width / canvas.getBoundingClientRect().width;
-    if (drag.geometry.overflowX > .01) pose.x = clamp(drag.pose.x - (event.clientX - drag.x) * scale / drag.geometry.overflowX);
-    if (drag.geometry.overflowY > .01) pose.y = clamp(drag.pose.y - (event.clientY - drag.y) * scale / drag.geometry.overflowY);
+    if (Math.abs(drag.geometry.overflowX) > .01) pose.x = clamp(drag.pose.x - (event.clientX - drag.x) * scale / drag.geometry.overflowX);
+    if (Math.abs(drag.geometry.overflowY) > .01) pose.y = clamp(drag.pose.y - (event.clientY - drag.y) * scale / drag.geometry.overflowY);
     paint();
   });
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(event, () => { drag = null; });

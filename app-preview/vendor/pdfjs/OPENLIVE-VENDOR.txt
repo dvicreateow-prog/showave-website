@@ -1,0 +1,16 @@
+Mozilla PDF.js distribution 6.2.108
+
+Upstream: https://github.com/mozilla/pdf.js
+Package:  https://www.npmjs.com/package/pdfjs-dist/v/6.2.108
+License:  Apache-2.0 (see LICENSE in this directory)
+
+Vendored runtime files:
+- build/pdf.mjs
+- build/pdf.worker.mjs
+- cmaps/
+- standard_fonts/
+- wasm/
+
+OpenLive loads these files only when a PDF is prepared. Keeping the worker,
+character maps, fonts, and optional image/color WebAssembly modules local makes
+document playback work offline and avoids sending show documents to a CDN.

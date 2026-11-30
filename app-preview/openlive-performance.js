@@ -82,7 +82,9 @@ function scan(){
     }catch(error){}
     const elapsed=Math.max(1,now-previous.at)/1000;
     const delta=initial?0:Math.max(0,total-previous.total),lost=initial?0:Math.max(0,dropped-previous.dropped);
-    const progressing=native?native.lastFrame!==previous.nativeFrame&&native.lastFrame>=0:delta>lost;
+    /* A direct decoder holding the frame it was asked for is healthy, however long that frame lasts. */
+    const progressing=native?native.lastFrame>=0&&(native.lastFrame!==previous.nativeFrame||
+      native.desiredFrame===native.lastFrame&&!native.pending):delta>lost;
     if(progressing)previous.lastProgressAt=now;
     const seekDriven=slot.videoEnabled!==false&&(slot.lastDirection==='Backwards'||slot.lastScrub);
     const running=native?!!(native.free||slot.videoEnabled!==false&&slot.lastDirection&&slot.lastDirection!=='Paused'):!video.paused||seekDriven;

@@ -172,6 +172,8 @@ function releaseFile(mediaKey){
   }
   state.filePromises.delete(key);
   state.fileInputs.delete(key); state.fileRecords.delete(key);
+  if(window.OpenLiveAnimatedImage) window.OpenLiveAnimatedImage.release(key);
+  if(window.OpenLiveHtmlSource) window.OpenLiveHtmlSource.release(key);
 }
 
 /* --------------------------------------------------------------------------
@@ -791,7 +793,13 @@ function attach(video, record, opts){
     return decoder;
   }
   if(decoder) decoder.dispose();
-  decoder=new DirectDecoder(record,opts&&opts.free,opts&&opts.onError,opts&&opts.onReady);
+  /* Animated images are decoded in this page by openlive-animated-image.js.
+     Its player has the DirectDecoder surface, so every caller is unchanged. */
+  decoder=record.htmlSource&&window.OpenLiveHtmlSource
+    ? window.OpenLiveHtmlSource.createDecoder(record,opts)
+    : record.animatedImage&&window.OpenLiveAnimatedImage
+    ? window.OpenLiveAnimatedImage.createDecoder(record,opts)
+    : new DirectDecoder(record,opts&&opts.free,opts&&opts.onError,opts&&opts.onReady);
   state.decoders.set(video,decoder);
   return decoder;
 }

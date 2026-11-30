@@ -1,0 +1,16 @@
+.show-creative-panel{flex:none;min-width:0;padding:6px;border-bottom:1px solid #30343a;background:#111416;color:#cbd2d9;font:11px "Segoe UI",Arial,sans-serif}
+.show-creative-panel[hidden]{display:none}
+.show-creative-header{display:flex;align-items:center;gap:6px;margin-bottom:5px;min-width:0}
+.show-creative-help{font-size:10px;line-height:1.4;color:#a9b1ba;margin:0 0 6px}
+.show-creative-panel [draggable=true]{cursor:grab}
+#layers .layer.drop{outline:2px solid #269be9;outline-offset:-2px}
+#layers .layer.drop-invalid{outline:2px solid #b96868;outline-offset:-2px}
+.show-creative-header label{display:flex;align-items:center;gap:5px;min-width:0;flex-wrap:wrap}
+.show-creative-header select{min-width:0;max-width:100%;color:inherit;background:#20252a;border:1px solid #414950;font:inherit;padding:3px}
+.show-creative-panel .bc-creative-toolbar{display:block;padding:0;border:0;background:transparent;min-width:0}
+.show-creative-panel .bc-creative-identity{display:block;max-width:100%;margin-bottom:4px;font-size:10px}
+.show-creative-panel .bc-creative-actions{display:flex;flex-wrap:wrap;overflow:visible;gap:3px}
+.show-creative-panel .bc-creative-actions>button{margin:0!important;padding:2px 5px;font-size:10px;line-height:15px}
+.show-creative-panel .bc-creative-icon{width:12px;height:12px;flex-basis:12px}
+.show-creative-panel :focus-visible{outline:2px solid #50b4ff;outline-offset:1px}
+.bc-creative-dialog h3{font:inherit;font-weight:600;margin:10px}

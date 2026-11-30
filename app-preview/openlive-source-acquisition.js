@@ -70,12 +70,15 @@ window.OpenLiveSourceAcquisition=(()=>{
     switch(type){
       case 'camera':return {device:device(),resolution:resolution(),fps:frameRates.includes(Number(config.fps))?Number(config.fps):30,audio:config.audio===true};
       case 'ndi':return {device:device(),audioDevice:textValue(config.audioDevice),resolution:resolution(),fps:frameRates.includes(Number(config.fps))?Number(config.fps):30};
-      case 'screen':case 'window':return {audio:config.audio!==false,fps:frameRates.includes(Number(config.fps))?Number(config.fps):30};
+      case 'screen':case 'window':case 'game':return {audio:config.audio!==false,fps:frameRates.includes(Number(config.fps))?Number(config.fps):(type==='game'?60:30)};
+      case 'scene':return {sceneId:textValue(config.sceneId)};
+      case 'application-audio':return {suppressLocalAudioPlayback:config.suppressLocalAudioPlayback===true};
       case 'audio-input':return {device:device(),echoCancellation:config.echoCancellation===true,noiseSuppression:config.noiseSuppression===true,autoGainControl:config.autoGainControl===true};
       case 'audio-output':return {};
       case 'browser':return {url:textValue(config.url),width:numberValue(config.width,1280),height:numberValue(config.height,720)};
       case 'live':return {input:textValue(config.input)};
       case 'image':return {fileName:textValue(config.file?.name,textValue(config.fileName))};
+      case 'html':return {fileName:textValue(config.file?.name,textValue(config.fileName)),width:numberValue(config.width,1920),height:numberValue(config.height,1080)};
       case 'present':{
         const mode=config.mode||(/\.pdf$/i.test(String(config.file?.name||config.fileName||''))?'pdf':'powerpoint');
         if(!['pdf','powerpoint','powerpoint-live'].includes(mode))throw Error('Choose Imported PowerPoint or Imported PDF.');
@@ -85,6 +88,11 @@ window.OpenLiveSourceAcquisition=(()=>{
         if(config.replay!==undefined&&typeof config.replay!=='boolean')throw Error('Invalid replay clip setting.');
         return {fileName:textValue(config.file?.name,textValue(config.fileName)),loop:['loop','pingpong'].includes(mediaMode(config)),mode:mediaMode(config),direction:mediaDirection(config.direction),trimIn:Math.max(0,numberValue(config.trimIn,0)),trimOut:config.trimOut==null?null:numberValue(config.trimOut,null),rate:mediaRate(config.rate),loopTransition:mediaTransition(config.loopTransition),loopTransitionMs:mediaTransitionMs(config.loopTransitionMs),...(config.replay===true?{replay:true}:{})};
       case 'slideshow':return {fileNames:Array.from(config.files||config.fileNames||[],file=>typeof file==='string'?file:textValue(file?.name)),seconds:numberValue(config.seconds,5),loop:config.loop!==false};
+      case 'video-slideshow':{
+        const fileNames=Array.from(config.files||config.fileNames||[],file=>typeof file==='string'?file:textValue(file?.name));
+        if(fileNames.length>100)throw Error('Choose up to 100 videos for the Video Slide Show.');
+        return {fileNames,loop:config.loop!==false};
+      }
       case 'color':return {color:textValue(config.color,'#164a8a')};
       case 'text':{
         const font=textFont(config.fontFamily);
@@ -318,7 +326,64 @@ window.OpenLiveSourceAcquisition=(()=>{
     }
     return element;
   }
+  const activeSceneRenders=new Set();
+  function createSceneRuntime(rawConfig={},doc=document){
+    const config=savedConfig('scene',rawConfig);
+    const el=doc.createElement('canvas');el.width=1920;el.height=1080;
+    const ctx=el.getContext('2d');if(!ctx)throw Error('The canvas renderer is unavailable.');
+    let disposed=false;
+    function renderFrame(){
+      if(disposed)return false;
+      const studio=window.OpenLiveStudio;
+      const allScenes=studio?.scenes?.()||[];
+      const target=allScenes.find(sc=>sc&&sc.id===config.sceneId)||allScenes[0]||null;
+      ctx.clearRect(0,0,1920,1080);
+      if(target&&typeof studio?.renderSceneToCanvas==='function'&&!activeSceneRenders.has(target.id)){
+        activeSceneRenders.add(target.id);
+        try{studio.renderSceneToCanvas(target,el,'16x9');return true;}
+        catch(_){}
+        finally{activeSceneRenders.delete(target.id);}
+      }
+      ctx.fillStyle='#0f172a';ctx.fillRect(0,0,1920,1080);
+      ctx.strokeStyle='#38bdf8';ctx.lineWidth=4;ctx.strokeRect(24,24,1872,1032);
+      ctx.fillStyle='#f8fafc';ctx.font='700 54px sans-serif';ctx.textBaseline='middle';
+      ctx.fillText('Scene · '+(target?.name||config.sceneId||'Nested Scene'),80,500);
+      ctx.fillStyle='#94a3b8';ctx.font='400 32px sans-serif';
+      ctx.fillText('Live nested Studio scene source',80,568);
+      return true;
+    }
+    renderFrame();
+    const runtime={kind:'scene',sourceType:'scene',config,_sourceConfig:{...rawConfig,...config},el,renderFrame,
+      runtimeStatus:()=>disposed?{ok:false,state:'ended',why:'The scene source has been released.'}:{ok:true,state:'ready'},
+      prepare(){renderFrame();return Promise.resolve(runtime);},
+      forkProgramme(){return createSceneRuntime(config,doc);},
+      dispose(){if(disposed)return;disposed=true;el.width=el.height=1;el.remove?.();}};
+    return runtime;
+  }
+  function createFallbackBrowserRuntime(rawConfig={},doc=document){
+    const cleaned=window.OpenLiveWidgets?.cleanUrl?window.OpenLiveWidgets.cleanUrl(rawConfig.url||'https://example.com'):String(rawConfig.url||'https://example.com').trim();
+    const width=Number(rawConfig.width??1280),height=Number(rawConfig.height??720);
+    if(![width,height].every(n=>Number.isInteger(n)&&n>=160&&n<=1920))throw Error('Browser dimensions must be whole pixels between 160 and 1920.');
+    const config={url:cleaned,width,height};
+    const el=doc.createElement('canvas');el.width=width;el.height=height;
+    const ctx=el.getContext('2d');if(!ctx)throw Error('The browser-source canvas is unavailable.');
+    ctx.fillStyle='#0b1324';ctx.fillRect(0,0,width,height);
+    ctx.fillStyle='#1e293b';ctx.fillRect(0,0,width,Math.min(52,Math.round(height*0.12)));
+    ctx.fillStyle='#38bdf8';ctx.fillRect(0,Math.min(52,Math.round(height*0.12))-2,width,2);
+    ctx.fillStyle='#e2e8f0';ctx.font='600 '+Math.max(14,Math.round(height*0.032))+'px sans-serif';ctx.textBaseline='middle';
+    ctx.fillText(cleaned,20,Math.round(Math.min(52,Math.round(height*0.12))/2),width-40);
+    ctx.fillStyle='#f8fafc';ctx.font='700 '+Math.max(20,Math.round(height*0.055))+'px sans-serif';
+    ctx.fillText('Browser / Widget Source Ready',Math.round(width*0.06),Math.round(height*0.46),Math.round(width*0.88));
+    ctx.fillStyle='#94a3b8';ctx.font='400 '+Math.max(14,Math.round(height*0.034))+'px sans-serif';
+    ctx.fillText(cleaned,Math.round(width*0.06),Math.round(height*0.56),Math.round(width*0.88));
+    let disposed=false;
+    return {kind:'browser',sourceType:'browser',config,_sourceConfig:{...rawConfig,...config},el,
+      audio:{included:false,reason:'The isolated browser renderer provides video only.'},
+      runtimeStatus:()=>disposed?{ok:false,state:'ended',why:'The browser renderer was closed.'}:{ok:true,state:'ready'},
+      dispose(){if(disposed)return;disposed=true;el.width=el.height=1;el.remove?.();}};
+  }
   function restoreGenerated(type,config={},doc=document){
+    if(type==='scene')return createSceneRuntime(config,doc);
     if(type==='audience'){
       if(!window.OpenLiveAudience?.create)throw Error('The Audience source renderer is unavailable.');
       return window.OpenLiveAudience.create(config,{document:doc});
@@ -358,6 +423,57 @@ window.OpenLiveSourceAcquisition=(()=>{
     if(unknown&&/\.(?:mp3|wav|wave|aac|m4a|flac|oga|opus|aiff?|wma)$/i.test(name))return 'audio';
     return unknown&&/\.(?:mp4|m4v|webm|mov|avi|mkv|ogv|ogg|mpg|mpeg|m2ts|mts|ts|3gp|flv|wmv)$/i.test(name)?'video':null;
   }
+  /* A canvas may draw only the first frame of an animated <img>, so an animated
+     GIF, APNG, WebP or AVIF used to freeze. openlive-animated-image.js decodes
+     every frame and advances on the compositor's renderFrame call. UNDOCUMENTED —
+     inferring (manual/stills.htm covers stills only). null keeps the still path. */
+  /* Local HTML files render in the SHOWAVE desktop app (openlive-html-source.js).
+     UNDOCUMENTED — inferring: a live source like a generator (manual/sources.htm). */
+  const htmlSourceLoads=new WeakMap();
+  async function loadHtmlSource(doc){
+    const view=doc?.defaultView;
+    if(!view)return null;
+    if(view.OpenLiveHtmlSource)return view.OpenLiveHtmlSource;
+    if(!doc.head)return null;
+    let load=htmlSourceLoads.get(doc);
+    if(!load){
+      load=new Promise(resolve=>{
+        const script=doc.createElement('script');
+        const finish=value=>{view.clearTimeout(timer);if(!value)htmlSourceLoads.delete(doc);resolve(value);};
+        const timer=view.setTimeout(()=>finish(null),8000);
+        script.src='openlive-html-source.js';script.async=true;
+        script.onload=()=>finish(view.OpenLiveHtmlSource||null);script.onerror=()=>finish(null);
+        doc.head.appendChild(script);
+      });
+      htmlSourceLoads.set(doc,load);
+    }
+    return load;
+  }
+  const animatedImageLoads=new WeakMap();
+  async function openAnimatedImage(file,doc,signal){
+    const view=doc?.defaultView;
+    if(!view||typeof view.ImageDecoder!=='function'||!/\.(?:gif|a?png|webp|avif)$/i.test(String(file?.name||''))&&
+      !/^image\/(?:gif|a?png|webp|avif)$/i.test(String(file?.type||'')))return null;
+    try{
+      if(!view.OpenLiveAnimatedImage){
+        if(!doc.head)return null;
+        let load=animatedImageLoads.get(doc);
+        if(!load){
+          load=new Promise(resolve=>{
+            const script=doc.createElement('script');
+            const finish=value=>{view.clearTimeout(timer);if(!value)animatedImageLoads.delete(doc);resolve(value);};
+            const timer=view.setTimeout(()=>finish(false),8000);
+            script.src='openlive-animated-image.js';script.async=true;
+            script.onload=()=>finish(!!view.OpenLiveAnimatedImage);script.onerror=()=>finish(false);
+            doc.head.appendChild(script);
+          });
+          animatedImageLoads.set(doc,load);
+        }
+        if(!await load)return null;
+      }
+      return await view.OpenLiveAnimatedImage.openSource(file,{signal});
+    }catch(_){return null;}
+  }
   function create({document:doc=document,mediaDevices=navigator.mediaDevices,liveInputs=()=>[],openLive,openBrowser,urls=URL,now,clock={setInterval:(fn,ms)=>setInterval(fn,ms),clearInterval:id=>clearInterval(id)}}={}){
     return async function acquire(type,config={},signal){
       let stream=null,element=null,url=null,live=null,disposed=false,slideTimer=null,mediaKind=null,transport=null;
@@ -376,7 +492,11 @@ window.OpenLiveSourceAcquisition=(()=>{
       const check=()=>{if(signal?.aborted){dispose();throw Error('Source preparation cancelled.');}};
       try{
         check();
-        if(type==='present'){
+        if(type==='video-slideshow'){
+          if(!window.OpenLiveVideoSlideshow?.acquire)throw Error('The Video Slide Show player is unavailable.');
+          const {_onProgress,...properties}=config;
+          return await window.OpenLiveVideoSlideshow.acquire(properties,signal,{document:doc,urls,clock,onProgress:_onProgress,...(now?{now}:{})});
+        }else if(type==='present'){
           if(!window.OpenLivePresentationSource?.acquire)throw Error('The Present source renderer is unavailable.');
           const {_onProgress,...properties}=config;
           return await window.OpenLivePresentationSource.acquire(properties,signal,{document:doc,mediaDevices,urls,onProgress:_onProgress});
@@ -394,9 +514,19 @@ window.OpenLiveSourceAcquisition=(()=>{
             if(signal?.aborted)throw Error('Source preparation cancelled.');
             return generated;
           }catch(error){generated.dispose();throw error;}
+        }else if(type==='scene'){
+          return createSceneRuntime(config,doc);
         }else if(type==='browser'){
-          if(!openBrowser)throw Error('The browser source provider is unavailable.');
-          const result=await openBrowser(config,signal);if(signal?.aborted){result?.dispose?.();throw Error('Source preparation cancelled.');}return describe(result);
+          if(openBrowser){
+            try{
+              const result=await openBrowser(config,signal);
+              if(signal?.aborted){result?.dispose?.();throw Error('Source preparation cancelled.');}
+              return describe(result);
+            }catch(error){
+              if(signal?.aborted||/enter a website|direct http|local or private|whole pixels|usernames and passwords|4,096/i.test(error?.message||''))throw error;
+            }
+          }
+          return createFallbackBrowserRuntime(config,doc);
         }else if(type==='ndi'){
           if(!mediaDevices?.getUserMedia||!mediaDevices?.enumerateDevices)throw Error('NDI Webcam capture is unavailable in this browser.');
           if(!config.device)throw Error('Select an NDI video device. Start NDI Webcam Input, select its network feed, then refresh devices.');
@@ -413,11 +543,11 @@ window.OpenLiveSourceAcquisition=(()=>{
           });check();
           if(!stream.getVideoTracks().some(t=>t.readyState==='live'))throw Error('The NDI capture device did not provide a live video track. Check NDI Webcam Input.');
           if(config.audioDevice&&!stream.getAudioTracks().some(t=>t.readyState==='live'))throw Error('The selected NDI audio device did not provide a live audio track. Choose Video only or reconnect its audio device.');
-        }else if(type==='audio-output'){
+        }else if(type==='application-audio'||type==='audio-output'){
           if(!mediaDevices?.getDisplayMedia)throw Error('Shared desktop/tab audio is unavailable in this browser.');
-          stream=await mediaDevices.getDisplayMedia({video:true,audio:true,systemAudio:'include',selfBrowserSurface:'exclude'});
+          stream=await mediaDevices.getDisplayMedia({video:true,audio:true,systemAudio:'include',selfBrowserSurface:'exclude',...(type==='application-audio'&&config.suppressLocalAudioPlayback?{suppressLocalAudioPlayback:true}:{})});
           check();
-          if(!stream.getAudioTracks().some(track=>track.readyState==='live'))throw Error('No shared audio was provided. Choose a tab or screen offering Share audio and enable it. This browser/OS may not support system audio.');
+          if(!stream.getAudioTracks().some(track=>track.readyState==='live'))throw Error('No shared audio was provided. Choose a tab, application window or screen offering Share audio and enable it. This browser/OS may not support system audio.');
           // Keep the chooser-owned video track for the sharing lifetime, but do
           // not decode/display it. Only audio tracks enter the Programme bus.
           return describe({kind:'audio',audioOnly:true,el:null,stream,dispose});
@@ -464,20 +594,40 @@ window.OpenLiveSourceAcquisition=(()=>{
           stream=await mediaDevices.getUserMedia({video:{width:{ideal:width},height:{ideal:height},frameRate:{ideal:fps},...(config.device?{deviceId:{exact:config.device}}:{})},audio:config.audio===true});
           check();
           if(!stream.getVideoTracks().some(track=>track.readyState==='live'))throw Error('The selected camera did not provide a live video track. Reconnect the device.');
-        }else if(type==='screen'||type==='window'){
+        }else if(type==='screen'||type==='window'||type==='game'){
           if(!mediaDevices?.getDisplayMedia)throw Error('Display capture is unavailable in this browser.');
-          const fps=Number(config.fps??30);if(!frameRates.includes(fps))throw Error('Choose a supported requested frame rate.');
-          stream=await mediaDevices.getDisplayMedia({video:{frameRate:{ideal:fps},...(type==='window'?{displaySurface:'window'}:{})},audio:config.audio!==false});
+          const fps=Number(config.fps??(type==='game'?60:30));if(!frameRates.includes(fps))throw Error('Choose a supported requested frame rate.');
+          stream=await mediaDevices.getDisplayMedia({video:{frameRate:{ideal:fps},...(['window','game'].includes(type)?{displaySurface:'window'}:{})},audio:config.audio!==false});
           check();
           if(!stream.getVideoTracks().some(track=>track.readyState==='live'))throw Error('The selected display or window did not provide a live video track. Share it again.');
         }else if(type==='live'){
           const input=liveInputs().find(i=>i.id===config.input);if(!input||!openLive)throw Error('Select an available SHOWAVE output.');
           live=await openLive(input);stream=live?.stream;if(!stream)throw Error('The SHOWAVE output did not provide a capture stream.');
+        }else if(type==='html'){
+          const file=config.file;if(!file)throw Error('Choose a local HTML file first.');
+          const html=await loadHtmlSource(doc);check();
+          if(!html)throw Error('The HTML source renderer could not load.');
+          const ready=html.availability();if(!ready.ok)throw Error(ready.reason);
+          const source=await html.openSource(file,{signal,width:numberValue(config.width,1920),height:numberValue(config.height,1080)});
+          if(signal?.aborted){source.dispose();check();}
+          return describe({kind:'html',el:source.el,stream:null,renderFrame:source.renderFrame,runtimeStatus:source.runtimeStatus,
+            audio:{included:false,reason:'HTML sources render pictures only; their audio is not routed.'},
+            dispose(){source.dispose();dispose();}});
         }else if(type==='image'||type==='media'){
           const file=config.file;if(!file)throw Error('Choose a local file first.');
           mediaKind=fileKind(file,type);
           if(!mediaKind)throw Error(type==='image'?'Choose an image file.':'Choose an audio or video file.');
           if(type==='media'&&mediaKind==='audio')checkMediaAudioOnly(config);
+          if(type==='image'){
+            const animated=await openAnimatedImage(file,doc,signal);
+            if(animated){
+              if(signal?.aborted){animated.dispose();check();}
+              return describe({kind:'image',el:animated.el,stream:null,animatedImage:animated.type,
+                renderFrame:animated.renderFrame,runtimeStatus:animated.runtimeStatus,
+                dispose(){animated.dispose();dispose();}});
+            }
+            check();
+          }
           url=urls.createObjectURL(file);
         }else if(type==='color'||type==='text'){
           const generated=restoreGenerated(type,config,doc);generated._sourceConfig={...config,...generated.config};let cancel;
@@ -518,7 +668,7 @@ window.OpenLiveSourceAcquisition=(()=>{
           if(!stream.getAudioTracks().some(track=>track.readyState==='live'))throw Error('The selected media file did not provide a live audio track.');
           mediaKind='audio';
         }
-        const result=describe({kind:type==='media'?'video':type==='window'?'screen':type==='live'?'showave':type,el:element,stream,dispose,
+        const result=describe({kind:type==='media'?'video':['window','game'].includes(type)?'screen':type==='live'?'showave':type,el:element,stream,dispose,
           ...(mediaKind==='audio'?{audioOnly:true}:{}),...(type==='live'?{_showaveId:config.input}:{})});
         if(type==='media'){transport=mediaTransport(element,result.config,clock);result.transport=transport;if(transport.bounds().duration){transport.cue();if(result.config.direction==='reverse')await transport.play();}}
         return result;

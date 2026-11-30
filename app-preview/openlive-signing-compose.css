@@ -1,0 +1,198 @@
+/* SHOWAVE Sign: composed scenes (compose module). Scoped under .sg-root (STUDIO-API.md §15); SHOWAVE and --sg-* tokens
+   only; UI motion is transform and opacity only. */
+
+/* ---- the layer over a monitor that the compose module paints (Preview, Programme): notices and, in Preview, the stage ---- */
+:is(#signingRoot, .sg-root) .sg-cp-over { position: absolute; z-index: 2; pointer-events: none; display: flex; align-items: center; justify-content: center; }
+:is(#signingRoot, .sg-root) .sg-cp-over-pgm { align-items: flex-start; }
+:is(#signingRoot, .sg-root) .sg-cp-note {
+  pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; max-width: min(88%, 460px); margin: 8px;
+  padding: 8px 12px; border-radius: var(--sg-r-card, 6px); background: rgba(12, 14, 18, .84); border: 1px solid rgba(255, 255, 255, .14);
+  color: #E7E8EB; font-size: 12px; line-height: 1.4; text-align: center; box-shadow: 0 6px 20px rgba(0, 0, 0, .45);
+}
+:is(#signingRoot, .sg-root) .sg-cp-note[hidden] { display: none; }
+:is(#signingRoot, .sg-root) .sg-cp-note-text { min-width: 0; overflow-wrap: anywhere; }
+:is(#signingRoot, .sg-root) .sg-cp-over-pgm .sg-cp-note { margin-top: 6px; padding: 5px 9px; font-size: 11.5px; }
+
+/* ---- the composer (phase 2b): Inspector › Show › Layers and the frame on the Preview ---------------------------- */
+.sg-cmp-stage { position:absolute; inset:0; pointer-events:none; outline:none; }
+.sg-cmp-stage.is-on { pointer-events:auto; cursor:default; }
+.sg-cmp-stage:focus-visible { box-shadow:inset 0 0 0 2px var(--theme-focus,var(--color-accent)); }
+.sg-cmp-frame { position:absolute; left:0; top:0; box-sizing:border-box; border:1px solid var(--color-accent); box-shadow:0 0 0 1px rgba(0,0,0,.55); cursor:move; }
+.sg-cmp-frame.is-locked { border-style:dashed; cursor:not-allowed; }
+.sg-cmp-frame.is-locked .sg-cmp-h { display:none; }
+.sg-cmp-h { position:absolute; width:8px; height:8px; box-sizing:border-box; background:var(--n100,#fff); border:1px solid var(--color-accent); }
+.sg-cmp-h-nw { left:-4px; top:-4px; cursor:nwse-resize; } .sg-cmp-h-n { left:calc(50% - 4px); top:-4px; cursor:ns-resize; }
+.sg-cmp-h-ne { right:-4px; top:-4px; cursor:nesw-resize; } .sg-cmp-h-e { right:-4px; top:calc(50% - 4px); cursor:ew-resize; }
+.sg-cmp-h-se { right:-4px; bottom:-4px; cursor:nwse-resize; } .sg-cmp-h-s { left:calc(50% - 4px); bottom:-4px; cursor:ns-resize; }
+.sg-cmp-h-sw { left:-4px; bottom:-4px; cursor:nesw-resize; } .sg-cmp-h-w { left:-4px; top:calc(50% - 4px); cursor:ew-resize; }
+.sg-cmp-tag { position:absolute; left:-1px; top:-19px; max-width:260px; padding:1px 5px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+  font-size:10.5px; line-height:16px; color:var(--appearance-on-accent,#fff); background:var(--color-accent); border-radius:2px 2px 0 0; pointer-events:none; }
+.sg-cmp-bar { display:flex; flex-wrap:wrap; gap:4px; align-items:center; margin:2px 0 6px; }
+.sg-cmp-add, .sg-cmp-sel { min-width:0; height:22px; padding:0 6px; color:var(--txt); background:var(--inset); border:1px solid var(--line2,var(--line)); border-radius:3px; font:inherit; }
+.sg-cmp-bar .sg-cmp-add { flex:1 1 140px; }
+.sg-cmp-bar .sg-cmp-all, .sg-cmp-bar .sg-cmp-tpl { flex:0 0 auto; }
+/* A layer's source type (Broadcast's source-row icon); Sign's own layers carry the pen in the accent colour */
+.sg-cmp-type { display:inline-flex; flex:0 0 auto; align-items:center; justify-content:center; width:16px; height:16px; color:var(--n500); }
+.sg-cmp-type .sg-icon { width:14px; height:14px; }
+.sg-cmp-type.is-sign { color:var(--color-accent, var(--amber)); }
+.sg-cmp-row.is-hidden .sg-cmp-type { opacity:.5; }
+/* The Sources dock of the Show layout (Broadcast's Sources, under the monitors; its .bc-dockhead values) */
+.sg-cmp-dock { display:flex; flex-direction:column; height:100%; min-height:0; }
+.sg-cmp-dockhead { display:flex; flex:0 0 auto; align-items:center; gap:6px; min-height:20px; margin:0; padding:2px 8px; border-bottom:1px solid var(--line);
+  background:var(--inset); color:var(--n500); font-size:11px; font-weight:400; line-height:1.2; }
+.sg-cmp-dock-scene { margin-left:auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--n600); }
+.sg-cmp-dock-body { flex:1 1 auto; min-height:0; overflow:auto; padding:6px 8px; }
+.sg-cmp-dock-body .sg-cmp-list { margin-bottom:0; }   /* the bar only: in the layer settings column a 140px basis would be its height */
+.sg-cmp-list { display:flex; flex-direction:column; gap:1px; margin-bottom:6px; border:1px solid var(--line); border-radius:3px; background:var(--line); }
+.sg-cmp-row { display:flex; align-items:center; gap:4px; min-height:24px; padding:0 4px; background:var(--panel2,var(--panel)); cursor:default; outline:none; }
+.sg-cmp-row:hover { background:var(--btn-hi,var(--panel2)); }
+.sg-cmp-row.is-sel { background:color-mix(in srgb,var(--color-accent) 22%,var(--panel2,var(--panel))); }
+.sg-cmp-row:focus-visible { box-shadow:inset 0 0 0 2px var(--theme-focus,var(--color-accent)); }
+.sg-cmp-row.is-hidden .sg-cmp-name { color:var(--txt-dim); text-decoration:line-through; }
+.sg-cmp-name { flex:1 1 auto; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--txt); }
+.sg-cmp-dot { flex:none; width:7px; height:7px; border-radius:50%; background:var(--state-ok,#5ec27b); }
+.sg-cmp-dot.is-bad { background:var(--state-warn,#e0a23a); }
+.sg-cmp-key { flex:none; width:20px; height:20px; padding:0; display:grid; place-items:center; color:var(--txt-dim); background:transparent; border:0; border-radius:3px; font-size:11px; line-height:1; cursor:pointer; }
+.sg-cmp-key:hover { color:var(--txt-hi); background:var(--btn-hi); }
+.sg-cmp-key:focus-visible { outline:2px solid var(--theme-focus,var(--color-accent)); outline-offset:-2px; }
+.sg-cmp-eye::before { content:"\25C9"; } .sg-cmp-eye[aria-pressed="false"]::before { content:"\25CB"; }
+.sg-cmp-lock::before { content:"\25A1"; } .sg-cmp-lock[aria-pressed="true"]::before { content:"\25A0"; } .sg-cmp-lock[aria-pressed="true"] { color:var(--color-accent); }
+.sg-cmp-up::before { content:"\25B2"; font-size:8px; } .sg-cmp-down::before { content:"\25BC"; font-size:8px; } .sg-cmp-del::before { content:"\2715"; }
+.sg-cmp-rename { flex:1 1 auto; min-width:0; height:18px; padding:0 4px; color:var(--txt-hi); background:var(--inset); border:1px solid var(--color-accent); border-radius:2px; font:inherit; }
+.sg-cmp-props { display:flex; flex-direction:column; gap:5px; padding-top:4px; border-top:1px solid var(--line); }
+.sg-cmp-sub { margin-top:4px; color:var(--txt-dim); font-size:10.5px; font-weight:600; }
+.sg-cmp-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 8px; }
+.sg-cmp-field { display:flex; align-items:center; gap:4px; min-width:0; }
+.sg-cmp-lab { flex:none; width:44px; color:var(--txt-dim); }
+.sg-cmp-num { flex:1 1 auto; min-width:0; width:60px; height:20px; padding:0 4px; color:var(--txt-hi); background:var(--inset); border:1px solid var(--line2,var(--line)); border-radius:3px; font:inherit; font-variant-numeric:tabular-nums; }
+.sg-cmp-num:focus-visible, .sg-cmp-add:focus-visible, .sg-cmp-sel:focus-visible { outline:2px solid var(--theme-focus,var(--color-accent)); outline-offset:0; }
+.sg-cmp-unit { flex:none; color:var(--txt-dim); font-size:10.5px; }
+.sg-cmp-fx { display:flex; flex-direction:column; gap:1px; }
+.sg-cmp-fxrow { display:flex; align-items:center; gap:4px; min-height:22px; padding:0 4px; background:var(--panel2,var(--panel)); border-radius:2px; }
+/* A Sign layer's own settings (what it shows, for whom, how it reads over a camera) */
+.sg-cmp-sign { display:flex; flex-direction:column; gap:5px; }
+.sg-cmp-sign .sg-cmp-lab { width:96px; }
+.sg-cmp-sign .sg-cmp-sel { flex:1 1 auto; }
+.sg-cmp-ink { display:flex; flex:1 1 auto; gap:4px; min-width:0; }
+.sg-cmp-color { flex:none; width:28px; height:22px; padding:0; background:var(--inset); border:1px solid var(--line2,var(--line)); border-radius:3px; }
+.sg-cmp-check { flex:none; margin:0; }
+.sg-cmp-color:focus-visible, .sg-cmp-check:focus-visible { outline:2px solid var(--theme-focus,var(--color-accent)); outline-offset:1px; }
+/* ---- Broadcast's mapping stages in the layer settings (signing-mapping-stages-2026-11-17) ----
+   Input Selection and Output Transformation. The stage is Broadcast's own (openlive-source-mapping.js); these are its
+   rules from Broadcast's sheet, for Sign's Inspector: the stage is larger (about 200 px tall) and its corners easier to
+   take. Colours come from the system theme tokens. */
+:is(#signingRoot,.sg-root) .sg-cmp-map { display:flex; flex-direction:column; gap:6px; min-width:0; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-tabs { display:flex; min-width:0; gap:2px; border-bottom:1px solid var(--line); }
+:is(#signingRoot,.sg-root) .sg-cmp-map .sg-cmp-map-tab {
+  appearance:none; flex:1 1 0; min-width:0; height:26px; margin:0; padding:0 6px; color:var(--txt-dim); background:transparent; border:1px solid transparent; border-bottom:0;
+  border-radius:var(--radius-sm,3px) var(--radius-sm,3px) 0 0; font:inherit; font-size:11px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer;
+}
+:is(#signingRoot,.sg-root) .sg-cmp-map .sg-cmp-map-tab:hover { color:var(--txt); background:color-mix(in srgb, var(--color-accent) 7%, transparent); }
+:is(#signingRoot,.sg-root) .sg-cmp-map .sg-cmp-map-tab[aria-selected="true"] { color:var(--txt-hi,var(--txt)); background:var(--inset); border-color:var(--line); box-shadow:inset 0 -2px var(--color-accent); }
+:is(#signingRoot,.sg-root) .sg-cmp-map .sg-cmp-map-tab:focus-visible { outline:2px solid var(--theme-focus,var(--color-accent)); outline-offset:-2px; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-panel { display:flex; flex-direction:column; gap:6px; min-width:0; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-panel[hidden] { display:none !important; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-host { min-width:0; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map { position:relative; isolation:isolate; box-sizing:border-box; width:100%; overflow:hidden; background:var(--inset); border:1px solid var(--line2,var(--line)); border-radius:var(--radius-sm,3px); touch-action:none; -webkit-user-select:none; user-select:none; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-frame { position:relative; width:100%; max-width:min(100%, var(--sg-map-max, 356px)) !important; aspect-ratio:16/9; overflow:hidden; margin-inline:auto; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-picture { position:absolute; inset:0; display:block; width:100%; height:100%; background:repeating-conic-gradient(#18191c 0% 25%, #28292d 0% 50%) 50% / 12px 12px; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-selection { position:absolute; box-sizing:border-box; border:1px solid var(--color-accent); background:color-mix(in srgb, var(--color-accent) 9%, transparent); cursor:move; transform-origin:50% 50%; outline:none; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-selection:focus-visible { outline:1px solid var(--theme-focus,var(--color-accent)); outline-offset:2px; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-selection::before, :is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-selection::after { content:''; position:absolute; pointer-events:none; opacity:.45; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-selection::before { inset:0 33.333%; border-inline:1px solid var(--color-accent); }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-selection::after { inset:33.333% 0; border-block:1px solid var(--color-accent); }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-selection > button {
+  position:absolute !important; box-sizing:border-box; width:9px !important; height:9px !important; min-width:9px !important; min-height:9px !important;
+  padding:0 !important; border:1px solid var(--color-accent); border-radius:1px !important; background:var(--panel); z-index:2;
+}
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-selection > button[data-corner="nw"] { left:0; top:0; transform:translate(-50%,-50%); cursor:nwse-resize; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-selection > button[data-corner="ne"] { right:0; top:0; transform:translate(50%,-50%); cursor:nesw-resize; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-selection > button[data-corner="sw"] { left:0; bottom:0; transform:translate(-50%,50%); cursor:nesw-resize; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-selection > button[data-corner="se"] { right:0; bottom:0; transform:translate(50%,50%); cursor:nwse-resize; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map.is-disabled .bc-source-map-selection { cursor:default; opacity:.45; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-status { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; margin:0; padding:4px; text-align:center; color:var(--txt-dim); font-size:10px; line-height:14px; background:var(--panel); pointer-events:none; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-status[hidden], :is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-status:empty, :is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-hint { display:none; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-caption { margin:0; color:var(--txt-dim); font-size:10px; line-height:14px; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-presets { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:2px; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .sg-cmp-map-actions { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:2px; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-flips { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:2px; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-flips[hidden] { display:none; }
+:is(#signingRoot,.sg-root) .sg-cmp-map :is(.bc-source-map-presets, .sg-cmp-map-actions, .bc-source-map-flips) > .btn { min-width:0; height:22px; padding:0 4px; font-size:10.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+:is(#signingRoot,.sg-root) .sg-cmp-map :is(.bc-source-map-presets, .sg-cmp-map-actions, .bc-source-map-flips) > .btn:disabled { opacity:.5; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .bc-source-map-flips > .btn[aria-pressed="true"] { color:var(--color-accent); box-shadow:inset 0 -2px var(--color-accent); }
+:is(#signingRoot,.sg-root) .sg-cmp-map .sg-cmp-map-fields .sg-cmp-lab, :is(#signingRoot,.sg-root) .sg-cmp-map .sg-cmp-map-fit .sg-cmp-lab { width:54px; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .sg-cmp-map-fit .sg-cmp-sel { flex:1 1 auto; }
+:is(#signingRoot,.sg-root) .sg-cmp-map .sg-cmp-num:disabled, :is(#signingRoot,.sg-root) .sg-cmp-map .sg-cmp-sel:disabled { opacity:.55; }
+/* The selected layer's frame on the Preview turns with a rotated layer; a turned layer is sized in the stage, moved here. */
+.sg-cmp-frame.is-turned .sg-cmp-h { display:none; }
+/* ---- One Add source for every scene (signing-add-source-2026-11-17) ----
+   The Add source key leads the Sources bar; on a ready-made scene the dock shows that scene as its one row. */
+:is(#signingRoot,.sg-root) .sg-cmp-bar .sg-cmp-addkey.btn { flex:0 0 auto; gap:4px; padding:0 8px 0 6px; font-weight:600; }
+:is(#signingRoot,.sg-root) .sg-cmp-bar .sg-cmp-addkey .sg-icon { width:13px; height:13px; }
+.sg-cmp-row.sg-cmp-base { cursor:default; color:var(--txt-dim); }
+.sg-cmp-row.sg-cmp-base .sg-cmp-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--txt); }
+.sg-cmp-basetag { flex:none; padding:0 6px; border:1px solid var(--line2,var(--line)); border-radius:9px; color:var(--txt-dim); font-size:9.5px; font-weight:700; letter-spacing:.04em; line-height:15px; text-transform:uppercase; }
+.sg-menu.sg-cmp-addmenu { min-width:250px; }
+/* ---- Broadcast's own docks in Sign's window (signing-broadcast-docks-2026-11-17) ----
+   The Sources dock, the Source tools, the Layer Inspector and the Preview handles are drawn by Broadcast with Broadcast's
+   own sheets (openlive-free-scene.css and its companions, linked when the docks are mounted). Only their places are set
+   here: Broadcast lays its docks out as one grid row of a fixed height (.bc-layer-docks); in Sign each dock fills the
+   panel it is in. */
+:is(#signingRoot,.sg-root) .sg-bcd.bc-layer-docks { --layer-dock-height:100%; display:block; margin:0; min-width:0; gap:0; background:transparent; }
+:is(#signingRoot,.sg-root) .sg-cmp-dock.has-bcd > .sg-cmp-dockhead { display:none; }
+:is(#signingRoot,.sg-root) .sg-cmp-dock.has-bcd > .sg-cmp-dock-body { display:flex; flex-direction:column; padding:0; overflow:hidden; }
+:is(#signingRoot,.sg-root) .sg-bcd-sources.bc-layer-docks { display:flex; flex-direction:column; flex:1 1 auto; min-height:0; }
+:is(#signingRoot,.sg-root) .sg-bcd-sources > .bc-sources-dock { flex:1 1 auto; height:auto; min-height:0; }
+/* The Layer Inspector scrolls with the column it is in (the Layer inspector panel, or Inspector › Show › Layers). */
+:is(#signingRoot,.sg-root) .sg-bcd-inspector > .bc-layer-inspector { height:auto; background:transparent; }
+:is(#signingRoot,.sg-root) .sg-bcd-inspector .bc-layer-properties { flex:none; padding:0; overflow:visible; scrollbar-gutter:auto; }
+:is(#signingRoot,.sg-root) .sg-bcd-props > [hidden] { display:none !important; }
+:is(#signingRoot,.sg-root) .sg-bcd-props > .sg-bcd-sign:empty,
+:is(#signingRoot,.sg-root) .sg-bcd-props > .sg-bcd-fx:empty { display:none; }
+:is(#signingRoot,.sg-root) .sg-bcd-fx { margin:4px 0; }
+:is(#signingRoot,.sg-root) .sg-bcd-more { display:flex; justify-content:flex-end; margin-top:6px; }
+/* Broadcast's handles sit exactly over the picture in Sign's Preview monitor (placed by the composer). */
+.sg-bcd-stage { position:absolute; display:none; touch-action:none; }
+.sg-bcd-stage.is-on { display:block; pointer-events:auto; }
+/* The Source tools panel: Broadcast's drawers, sized by the composer from the panel (the open drawer takes the width
+   left by the closed ones' 24 px strips; every drawer the panel's height). */
+:is(#signingRoot,.sg-root) .sg-bct { box-sizing:border-box; display:flex; flex-direction:column; height:100%; min-height:0; overflow:hidden; }
+:is(#signingRoot,.sg-root) .sg-bct-note { display:flex; flex-direction:column; align-items:flex-start; gap:6px; padding:6px 8px; }
+:is(#signingRoot,.sg-root) .sg-bct-note[hidden] { display:none; }
+:is(#signingRoot,.sg-root) .sg-bcd-tools.bc-layer-docks { flex:1 1 auto; min-height:0; overflow:hidden; }
+:is(#signingRoot,.sg-root) .sg-bcd-tools .bc-layer-center { width:100%; }
+/* The Layer inspector panel: one column that scrolls, as Broadcast's Layer Inspector. */
+:is(#signingRoot,.sg-root) .sg-bcd-layerpanel { box-sizing:border-box; height:100%; overflow:auto; padding:4px 8px 8px; }
+/* Tabs in the header of a bottom-row panel (openlive-signing-live.js): Source tools | Library, Layer inspector | Inspector.
+   The header's editor-type menu stays, behind the ▾ key. */
+.ol-area-header .sg-area-tabs { display:flex; flex:0 1 auto; align-items:center; gap:2px; min-width:0; overflow:hidden; }
+.ol-area-header .sg-area-tab { flex:0 1 auto; min-width:0; height:18px; margin:0; padding:0 8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  border:1px solid transparent; border-radius:var(--radius-sm,3px); background:transparent; color:var(--txt-dim); font:inherit; font-size:11px; line-height:16px; cursor:pointer; }
+.ol-area-header .sg-area-tab:hover { color:var(--txt); background:color-mix(in srgb,var(--color-accent) 10%,transparent); }
+.ol-area-header .sg-area-tab[aria-selected="true"] { color:var(--txt-hi,var(--n100)); border-color:var(--line); background:var(--ctl-face,rgba(255,255,255,.06)); }
+.ol-area-header .sg-area-more { flex:none; width:16px; height:18px; margin:0; padding:0; border:0; background:transparent; color:var(--txt-dim); font-size:10px; cursor:pointer; }
+.ol-area-header .sg-area-more:hover { color:var(--txt); }
+.ol-area-header .sg-area-tab:focus-visible, .ol-area-header .sg-area-more:focus-visible { outline:1px solid var(--theme-focus,var(--color-accent)); outline-offset:-1px; }
+.ol-area-header.has-sg-tabs > select { position:absolute; width:1px; height:1px; margin:0; padding:0; border:0; opacity:0; pointer-events:none; }
+/* ---- The T-fader (signing-tfader-2026-11-17) ----
+   Broadcast's console (its sheets and its T-bar rules, linked when it is mounted) fills the T-fader column above a
+   smaller TAKE. Greyed while Broadcast does not run the picture; the note says why. */
+:is(#signingRoot,.sg-root) .sg-lv-fader.has-tf { gap:6px; }
+:is(#signingRoot,.sg-root) .sg-lv-fader.has-tf > .sg-lv-tf { display:flex; flex:1 1 auto; flex-direction:column; gap:4px; min-height:248px; }
+:is(#signingRoot,.sg-root) .sg-lv-tf > .sg-tf { display:flex; flex:1 1 auto; min-height:0; padding:0 !important; overflow:hidden !important; background:transparent; }
+:is(#signingRoot,.sg-root) .sg-lv-tf > .sg-tf.is-off .bc-transition-console { opacity:.62; }
+:is(#signingRoot,.sg-root) .sg-lv-tf > .sg-tf-note { flex:0 0 auto; padding:0 2px; color:var(--txt-dim); font-size:10px; line-height:13px; text-align:center; }
+:is(#signingRoot,.sg-root) .sg-lv-tf > .sg-tf-note[hidden] { display:none; }
+:is(#signingRoot,.sg-root) .sg-lv-fader.has-tf .sg-lv-take-btn.btn { flex:0 0 auto; height:52px; min-height:52px; }
+/* ---- The editing strip and Elements (signing-ctools-2026-11-17) ----
+   Broadcast's editing toolbar (its sheet, linked with the docks) on a strip between Sign's toolbar and the panels, with
+   the same height while it only says why it cannot edit; Elements… at the top of Add sources, as in Broadcast. */
+#signingRoot > .sg-ct { position:relative; z-index:4; flex:0 0 auto; display:flex; align-items:stretch; box-sizing:border-box; min-height:30px; border-bottom:1px solid var(--line); background:var(--panel); }
+#signingRoot > .sg-ct[hidden] { display:none; }
+#signingRoot > .sg-ct > .bc-creative-toolbar { flex:1 1 auto; min-width:0; border-block:0; }
+#signingRoot > .sg-ct > .sg-ct-tools[hidden] { display:none; }
+#signingRoot > .sg-ct > .sg-ct-note { flex:1 1 auto; display:flex; align-items:center; min-width:0; padding:0 10px; overflow:hidden; color:var(--txt-dim); font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+#signingRoot > .sg-ct > .sg-ct-note[hidden] { display:none; }
+:is(#signingRoot,.sg-root) .sg-bcd-tools .bc-source-add-drawer > .sg-bct-elements { display:block; margin:6px 8px; max-width:calc(100% - 16px); }
+:is(#signingRoot,.sg-root) .sg-bcd-tools .bc-source-add-drawer:not([open]) > .sg-bct-elements { display:none; }
+:is(#signingRoot,.sg-root) .sg-bcd-tools .bc-source-add-drawer > #sourceAddChoices { height:calc(var(--layer-dock-height) - var(--lc-ctl,20px) - 36px); }

@@ -916,6 +916,8 @@ function buildComposition(){
     kind:'composition', home,
     name:   P({home:home+'/name', name:'Name', type:'string', value:'Untitled'}),
     description: P({home:home+'/description', name:'Description', type:'string', value:''}),
+    /* Event theme describes the production, separately from UI Appearance. */
+    eventTheme: P({home:home+'/eventtheme', name:'Event Theme', type:'string', value:''}),
     /* composition.htm > Composition Settings. The REST schema exposes the
        Composition VideoTrack Width/Height Parameters but does not publish
        Frame Rate or Bit Depth, so those two addresses are an offline-model
@@ -997,6 +999,7 @@ function compositionSettings(){
   return c ? {
     name:String(val(c.name) == null ? '' : val(c.name)),
     description:String(val(c.description) == null ? '' : val(c.description)),
+    eventTheme:String(val(c.eventTheme) == null ? '' : val(c.eventTheme)),
     width:Math.round(Number(val(c.video.width)) || 1),
     height:Math.round(Number(val(c.video.height)) || 1),
     frameRate:val(c.framerate),
@@ -1011,6 +1014,7 @@ function setCompositionSettings(next, opts){
   const has=key => Object.prototype.hasOwnProperty.call(next,key);
   if(has('name')) values.name=String(next.name == null ? '' : next.name).slice(0,1000000);
   if(has('description')) values.description=String(next.description == null ? '' : next.description).slice(0,1000000);
+  if(has('eventTheme')) values.eventTheme=String(next.eventTheme == null ? '' : next.eventTheme).slice(0,1000000);
   ['width','height'].forEach(key => {
     if(!has(key)) return;
     const numeric=Number(next[key]);
@@ -1031,7 +1035,7 @@ function setCompositionSettings(next, opts){
     values.bitDepth=value;
   }
   const writes=[
-    ['name',c.name],['description',c.description],['width',c.video.width],
+    ['name',c.name],['description',c.description],['eventTheme',c.eventTheme],['width',c.video.width],
     ['height',c.video.height],['frameRate',c.framerate],['bitDepth',c.bitdepth]
   ].filter(([key]) => Object.prototype.hasOwnProperty.call(values,key));
   const changed=writes.some(([key,param]) => val(param) !== values[key]);

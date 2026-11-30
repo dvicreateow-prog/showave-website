@@ -24,3 +24,57 @@
 .bc-scene-settings{right:62px;width:23px;padding:2px 0}
 .bc-scene-customize:hover,.bc-scene-customize:focus-visible,.bc-scene-settings:hover,.bc-scene-settings:focus-visible{background:#0879ed;color:white;border-color:#72b3ff}
 @media(max-width:480px){.bc-scene-dialog label{grid-template-columns:1fr;gap:4px}.bc-scene-dialog footer span{display:none}.bc-scene-dialog footer{justify-content:flex-end}}
+/* Scenes panel views (2026-11-10). The Scenes header's view key steps Large cards, two across, three across and List.
+   The view is data-scene-view on .bc-scenes; Large cards is the absence of the attribute, so today's look is untouched.
+   In the smaller views every card keeps every key: Arrange, settings, duplicate and delete become one strip of small
+   keys at the card's top right, shown on hover or while keyboard focus is inside the card (they stay in Tab order),
+   so the name gets the whole name row. The bus label shortens to PGM / PVW. Three across uses two rows of keys when
+   its cards are narrow. The list is the query container, so widths follow the panel itself, docked or undocked.
+   Scene monitors size themselves to the card. */
+.bc-scene-view{display:inline-flex;align-items:center;justify-content:center}
+html:root #workspaceStudio .bc-scenes[data-scene-view] #sceneList{container-type:inline-size;container-name:bc-scene-list}
+html:root #workspaceStudio .bc-scenes[data-scene-view="grid2"] #sceneList{grid-template-columns:repeat(2,minmax(0,1fr))}
+html:root #workspaceStudio .bc-scenes[data-scene-view="grid3"] #sceneList{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+html:root #workspaceStudio .bc-scenes[data-scene-view="list"] #sceneList{gap:3px}
+html:root #workspaceStudio .bc-scenes[data-scene-view="list"] .bc-scene{display:grid;grid-template-columns:104px minmax(0,1fr)}
+html:root #workspaceStudio .bc-scenes[data-scene-view="list"] .bc-scene-monitor{grid-column:1;grid-row:1}
+html:root #workspaceStudio .bc-scenes[data-scene-view="list"] .bc-scene-monitor-mode{display:none}
+html:root #workspaceStudio .bc-scenes[data-scene-view="list"] .bc-scene .nm{grid-column:2;grid-row:1;align-self:end;min-width:0}
+html:root #workspaceStudio .bc-scenes[data-scene-view="list"] .bc-scene-default{left:109px}
+html:root #workspaceStudio .bc-scenes[data-scene-view] .bc-scene .nm input{flex:1 1 auto;min-width:0}
+html:root #workspaceStudio .bc-scenes[data-scene-view] .bc-scene-monitor-status{font-size:10px}
+html:root #workspaceStudio .bc-scenes[data-scene-view="grid3"] .bc-scene-monitor-status{font-size:9px}
+html:root #workspaceStudio .bc-scenes[data-scene-view="grid3"] .bc-scene-default{top:3px;left:3px;padding:1px 3px;font-size:8px}
+html:root #workspaceStudio .bc-scenes[data-scene-view] .bc-scene.on .nm::before{content:'PGM'}
+html:root #workspaceStudio .bc-scenes[data-scene-view] .bc-scene.preview .nm::before{content:'PVW'}
+/* The key strip. Positions are measured from the card, which is position:relative; .nm stays static. */
+html:root #workspaceStudio .bc-scenes[data-scene-view] .bc-scene :is(.bc-scene-customize,.bc-scene-settings,.nm>button){
+  position:absolute;top:4px;display:inline-flex;align-items:center;justify-content:center;
+  box-sizing:border-box;width:19px;min-width:19px;height:19px;min-height:19px;padding:0;z-index:2
+}
+html:root #workspaceStudio .bc-scenes[data-scene-view] .bc-scene .nm>button:last-child{right:4px}
+html:root #workspaceStudio .bc-scenes[data-scene-view] .bc-scene .nm>button:first-of-type{right:24px}
+html:root #workspaceStudio .bc-scenes[data-scene-view] .bc-scene .bc-scene-settings{right:44px}
+html:root #workspaceStudio .bc-scenes[data-scene-view] .bc-scene .bc-scene-customize{right:64px;font-size:0}
+html:root #workspaceStudio .bc-scenes[data-scene-view] .bc-scene .bc-scene-customize::before{
+  content:'';width:12px;height:12px;background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'%3E%3Crect x='2' y='2.5' width='12' height='11' rx='1'/%3E%3Cpath d='M9 2.5v11M9 8h5'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'%3E%3Crect x='2' y='2.5' width='12' height='11' rx='1'/%3E%3Cpath d='M9 2.5v11M9 8h5'/%3E%3C/svg%3E") center/contain no-repeat
+}
+html:root #workspaceStudio .bc-scenes[data-scene-view] .bc-scene .nm>button svg{width:13px;height:13px}
+html:root #workspaceStudio .bc-scenes[data-scene-view] .bc-scene:not(:hover,:focus-within) :is(.bc-scene-customize,.bc-scene-settings){opacity:0;pointer-events:none}
+html:root #workspaceStudio .bc-scenes[data-scene-view] .bc-scene:not(:hover,:focus-within) .nm>button{display:none}
+html:root #workspaceStudio .bc-scenes[data-scene-view] .bc-scene:is(:hover,:focus-within) .bc-scene-default{opacity:0}
+@container bc-scene-list (max-width:271px){
+  html:root #workspaceStudio .bc-scenes[data-scene-view="grid3"] .bc-scene .bc-scene-customize{right:24px;top:4px}
+  html:root #workspaceStudio .bc-scenes[data-scene-view="grid3"] .bc-scene .bc-scene-settings{right:4px;top:4px}
+  html:root #workspaceStudio .bc-scenes[data-scene-view="grid3"] .bc-scene .nm>button:first-of-type{right:24px;top:24px}
+  html:root #workspaceStudio .bc-scenes[data-scene-view="grid3"] .bc-scene .nm>button:last-child{right:4px;top:24px}
+}
+@container bc-scene-list (max-width:230px){
+  html:root #workspaceStudio .bc-scenes[data-scene-view="grid3"] .bc-scene:is(.on,.preview) .nm::before{content:none}
+}
+@container bc-scene-list (max-width:285px){
+  html:root #workspaceStudio .bc-scenes[data-scene-view="list"] .bc-scene{grid-template-columns:88px minmax(0,1fr)}
+  html:root #workspaceStudio .bc-scenes[data-scene-view="list"] .bc-scene-default{left:93px}
+}

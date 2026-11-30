@@ -1,0 +1,30 @@
+/* SHOWAVE Stage · scene templates (kit stage-templates-20261130): the Scenes tab's Templates | Your scenes switch,
+   template families and the template tiles. The tiles themselves use the Lights region's own tile styles. */
+.stl-scenes .stt-head { display:flex; flex:0 0 30px; align-items:center; gap:8px; min-width:0; padding:0 8px; border-bottom:1px solid var(--line); overflow:hidden; }
+.stt-seg { display:flex; flex:0 0 auto; gap:2px; padding:2px; border:1px solid var(--line); border-radius:7px; }
+.stt-seg button, .stt-fams button { height:20px; padding:0 9px; border:0; border-radius:5px; background:transparent; color:var(--txt-dim); font:inherit; font-size:10.5px; font-weight:600; white-space:nowrap; cursor:pointer; }
+.stt-seg button:hover, .stt-fams button:hover { color:var(--txt-hi); }
+/* Chosen: a soft accent fill, never an edge strip. */
+.stt-seg button[aria-pressed="true"], .stt-fams button[aria-pressed="true"] { background:color-mix(in srgb,var(--color-accent) 24%,transparent); color:var(--txt-hi); }
+.stt-seg button:focus-visible, .stt-fams button:focus-visible { outline:2px solid color-mix(in srgb,var(--color-accent) 70%,transparent); outline-offset:1px; }
+.stt-fams { display:flex; flex:0 1 auto; gap:2px; min-width:0; overflow:hidden; }
+.stt-grow { flex:1 1 auto; }
+.stt-status { min-width:0; overflow:hidden; color:var(--txt-dim); font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+.stt-status[data-tone="bad"] { color:#ffb4a8; }
+.stt-tiles { display:grid; flex:1 1 auto; grid-template-columns:repeat(auto-fill, minmax(118px, 1fr)); grid-auto-rows:72px; align-content:start; gap:6px; min-height:0; padding:7px 8px 8px; overflow-y:auto; scrollbar-width:thin; }
+/* The tiles take the region's tile look through its inner classes (stl-tile-go, stl-bars, stl-tname, stl-tmeta) but not
+   its outer stl-tile, so anything that looks for your scenes' tiles finds only those. */
+.stt-tile { position:relative; min-width:0; }
+.stt-tile .stl-tmeta em { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* One view at a time: the templates, the positions, or the scenes you stored (the scenes bar above serves all three). */
+.stl-scenes:not(.stt-templates) .stt-tiles, .stl-scenes:not(.stt-templates) .stt-fams, .stl-scenes:not(.stt-templates) [data-stt-act="release"] { display:none; }
+.stl-scenes.stt-templates > .stl-tiles { display:none; }
+.stl-scenes.stt-positions .stt-fams, .stl-scenes.stt-positions [data-stt-act="release"], .stl-scenes:not(.stt-positions) [data-stt-act="release-position"] { display:none; }
+/* A position's tile: the stage from above, the moving heads and where each points. */
+.stt-plan { display:block; flex:1 1 auto; min-height:0; }
+.stt-plan svg { display:block; width:100%; height:100%; }
+.lt-plan .lt-deck { fill:color-mix(in srgb,var(--txt-hi) 5%,transparent); stroke:color-mix(in srgb,var(--txt-dim) 55%,transparent); stroke-width:.6; }
+.lt-plan .lt-beam { stroke:var(--color-accent); stroke-width:1; stroke-linecap:round; opacity:.92; }
+.lt-plan .lt-beam.up { stroke-dasharray:2 1.6; }
+.lt-plan .lt-pool { fill:var(--color-accent); }
+.lt-plan .lt-light { fill:var(--txt-hi); }

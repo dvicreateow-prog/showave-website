@@ -1,0 +1,42 @@
+/* SHOWAVE Sign - Outputs › Screens (signing-screens-2026-11-17). The card reuses the Outputs card styles (.sg-lv-out);
+   this sheet adds only the map, the rows and their keys. Colours come from the system theme tokens. */
+:is(#signingRoot,.sg-root) .sg-scr-well {
+  display:flex; justify-content:center; padding:1px; box-sizing:border-box; border:1px solid var(--monitor-edge,#0d0d0d); border-radius:4px;
+  background:var(--content-black,#000); overflow:hidden;
+}
+:is(#signingRoot,.sg-root) .sg-scr-well[hidden] { display:none; }
+:is(#signingRoot,.sg-root) .sg-scr-map { display:block; max-width:100%; image-rendering:auto; }
+:is(#signingRoot,.sg-root) .sg-scr-note { margin:0; color:var(--n500); font-size:10px; line-height:1.4; font-variant-numeric:tabular-nums; }
+:is(#signingRoot,.sg-root) .sg-scr-note[data-warn="true"] { color:var(--amber); }
+:is(#signingRoot,.sg-root) .sg-scr-list { display:flex; flex-direction:column; gap:4px; }
+:is(#signingRoot,.sg-root) .sg-scr-list:empty { display:none; }
+:is(#signingRoot,.sg-root) .sg-scr-row {
+  display:flex; flex-direction:column; gap:4px; padding:5px 6px 6px; box-sizing:border-box; border:1px solid var(--line); border-radius:4px;
+  background:var(--inset);
+}
+:is(#signingRoot,.sg-root) .sg-scr-row[data-state="full"] { border-color:color-mix(in srgb,var(--green,#3ecf6e) 45%,var(--line)); }
+:is(#signingRoot,.sg-root) .sg-scr-row[data-state="open"] { border-color:color-mix(in srgb,var(--amber) 50%,var(--line)); }
+:is(#signingRoot,.sg-root) .sg-scr-line { display:flex; align-items:center; gap:5px; min-width:0; }
+:is(#signingRoot,.sg-root) .sg-scr-n {
+  flex:0 0 16px; width:16px; height:16px; display:grid; place-items:center; border-radius:3px;
+  background:color-mix(in srgb,var(--color-accent) 22%,var(--head)); color:var(--n100); font-size:10px; font-weight:700; font-variant-numeric:tabular-nums;
+}
+:is(#signingRoot,.sg-root) .sg-scr-name { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--n100); font-size:11.5px; font-weight:600; }
+:is(#signingRoot,.sg-root) .sg-scr-snd {
+  flex:0 0 auto; padding:0 4px; border-radius:3px; background:color-mix(in srgb,var(--color-accent) 16%,var(--head)); color:var(--n300);
+  font-size:9px; font-weight:700; letter-spacing:.03em; text-transform:uppercase; line-height:14px;
+}
+:is(#signingRoot,.sg-root) .sg-scr-snd[hidden] { display:none; }
+:is(#signingRoot,.sg-root) .sg-scr-size { flex:0 0 auto; color:var(--n500); font-size:10px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+:is(#signingRoot,.sg-root) .sg-scr-dot { flex:0 0 6px; width:6px; height:6px; border-radius:50%; background:var(--n700); }
+:is(#signingRoot,.sg-root) .sg-scr-row[data-state="full"] .sg-scr-dot { background:var(--green,#3ecf6e); box-shadow:0 0 6px color-mix(in srgb,var(--green,#3ecf6e) 70%,transparent); }
+:is(#signingRoot,.sg-root) .sg-scr-row[data-state="open"] .sg-scr-dot { background:var(--amber); box-shadow:0 0 6px color-mix(in srgb,var(--amber) 70%,transparent); }
+:is(#signingRoot,.sg-root) .sg-scr-row .btn { height:22px; }
+:is(#signingRoot,.sg-root) .sg-scr-row .btn.sq { flex:0 0 22px; width:22px; padding:0; }
+:is(#signingRoot,.sg-root) .sg-scr-row .btn .sg-icon { width:13px; height:13px; }
+:is(#signingRoot,.sg-root) .sg-scr-shows.btn { flex:1 1 auto; min-width:0; justify-content:flex-start; gap:5px; padding:0 6px 0 7px; background:var(--head); }
+:is(#signingRoot,.sg-root) .sg-scr-shows .sg-btn-label { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
+:is(#signingRoot,.sg-root) .sg-scr-shows.is-warn .sg-btn-label { color:var(--amber); }
+:is(#signingRoot,.sg-root) .sg-scr-pick.is-set { border-color:color-mix(in srgb,var(--color-accent) 55%,var(--line2)); color:var(--a200,var(--color-accent)); }
+:is(#signingRoot,.sg-root) .sg-scr-pick.is-missing { border-color:color-mix(in srgb,var(--amber) 55%,var(--line2)); color:var(--amber); }
+:is(#signingRoot,.sg-root) .sg-scr-go.btn { flex:0 0 auto; min-width:58px; justify-content:center; }

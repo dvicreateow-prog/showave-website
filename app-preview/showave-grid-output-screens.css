@@ -1,0 +1,83 @@
+/* SHOWAVE Grid Tool: Output Screens (2026-11-17). Walls grouped as one Screen with Slices: the grouping bar and the Screen
+   rows in Screens & Cabinets, and the Screen frames on the Pixel map and Stage canvases. Every colour comes from the
+   SHOWAVE theme tokens (panel, line, text, accent, red) and from each wall's own colour; there is no palette here. */
+
+/* ---- the grouping bar ---- */
+body.showave-grid .gout-bar { display:flex; flex-wrap:wrap; gap:4px; margin:6px 0 4px; }
+body.showave-grid .gout-bar .button { flex:1 1 0; min-width:0; min-height:24px; padding:3px 6px; font-size:10.5px; white-space:nowrap; }
+body.showave-grid .gout-bar #gridOutGroup { flex:1 1 100%; }
+body.showave-grid .gout-bar #gridOutGroup:not(:disabled) { border-color:color-mix(in srgb,var(--color-accent) 60%,transparent); background:color-mix(in srgb,var(--color-accent) 22%,var(--head)); color:var(--txt-hi); }
+body.showave-grid .gout-status { min-height:14px; margin:0 0 6px; font-size:10.5px; line-height:1.4; color:var(--txt-dim); }
+body.showave-grid .gout-status:empty { min-height:0; margin:0; }
+body.showave-grid .gout-status.gout-bad { color:var(--red); }
+/* Add to (the ticked screens join a Display) and Clear, right under the list (2026-11-17). */
+body.showave-grid #gridOutAddBar { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px; align-items:center; margin:6px 0 4px; }
+body.showave-grid #gridOutAddBar .button { min-height:26px; padding:3px 8px; font-size:10.5px; white-space:nowrap; }
+body.showave-grid #gridOutAddBar select { width:100%; min-width:0; min-height:26px; font-size:10.5px; }
+body.showave-grid #gridOutAddBar .gout-addbar-status { grid-column:1/-1; margin:0; }
+/* The bottom row: Add DJ Box, Add screen (green), Add display (red, as the user asked), each with its plus. */
+body.showave-grid #leftCol #mixedConfigPanel #gridAddDjBox, body.showave-grid #leftCol #mixedConfigPanel #gridOutAddDisplay { display:inline-flex; align-items:center; justify-content:center; gap:5px; width:auto; min-height:24px; margin:0; white-space:nowrap; }
+body.showave-grid #leftCol #mixedConfigPanel > .button-grid.button-grid > #gridOutAddDisplay.button { background:#c42b2b !important; border-color:#e04848 !important; color:#ffffff !important; font-weight:650; }
+body.showave-grid #leftCol #mixedConfigPanel > .button-grid.button-grid > #gridOutAddDisplay.button:hover:not(:disabled), body.showave-grid #leftCol #mixedConfigPanel > .button-grid.button-grid > #gridOutAddDisplay.button:focus-visible { background:#d93a3a !important; border-color:#ff7070 !important; color:#ffffff !important; }
+/* Arrange in Mapper sits with Ungroup, Undo and Redo, a little wider so its words fit. */
+body.showave-grid .gout-bar #gridArrangeMapper { flex:1.7 1 0; }
+/* Add DJ Box: the seal's gold (#dc9a10) with near-black words, which read on gold where white would not. */
+body.showave-grid #leftCol #mixedConfigPanel > .button-grid.button-grid > #gridAddDjBox.button { background:#dc9a10 !important; border-color:#f0b232 !important; color:#141414 !important; font-weight:650; }
+body.showave-grid #leftCol #mixedConfigPanel > .button-grid.button-grid > #gridAddDjBox.button:hover:not(:disabled), body.showave-grid #leftCol #mixedConfigPanel > .button-grid.button-grid > #gridAddDjBox.button:focus-visible { background:#eaab22 !important; border-color:#ffd166 !important; color:#141414 !important; }
+
+/* ---- a Screen row: one output, above its Slices ---- */
+/* The list is a column so that the walls show under their Screen whatever their order in the layout (rows keep their place in
+   the page; only the order on show changes). */
+body.showave-grid #leftCol #mixedZoneEditor.mixed-zone-editor { display:flex; flex-direction:column; gap:0; }
+body.showave-grid #leftCol #mixedZoneEditor.mixed-zone-editor > * { flex:none; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-screen {
+  min-width:0; padding:5px 6px 6px; border:1px solid var(--line2,var(--line)); border-left:3px solid var(--gout-colour,var(--color-accent));
+  border-radius:var(--radius-sm,3px); background:color-mix(in srgb,var(--gout-colour,var(--color-accent)) 11%,var(--panel)); color:var(--txt);
+  font-size:10.5px; line-height:1.35;
+}
+body.showave-grid #leftCol #mixedZoneEditor .gout-top { display:flex; align-items:center; gap:5px; min-width:0; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-fold { flex:none; width:18px; height:18px; padding:0; border:0; border-radius:3px; background:transparent; color:var(--txt-dim); font-size:11px; line-height:1; cursor:pointer; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-fold[aria-expanded="false"] span { display:inline-block; transform:rotate(-90deg); }
+body.showave-grid #leftCol #mixedZoneEditor .gout-fold:hover,
+body.showave-grid #leftCol #mixedZoneEditor .gout-fold:focus-visible { color:var(--txt-hi); outline:1px solid var(--color-accent); outline-offset:0; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-dot { flex:none; width:8px; height:8px; border-radius:50%; background:var(--gout-colour,var(--color-accent)); }
+body.showave-grid #leftCol #mixedZoneEditor .gout-no { flex:none; min-width:16px; height:16px; padding:0 4px; border-radius:8px; background:var(--gout-colour,var(--color-accent)); color:var(--panel); font-size:10px; font-weight:700; line-height:16px; text-align:center; font-variant-numeric:tabular-nums; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-title { flex:none; font-size:11px; font-weight:700; color:var(--txt-hi); white-space:nowrap; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-name { flex:1 1 60px; min-width:0; height:20px; padding:1px 5px; font-weight:700; border:1px solid var(--line2,var(--line)); border-radius:3px; background:var(--inset); color:var(--txt-hi); font:inherit; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-fixed { flex:1 1 40px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--txt); }
+body.showave-grid #leftCol #mixedZoneEditor .gout-count { flex:none; color:var(--txt-dim); white-space:nowrap; font-variant-numeric:tabular-nums; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-act { flex:none; min-height:20px; padding:1px 7px; border:1px solid var(--line2,var(--line)); border-radius:3px; background:var(--head); color:var(--txt); font:inherit; cursor:pointer; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-act:hover,
+body.showave-grid #leftCol #mixedZoneEditor .gout-act:focus-visible { border-color:var(--color-accent); color:var(--txt-hi); outline:0; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-size { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; margin-top:5px; color:var(--txt-dim); }
+body.showave-grid #leftCol #mixedZoneEditor .gout-size label { display:flex; align-items:center; gap:5px; min-width:0; flex:1 1 auto; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-size select { flex:1 1 90px; min-width:0; height:20px; padding:0 4px; border:1px solid var(--line2,var(--line)); border-radius:3px; background:var(--inset); color:var(--txt-hi); font:inherit; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-custom { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-custom[hidden] { display:none !important; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-custom input { width:58px; height:20px; padding:0 4px; border:1px solid var(--line2,var(--line)); border-radius:3px; background:var(--inset); color:var(--txt-hi); font:inherit; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-cap { margin:5px 0 0; color:var(--txt); }
+body.showave-grid #leftCol #mixedZoneEditor .gout-cap.gout-bad { color:var(--red); font-weight:600; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-why-screen { margin:3px 0 0; color:var(--txt-dim); }
+body.showave-grid #leftCol #mixedZoneEditor .gout-screen.gout-drop,
+body.showave-grid #leftCol #mixedZoneEditor .mixed-screen-card.gout-drop { outline:2px dashed var(--color-accent); outline-offset:-1px; }
+
+/* ---- a Slice row: a wall under its Screen ---- */
+body.showave-grid #leftCol #mixedZoneEditor .mixed-screen-card[data-gout-screen] { margin-left:10px; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-screen { margin-top:6px; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-screen:first-child { margin-top:0; }
+body.showave-grid #leftCol #mixedZoneEditor .mixed-screen-card.gout-folded { display:none; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-pick { flex:none; width:14px; height:14px; margin:0; accent-color:var(--screen-colour,var(--color-accent)); cursor:pointer; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-num { flex:none; min-width:20px; color:var(--txt-hi); font-size:10.5px; font-weight:700; font-variant-numeric:tabular-nums; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-why { padding:6px 8px 2px; color:var(--txt-dim); font-size:10.5px; line-height:1.4; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-why p { margin:0 0 5px; }
+body.showave-grid #leftCol #mixedZoneEditor .gout-why label { display:flex; align-items:center; gap:6px; color:var(--txt); }
+body.showave-grid #leftCol #mixedZoneEditor .gout-why select { flex:1 1 auto; min-width:0; height:22px; padding:0 4px; border:1px solid var(--line2,var(--line)); border-radius:3px; background:var(--inset); color:var(--txt-hi); font:inherit; }
+
+/* ---- canvas: a labelled frame round each Screen's Slices, in the Screen's colour (its first wall's) ---- */
+body.showave-grid .gs-svg .gout-frames { pointer-events:none; }
+body.showave-grid .gs-svg .gout-box { fill:color-mix(in srgb,var(--gout-colour,var(--color-accent)) 10%,transparent); stroke:var(--gout-colour,var(--color-accent)); stroke-width:1.5px; stroke-dasharray:7 4; vector-effect:non-scaling-stroke; }
+body.showave-grid .gs-svg .gout-raster { fill:none; stroke:var(--gs-text-dim); stroke-width:1px; stroke-dasharray:2 4; vector-effect:non-scaling-stroke; }
+body.showave-grid .gs-svg .gout-frame.gout-bad .gout-raster { stroke:var(--gs-bad); }
+body.showave-grid .gs-svg .gout-label { fill:var(--gs-text); font-weight:600; }
+body.showave-grid .gs-svg .gout-frame.gout-bad .gout-label { fill:var(--gs-bad); }
+body.showave-grid .gs-svg g.gs-mv.gout-picked .gs-edge { stroke:var(--gs-focus); stroke-width:2.5px; stroke-dasharray:6 3; }

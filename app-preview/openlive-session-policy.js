@@ -332,6 +332,10 @@
     if (!storage) throw new Error('Browser storage is unavailable.');
     return storage;
   }
+  // Interface design (2026-11-12). The saved record keeps a design only when it is one of these and not
+  // SHOWAVE Studio, so a Studio record keeps the five keys it always had. A missing or unknown design reads
+  // as Studio and never invalidates the rest of the record.
+  const APPEARANCE_DESIGNS = ['studio', 'tessera', 'cinder', 'burnish', 'lattice', 'charter', 'atelier', 'gallery', 'conduit'];
   function appearanceRecord(value) {
     // Both shipped versions use the same approved key. Read the older state
     // envelope without migrating any unrelated storage or saving implicitly.
@@ -361,10 +365,12 @@
       || !Number.isInteger(typography.scale) || typography.scale < 75 || typography.scale > 150
       || !['default','400','500','600','700'].includes(typography.weight) || typeof typography.italic !== 'boolean')
       throw new Error('Choose a valid interface font, scale and style before saving.');
-    return { version: 1, theme: value.theme, mode: value.mode, custom,
+    const record = { version: 1, theme: value.theme, mode: value.mode, custom,
       typography: { family: typography.family, scale: typography.scale, weight: typography.weight, italic: typography.italic } };
+    if (value.design !== 'studio' && APPEARANCE_DESIGNS.includes(value.design)) record.design = value.design;
+    return record;
   }
-  function readSavedAppearance() {
+  function readBrowserAppearance() {
     try {
       const raw = appearanceStorage().getItem(APPEARANCE_KEY);
       if (raw && (typeof raw !== 'string' || raw.length > 4096)) return null;
@@ -379,10 +385,153 @@
     return record;
   }
 
+  /* Your appearance default on this PC (2026-11-10). Preferences > Appearance "Set as my default"
+   * keeps one record for this Windows user through the local helper (/api/appearance/default,
+   * %LOCALAPPDATA%\SHOWAVE\Appearance\default.json), because the desktop app's browser storage is
+   * discarded on every restart; the desktop app and the browser app on this PC share it. While
+   * <head> is parsing, operator pages write a same-origin <script> for /api/appearance/default.js
+   * right after this one, so the record is known before openlive-appearance.js paints the first
+   * frame. readSavedAppearance() prefers that PC record, then the record this browser saved before
+   * the PC store existed, then nothing (the SHOWAVE default). Once a default was set or restored on
+   * this PC, a browser-only record is ignored. Output and participant pages never ask. The native
+   * localStorage accessor is captured here, before the memory facade replaces it, and invoked only
+   * for the approved appearance key. */
+  const APPEARANCE_DEFAULT_ROUTE = '/api/appearance/default';
+  const APPEARANCE_DEFAULT_GLOBAL = '__SHOWAVE_APPEARANCE_DEFAULT__';
+  const APPEARANCE_DEFAULT_CHANNEL = 'openlive-appearance-v2';
+  const APPEARANCE_SAVED_EVENT = 'openlive:appearancesaved';
+  const APPEARANCE_FREE_PAGES = ['openlive-output.html', 'openlive-programme-output.html', 'openlive-relay.html',
+    'guest.html', 'workspace-window.html'];
+  const APPEARANCE_PC_STATES = ['saved', 'cleared', 'unused', 'unreadable'];
+  let pcAppearance = null, pcAppearanceRequested = false, pcAppearanceChannel = null, pcNativeDescriptor = null;
+  for (let owner = global; owner && !pcNativeDescriptor; owner = Object.getPrototypeOf(owner))
+    pcNativeDescriptor = Object.getOwnPropertyDescriptor(owner, 'localStorage') || null;
+  (function requestPcAppearanceDefault() {
+    try {
+      const doc = global.document, script = doc && doc.currentScript;
+      const page = (global.location && global.location.pathname || '').split('/').pop().toLowerCase();
+      if (!script || !script.src || script.async || script.defer || doc.readyState !== 'loading' ||
+          typeof doc.write !== 'function' || script.hasAttribute('data-openlive-participant') ||
+          !/^https?:$/.test(global.location.protocol) || APPEARANCE_FREE_PAGES.includes(page)) return;
+      doc.write('<script src="' + APPEARANCE_DEFAULT_ROUTE + '.js"><\/script>');
+      pcAppearanceRequested = true;
+    } catch (_) { /* This browser's record and the SHOWAVE default remain available. */ }
+  })();
+  function pcAppearanceState() {
+    if (pcAppearance) return pcAppearance;
+    const value = pcAppearanceRequested ? global[APPEARANCE_DEFAULT_GLOBAL] : null;
+    if (!value || typeof value !== 'object' || value.source !== 'pc')
+      return { state: pcAppearanceRequested ? 'unavailable' : 'not-requested', record: null };
+    let state = APPEARANCE_PC_STATES.includes(value.state) ? value.state : 'unreadable', record = null;
+    if (state === 'saved') try { record = appearanceRecord(value.record); } catch (_) { state = 'unreadable'; }
+    pcAppearance = Object.freeze({ state, record });
+    return pcAppearance;
+  }
+  function adoptPcAppearance(state, record) {
+    try {
+      if (state === 'saved') pcAppearance = Object.freeze({ state, record: appearanceRecord(record) });
+      else if (state === 'cleared') pcAppearance = Object.freeze({ state, record: null });
+    } catch (_) { /* An invalid announcement never replaces a known default. */ }
+  }
+  function readSavedAppearance() {
+    const pc = pcAppearanceState();
+    if (pc.state === 'saved') return appearanceRecord(pc.record);
+    if (pc.state === 'cleared') return null;
+    return readBrowserAppearance();
+  }
+  function pcNativeStorage() {
+    const storage = pcNativeDescriptor && (pcNativeDescriptor.get
+      ? pcNativeDescriptor.get.call(global) : pcNativeDescriptor.value);
+    if (!storage || typeof storage.removeItem !== 'function') throw new Error('Browser storage is unavailable.');
+    return storage;
+  }
+  if (pcAppearanceRequested) {
+    // Created before openlive-appearance.js opens its own channel, so a peer window's announcement
+    // reaches this record first and the appearance service then reports the new saved state.
+    try {
+      pcAppearanceChannel = new global.BroadcastChannel(APPEARANCE_DEFAULT_CHANNEL);
+      pcAppearanceChannel.addEventListener('message', event => {
+        const data = event && event.data, pc = data && data.type === APPEARANCE_SAVED_EVENT && data.showaveDefault;
+        if (pc && typeof pc === 'object') adoptPcAppearance(pc.state, pc.record);
+      });
+    } catch (_) { pcAppearanceChannel = null; }
+    try {
+      global.addEventListener('storage', event => {
+        // Native storage events only; the session memory store dispatches plain Events.
+        if (!event || event.key !== APPEARANCE_KEY || !global.StorageEvent || !(event instanceof global.StorageEvent)) return;
+        if (event.newValue == null) adoptPcAppearance('cleared', null);
+        else try { adoptPcAppearance('saved', JSON.parse(event.newValue)); } catch (_) { /* ignored */ }
+      });
+    } catch (_) { /* The channel above still carries announcements. */ }
+  }
+  function announcePcAppearance() {
+    const pc = pcAppearanceState(), message = { type: APPEARANCE_SAVED_EVENT,
+      showaveDefault: { state: pc.state, record: pc.record ? appearanceRecord(pc.record) : null } };
+    try {
+      if (pcAppearanceChannel) pcAppearanceChannel.postMessage(message);
+      else if (typeof global.BroadcastChannel === 'function') {
+        const channel = new global.BroadcastChannel(APPEARANCE_DEFAULT_CHANNEL);
+        channel.postMessage(message); channel.close();
+      }
+    } catch (_) { /* Other windows still read the PC record when they next open. */ }
+  }
+  async function pcAppearanceFetch(init) {
+    let response, body = {};
+    try {
+      response = await global.fetch(APPEARANCE_DEFAULT_ROUTE, Object.assign({ cache: 'no-store', credentials: 'same-origin' }, init));
+    } catch (_) { throw new Error('The SHOWAVE helper on this PC could not be reached.'); }
+    try { body = await response.json(); } catch (_) { body = {}; }
+    if (!response.ok) throw new Error(body && typeof body.error === 'string' && body.error
+      ? body.error : 'The SHOWAVE helper answered HTTP ' + response.status + '.');
+    return body || {};
+  }
+  async function pcAppearanceWrite(method, record) {
+    if (typeof global.fetch !== 'function' || !/^https?:$/.test(global.location && global.location.protocol || ''))
+      throw new Error('Your default can be saved only from SHOWAVE on this PC.');
+    const offer = await pcAppearanceFetch({ method: 'GET' });
+    if (typeof offer.token !== 'string' || !offer.token)
+      throw new Error('The SHOWAVE helper did not offer a save token. Reopen Preferences.');
+    const headers = { 'X-SHOWAVE-Appearance-Token': offer.token };
+    if (record) headers['Content-Type'] = 'application/json';
+    return pcAppearanceFetch(record ? { method, headers, body: JSON.stringify(record) } : { method, headers });
+  }
+  const appearanceDefault = Object.freeze({
+    route: APPEARANCE_DEFAULT_ROUTE,
+    // pc: saved | cleared | unused | unreadable | unavailable | not-requested. source: where the record
+    // readSavedAppearance() returns comes from ('pc' or 'browser'), or null for the SHOWAVE default.
+    status() {
+      const pc = pcAppearanceState();
+      const source = pc.state === 'saved' ? 'pc' : pc.state !== 'cleared' && readBrowserAppearance() ? 'browser' : null;
+      return Object.freeze({ pc: pc.state, source });
+    },
+    // Validates, writes this browser's record as before, then saves it on this PC. Resolves only after
+    // the helper confirms the write; rejects with the reason otherwise.
+    async save(value) {
+      const record = appearanceRecord(value);
+      let browserCopy = true;
+      try { saveAppearance(record); } catch (_) { browserCopy = false; }
+      try {
+        const body = await pcAppearanceWrite('POST', record);
+        pcAppearance = Object.freeze({ state: 'saved', record: appearanceRecord(body.record) });
+      } catch (error) { error.browserCopy = browserCopy; throw error; }
+      announcePcAppearance();
+      return Object.freeze({ ok: true, record: appearanceRecord(pcAppearance.record), browserCopy });
+    },
+    // Removes the default from this PC and this browser's record. The caller applies the SHOWAVE look.
+    async clear() {
+      const browserCopy = !!readBrowserAppearance();
+      const body = await pcAppearanceWrite('DELETE', null);
+      pcAppearance = Object.freeze({ state: 'cleared', record: null });
+      let browserCopyRemoved = true;
+      try { pcNativeStorage().removeItem(APPEARANCE_KEY); } catch (_) { browserCopyRemoved = !browserCopy; }
+      announcePcAppearance();
+      return Object.freeze({ ok: true, removed: body.removed === true || browserCopy, browserCopyRemoved });
+    }
+  });
   function legacySnapshot(record, source = {}) {
     const typography = Object.freeze(Object.assign({}, record.typography));
     const custom = Object.freeze({dark:Object.freeze(Object.assign({},record.custom.dark)),light:Object.freeze(Object.assign({},record.custom.light))});
-    return Object.freeze({version:2,theme:record.theme,mode:record.mode,custom,typography,fontScale:typography.scale,
+    return Object.freeze({version:2,theme:record.theme,mode:record.mode,design:record.design||'studio',custom,typography,fontScale:typography.scale,
       updatedAt:Number.isSafeInteger(source.updatedAt)&&source.updatedAt>=0?source.updatedAt:0,
       revision:typeof source.revision==='string'&&/^[a-z0-9:._-]{1,160}$/i.test(source.revision)?source.revision:'default'});
   }
@@ -540,15 +689,23 @@
 
   function assertCanWrite(action) {
     const message = (action || 'Saving') + ' is disabled for show files and recordings in this session. Appearance can be saved in Preferences.';
-    if (global.document && global.document.body) {
+    // The notice is best effort: a host whose DOM cannot build it still gets the NotAllowedError below.
+    if (global.document && global.document.body) try {
       if (!blockedNotice) {
-        blockedNotice = global.document.createElement('div');
-        blockedNotice.setAttribute('role', 'alert');
-        blockedNotice.style.cssText = 'position:fixed;bottom:16px;left:16px;right:16px;z-index:2147483647;padding:12px 16px;background:#20252b;color:#fff;border:1px solid #708090;font:14px system-ui;pointer-events:none';
-        global.document.body.appendChild(blockedNotice);
+        const notice = global.document.createElement('div'), text = global.document.createElement('span'), dismiss = global.document.createElement('button');
+        notice.setAttribute('role', 'alert');
+        notice.style.cssText = 'position:fixed;bottom:16px;left:16px;right:16px;z-index:2147483647;display:flex;align-items:center;gap:12px;padding:12px 16px;background:#20252b;color:#fff;border:1px solid #708090;font:14px system-ui;pointer-events:none';
+        text.style.flex = '1';
+        // Only the button takes pointer input, so the notice never blocks the page beneath it.
+        dismiss.type = 'button'; dismiss.textContent = 'Dismiss'; dismiss.setAttribute('aria-label', 'Dismiss this notice');
+        dismiss.style.cssText = 'flex:none;pointer-events:auto;padding:4px 10px;background:transparent;color:#fff;border:1px solid #708090;border-radius:3px;font:inherit;cursor:pointer';
+        dismiss.addEventListener('click', () => { notice.remove(); if (blockedNotice === notice) blockedNotice = null; });
+        notice.append(text, dismiss);
+        global.document.body.appendChild(notice);
+        blockedNotice = notice;
       }
-      blockedNotice.textContent = message;
-    }
+      blockedNotice.firstChild.textContent = message;
+    } catch (_) { /* The error below still reports the blocked action. */ }
     const error = new Error(message);
     error.name = 'NotAllowedError'; error.code = 'OPENLIVE_SESSION_ONLY';
     throw error;
@@ -696,10 +853,47 @@
     }, 100);
     post({ kind: 'hello', from: clientId });
   }
+  // Explicit Grid Tool exports: bounded artifacts, triggered by the user.
+  // A slow export reserves its click: the Grid click handler calls begin(kind) while the click's
+  // activation is live, and download() accepts that one-shot ticket for GRID_EXPORT_TICKET_MS.
+  // Chrome 155, Edge 155 and Electron 44 start a single blob download after activation has
+  // expired (measured 2026-10-20), so only this click rule needed the reservation.
+  const GRID_EXPORT_TICKET_MS = 120000, gridExportTickets = new WeakMap();
+  // The same click rule as requireProjectGesture.
+  function gridExportClick() {
+    return !(global.navigator && global.navigator.userActivation && global.navigator.userActivation.isActive !== true && !initiatingSharedGesture());
+  }
+  const gridFiles = Object.freeze({begin(kind) {
+    if (!global.location.pathname.endsWith('/grid-tool.html') || !['png','svg','zip','library','template'].includes(kind) || !gridExportClick()) return null;
+    const ticket = Object.freeze({kind});
+    // The window that was clicked is kept, so the late download starts where the click was.
+    gridExportTickets.set(ticket, {kind, at:global.performance.now(), realm:fileRealm()});
+    return ticket;
+  }, async download(kind,name,blob,ticket=null) {
+    if (!global.location.pathname.endsWith('/grid-tool.html')) throw new Error('Grid exports require Grid Tool.');
+    const reserved = ticket ? gridExportTickets.get(ticket) : null;
+    if (ticket) gridExportTickets.delete(ticket);
+    if (reserved && reserved.kind !== kind) throw new Error('This export was reserved for another file type. Click the export again.');
+    const late = !!reserved && global.performance.now() - reserved.at > GRID_EXPORT_TICKET_MS;
+    if ((!reserved || late) && !gridExportClick())
+      throw new Error(late ? 'SHOWAVE stopped this download because the export took more than 2 minutes to prepare after your click. Use a lower Export Scale, or export the PNG files separately.'
+        : 'SHOWAVE stopped this download because no recent click on an export started it. Click the export again.');
+    const suffix={png:'.png',svg:'.svg',zip:'.zip',library:'.json',template:'.csv'}[kind];
+    if(!suffix || typeof name!=='string' || !name.endsWith(suffix) || name.length>180 || /[\\/\x00-\x1f<>:\"|?*]/.test(name)) throw new Error('Invalid grid export filename.');
+    // A CAD ZIP holds three PNG renders plus text schedules.
+    if(!blob || blob.size<1 || blob.size>({png:256*1024*1024,svg:64*1024*1024,zip:800*1024*1024}[kind]||2000000)) throw new Error('Grid export exceeds file limit.');
+    if(kind==='svg' && !/^\s*(<\?xml[^>]*\?>\s*)?<svg[\s>]/.test(await blob.slice(0,512).text())) throw new Error('Invalid SVG export.');
+    if(kind==='zip') {const head=new Uint8Array(await blob.slice(0,4).arrayBuffer());if(![80,75,3,4].every((v,i)=>head[i]===v)) throw new Error('Invalid ZIP header.');}
+    if(kind==='png') {const head=new Uint8Array(await blob.slice(0,8).arrayBuffer());if(![137,80,78,71,13,10,26,10].every((v,i)=>head[i]===v)) throw new Error('Invalid PNG header.');}
+    if(kind==='library') {const record=JSON.parse(await blob.text());if(record.schema!=='showave-cabinet-library.v1'||!Array.isArray(record.cabinets))throw new Error('Invalid cabinet library.');}
+    if(kind==='template' && !(await blob.text()).startsWith('manufacturer,model,'))throw new Error('Invalid cabinet library template.');
+    downloadChaserBlob(blob,name,reserved && !late ? reserved.realm : fileRealm());
+    return {name,downloaded:true};
+  }});
   const policy = Object.freeze({
     sessionOnly: true, persistentStorage: false, persistentExceptions: Object.freeze(chaserPage ? ['appearance','chaser-recovery'] : ['appearance']),
-    appearanceStorageKey: APPEARANCE_KEY, readSavedAppearance, saveAppearance, appearanceStore,
-    clientId, assertCanWrite, ready, projectFiles, chaserFiles, chaserRecoveryStore, sharedViewGestures,
+    appearanceStorageKey: APPEARANCE_KEY, readSavedAppearance, saveAppearance, appearanceDefault, appearanceStore,
+    clientId, assertCanWrite, ready, projectFiles, chaserFiles, gridFiles, chaserRecoveryStore, sharedViewGestures,
     get hydrating() { return awaitingSnapshot; },
     shared(name, factory) {
       const key = String(name);
@@ -767,4 +961,86 @@
     if (channel) { channel.close(); channel = null; }
   });
   global.addEventListener('pageshow', event => { if (event.persisted) startPulse(); });
+})(window);
+
+/* SHOWAVE recents (showave-recents-2026-11-17): every workspace keeps its last five items in a store on this PC
+   (File › Open Recent, Home › Recent Files). This adds showave-recents.js to SHOWAVE's workspace pages and, before
+   the page's own scripts read it, puts back the Grid Tool layout or Map setup that Open Recent asked to reopen. */
+(function showaveRecentsLoader(global) {
+  'use strict';
+  const doc = global.document;
+  if (!doc || global.__showaveRecentsLoader) return;
+  const page = (global.location.pathname.split('/').pop() || 'index.html').toLowerCase();
+  if (!/^(index|broadcast|timeline|wire|advanced-output|stage|book-studio|alley|signing|chaser|grid-tool)\.html$/.test(page)) return;
+  global.__showaveRecentsLoader = true;
+  const KEY = 'showave.recents.restore.v1';
+  if (!/(?:^|[?&])embed(?:=|&|$)/.test(global.location.search.slice(1))) {
+    try {
+      const raw = global.localStorage.getItem(KEY), item = raw ? JSON.parse(raw) : null;
+      const fresh = !!item && Date.now() - Number(item.at) < 120000;
+      if (fresh && item.page === page && Array.isArray(item.set)) {
+        global.localStorage.removeItem(KEY);
+        let key = null;
+        item.set.forEach(pair => {
+          if (!Array.isArray(pair) || typeof pair[0] !== 'string' || !/^(showave|openlive)[\w.-]*$/.test(pair[0])) return;
+          if (typeof pair[1] === 'string') global.localStorage.setItem(pair[0], pair[1]);
+          else global.localStorage.removeItem(pair[0]);
+          if (key === null) key = pair[0];
+        });
+        global.__showaveRecentsRestored = { key, title: String(item.title || ''), at: Date.now(),
+          after: item.after && typeof item.after === 'object' ? item.after : null };
+      } else if (item && !fresh) global.localStorage.removeItem(KEY);
+    } catch (_) {}
+  }
+  /* Start where you left off (showave-recents-broadcast-2026-11-17). SHOWAVE keeps window storage in memory only
+     while its windows are open (the policy above), so Broadcast, Grid Tool and Map get their work from the recents
+     store on this PC: the entry named in the address (?showave-recent=<id>, or "new" for a blank start, from File ›
+     Open Recent / New) or, when the page starts with its work gone (a restart), the most recent one. These are
+     synchronous requests to the local helper, made before the page's own scripts read storage; a value written while
+     a window starts never replaces work that another open SHOWAVE window already holds. */
+  try {
+    const params = new URLSearchParams(global.location.search), studio = params.get('studio') || '', asked = params.get('showave-recent') || '';
+    const ws = { 'broadcast.html': 'broadcast', 'grid-tool.html': 'grid', 'advanced-output.html': 'map' }[page] || '';
+    const bases = ['openlive.broadcast.stream-info.v1', 'openlive.broadcast.run-settings.v1', 'openlive.broadcast.v1', 'openlive.studio.v1',
+      'showave.studio.captions.programme.v1', 'showave.studio.commerce.programme.v1', 'showave.studio.theme.v1'];
+    const studioKeys = studio ? ['openlive.studio-draft.v1:' + studio].concat(bases.map(base => base + ':' + studio)) : bases;
+    const watch = ws === 'broadcast' ? ['openlive.studio.v1' + (studio ? ':' + studio : '')] : ws === 'grid' ? ['showave-grid-tool-v1']
+      : ws === 'map' ? ['openlive.ao.setup.v1'] : [];
+    const store = global.localStorage, embedded = /(?:^|[?&])embed(?:=|&|$)/.test(global.location.search.slice(1));
+    global.__showaveRecentsAbsent = watch.filter(key => store.getItem(key) === null);
+    if (ws && !embedded && !global.__showaveRecentsRestored && (asked || global.__showaveRecentsAbsent.length)) {
+      const get = url => { const request = new XMLHttpRequest(); request.open('GET', url, false); request.send(); return request.status === 200 ? request.responseText : null; };
+      const listed = asked === 'new' ? null : get('/api/recents');
+      const entries = listed ? (JSON.parse(listed).workspaces || {})[ws] || [] : [];
+      let entry = null, after = null;
+      const pairs = [];
+      if (asked === 'new') { after = { blank: true, select: '' }; watch.forEach(key => pairs.push([key, null])); }
+      else {
+        entry = asked ? entries.find(item => item && item.id === asked) || null
+          : entries.find(item => item && !item.missing && item.copy && (ws === 'broadcast' ? item.ref === (studio || 'main') : ws === 'grid' ? item.kind === 'grid-current' : true)) || null;
+        after = asked ? null : { auto: true };
+        const text = entry && entry.copy && (entry.kind !== 'grid-layout') ? get('/api/recents/copy/' + encodeURIComponent(entry.copy)) : null;
+        if (text !== null && ws === 'broadcast') {
+          const saved = JSON.parse(text), items = saved && saved.items || {};
+          studioKeys.forEach(key => { if (typeof items[key] === 'string') pairs.push([key, items[key]]); });
+        } else if (text !== null) {
+          pairs.push([watch[0], text], ['showave.recents.doc.' + ws, entry.ref]);
+          if (ws === 'grid') after = Object.assign({ select: '' }, after);
+        }
+      }
+      if (asked === 'new') pairs.push(['showave.recents.doc.' + ws, 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10)]);
+      pairs.forEach(pair => pair[1] === null ? store.removeItem(pair[0]) : store.setItem(pair[0], pair[1]));
+      if (pairs.length) global.__showaveRecentsRestored = { key: watch[0], title: entry ? entry.title : '', at: Date.now(), after, entry: entry ? entry.id : null };
+      else if (asked && asked !== 'new') global.__showaveRecentsReopenFailed = asked;
+    }
+    if (asked) {
+      params.delete('showave-recent');
+      const query = params.toString();
+      global.history.replaceState(global.history.state, '', global.location.pathname + (query ? '?' + query : '') + global.location.hash);
+    }
+  } catch (_) {}
+  const script = doc.createElement('script');
+  script.src = 'showave-recents.js?v=recents-2';
+  script.async = true;
+  (doc.head || doc.documentElement).appendChild(script);
 })(window);

@@ -1,13 +1,15 @@
 /* Compact, scene-owned creative tools. Dialog drafts never write to Programme. */
 window.OpenLiveCreativeToolbar=(()=>{
   'use strict';
-  function mount({root,studio,getSelection,enabled=()=>true,visible=()=>true,onChange,editArtwork,acquire,onSource}){
+  function mount({root,studio,getSelection,enabled=()=>true,visible=()=>true,onChange,editArtwork,acquire,onSource,context={}}){
     const doc=root.ownerDocument,buttons=new Map();let modal=null,busy=false,destroyed=false;
     const make=(tag,parent,text,cls)=>{const n=doc.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;parent.appendChild(n);return n;};
     const button=(parent,text,fn)=>{const n=make('button',parent,text);n.type='button';n.addEventListener('click',fn);return n;};
     const clone=value=>JSON.parse(JSON.stringify(value));
-    root.classList.add('bc-creative-toolbar');root.setAttribute('role','group');root.setAttribute('aria-label','Selected layer creative tools');
-    const identity=make('span',root,'Select a source or artwork layer','bc-creative-identity');
+    /* One colour per kind of job, so the colour of a tool tells what it is for. */
+    const GROUPS={Edit:'content',Tone:'content',Replace:'content',Stroke:'shape',Corners:'shape',Crop:'shape',Flip:'shape',Animate:'motion',Transparency:'motion',Position:'motion',Eraser:'cleanup','BG remover':'cleanup',Undo:'history',Redo:'history'};
+    root.classList.add('bc-creative-toolbar');root.setAttribute('role','group');root.setAttribute('aria-label','Selected '+(context.noun||'layer')+' creative tools');
+    const identity=make('span',root,(context.empty||'Select a source or artwork layer'),'bc-creative-identity');
     const tools=make('div',root,undefined,'bc-creative-actions');
     const status=make('span',root,'','bc-creative-status');status.setAttribute('role','status');
     function selection(){try{const s=getSelection();return s&&studio.creativeLayer(s.scene.id,s.key);}catch(_){return null;}}
@@ -22,36 +24,82 @@ window.OpenLiveCreativeToolbar=(()=>{
     function refresh(){
       const target=selection();root.hidden=!visible();
       if(modal&&(!current(modal.target)||target?.item!==modal.target.item))close();
-      identity.textContent=target?target.label:'Select a source or artwork layer';identity.title=identity.textContent;
-      const reason=!target?'Select a source or scene artwork layer.':!enabled()?'Return to scene Preview to edit.':target.locked?'Unlock this layer to edit.':target.audioOnly?'Audio-only sources have no picture.':'';
+      identity.textContent=target?target.label:(context.empty||'Select a source or artwork layer');identity.title=identity.textContent;
+      const reason=!target?(context.empty||'Select a source or scene artwork layer.'):!enabled()?(context.disabled||'Return to scene Preview to edit.'):target.locked?'Unlock this layer to edit.':target.audioOnly?'Audio-only sources have no picture.':'';
       const history=target&&(nativeHistory(target)?studio.svgPartsHistory(target.scene.id):studio.creativeHistory(target.scene.id));
       for(const [name,node] of buttons){
         node.hidden=name==='Tone'&&!target?.row.part;
         node.disabled=busy||!!reason||(name==='Edit'&&target?.row.part&&typeof editArtwork!=='function')||(name==='Undo'&&!history?.canUndo)||(name==='Redo'&&!history?.canRedo);
-        node.title=reason||(name==='Tone'?'Brightness, contrast and saturation · Preview only':name==='Edit'&&target?.row.part?'Customize artwork text, colours, image and transform · Preview only':name==='BG remover'?'Automatic subject cutouts are not configured.':name+' · Preview only');
+        const tip=reason||(name==='Tone'?'Brightness, contrast and saturation · Preview only':name==='Edit'&&target?.row.part?'Customize artwork text, colours, image and transform · Preview only':name==='BG remover'?(context.backgroundRemove?'Remove a solid colour background':'Automatic subject cutouts are not configured.'):name+' · '+(context.location||'Preview only'));
+        /* Every tip names its tool, because the tools can be pictures only. */
+        node.title=tip.startsWith(name)?tip:name+': '+tip;
       }
+      fit();
     }
-    async function history(redo){const target=selection();if(!target||busy)return;busy=true;refresh();try{const options={isCurrent:()=>current(target)};if(nativeHistory(target))await studio[redo?'redoSceneSvgParts':'undoSceneSvgParts'](target.scene.id,options);else await studio.stepCreativeHistory(target.scene.id,redo,options);status.textContent=redo?'Edit redone in Preview.':'Edit undone in Preview.';onChange?.();}catch(e){status.textContent=e.message;}finally{busy=false;refresh();}}
+    async function history(redo){const target=selection();if(!target||busy)return;busy=true;refresh();try{const options={isCurrent:()=>current(target)};if(nativeHistory(target))await studio[redo?'redoSceneSvgParts':'undoSceneSvgParts'](target.scene.id,options);else await studio.stepCreativeHistory(target.scene.id,redo,options);status.textContent=redo?'Edit redone.':'Edit undone.';onChange?.();}catch(e){status.textContent=e.message;}finally{busy=false;refresh();}}
     function open(name){
       const target=selection();if(!target||!current(target)||target.locked||target.audioOnly||busy)return;close();
       if(name==='Edit'&&target.row.part){openArtwork(target);return;}
-      const dialog=make('dialog',doc.body,undefined,'bc-creative-dialog');dialog.setAttribute('aria-label',name+' · '+target.label);
-      const head=make('header',dialog),title=make('strong',head,name);title.id='creativeToolTitle';dialog.setAttribute('aria-labelledby',title.id);
+      if(name==='Replace'&&context.replace){Promise.resolve().then(()=>context.replace(target)).catch(error=>{status.textContent=error.message;});return;}
+      if(name==='BG remover'&&context.backgroundRemove){try{context.backgroundRemove(target);}catch(error){status.textContent=error.message;}return;}
+      // Creative tool dialog (2026-11-10): a titled card with the tool icon and the layer name, a live preview of the
+      // draft on this layer alone, aligned label/control rows (slider + number + unit, colour swatch + hex + presets,
+      // segmented choices) and an accent Apply. The original inputs keep their aria-labels and stay what Apply reads.
+      const dialog=make('dialog',doc.body,undefined,'bc-creative-dialog');dialog.setAttribute('aria-label',name+' · '+target.label);dialog.dataset.tool=name;
+      const head=make('header',dialog,undefined,'bc-creative-head'),glyph=make('span',head,undefined,'bc-creative-head-icon');glyph.setAttribute('aria-hidden','true');
+      glyph.style.cssText='--creative-icon:url("assets/creative-icons/'+(name==='Tone'?'edit':name.toLowerCase().replace(/ /g,'-'))+'.svg")';
+      const heading=make('span',head,undefined,'bc-creative-heading'),title=make('strong',heading,name);title.id='creativeToolTitle';dialog.setAttribute('aria-labelledby',title.id);
+      const subtitle=make('span',heading,target.label,'bc-creative-subtitle');subtitle.title=target.label;
       button(head,'×',close).setAttribute('aria-label','Close creative tool');
-      make('p',dialog,target.label+' · Preview only. Cut/Fade sends changes to Programme.','bc-creative-note');
-      const form=make('form',dialog),fields=make('div',form,undefined,'bc-creative-fields');
+      make('p',dialog,context.note||'Preview only. Cut/Fade sends changes to Programme.','bc-creative-note bc-creative-scope');
+      const form=make('form',dialog),view=doc.defaultView;
+      const figure=['Edit','Tone','Stroke','Corners','Crop','Flip','Transparency'].includes(name)&&typeof studio.renderCreativeLayer==='function'?make('figure',form,undefined,'bc-creative-preview'):null;
+      const fields=make('div',form,undefined,'bc-creative-fields');
       const error=make('p',form,'','bc-creative-error');error.setAttribute('role','status');
-      const footer=make('footer',form);button(footer,'Cancel',close);const apply=make('button',footer,'Apply');apply.type='submit';
+      const footer=make('footer',form);button(footer,'Cancel',close).classList.add('bc-creative-secondary');const apply=make('button',footer,'Apply','bc-creative-primary');apply.type='submit';
       const session={dialog,target,abort:new AbortController(),opener:doc.activeElement};modal=session;
       let patch=()=>({}),perform=null;
+      function segmented(control,select,label,options){
+        select.hidden=true;select.tabIndex=-1;
+        const group=make('span',control,undefined,'bc-creative-segments');group.setAttribute('role','radiogroup');group.setAttribute('aria-label',label);
+        const items=options.map(([value,text])=>{const item=button(group,text,()=>pick(value,true));item.setAttribute('role','radio');item.dataset.value=value;return item;});
+        const sync=()=>items.forEach(item=>{const on=item.dataset.value===select.value;item.setAttribute('aria-checked',String(on));item.tabIndex=on?0:-1;});
+        function pick(value,focus){if(select.value!==value){select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));}sync();if(focus)items.find(item=>item.dataset.value===value)?.focus();}
+        group.addEventListener('keydown',event=>{const at=items.indexOf(doc.activeElement),step={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[event.key];
+          const next=step?(at+step+items.length)%items.length:event.key==='Home'?0:event.key==='End'?items.length-1:-1;if(at<0||next<0)return;event.preventDefault();pick(items[next].dataset.value,true);});
+        sync();
+      }
       function field(label,value,{type='number',min,max,step='any',options}={}){
-        const row=make('label',fields,label);const input=make(options?'select':'input',row);input.setAttribute('aria-label',label);
+        const parts=/^(.*\S)\s+\(([^()]+)\)$/.exec(label),row=make('label',fields,undefined,'bc-creative-row');
+        make('span',row,parts?parts[1]:label,'bc-creative-label');
+        const control=make('span',row,undefined,'bc-creative-control'),box=options||type!=='number'?control:make('span',control,undefined,'bc-creative-number');
+        const input=make(options?'select':'input',box);input.setAttribute('aria-label',label);
         if(options){for(const [v,text] of options){const option=make('option',input,text);option.value=v;}}
         else{input.type=type;if(min!==undefined)input.min=min;if(max!==undefined)input.max=max;input.step=step;}
-        input.value=String(value);return input;
+        input.value=String(value);
+        if(options&&options.length<=4&&options.every(([v,text])=>v!==''&&String(text).length<=14))segmented(control,input,label,options);
+        else if(type==='number'){
+          if(parts){box.classList.add('has-unit');make('span',box,parts[2]==='seconds'?'s':parts[2],'bc-creative-unit').setAttribute('aria-hidden','true');}
+          const low=Number(min),high=Number(max);
+          if(Number.isFinite(low)&&Number.isFinite(high)&&high>low&&high-low<=400){
+            const range=make('input',control,undefined,'bc-creative-range');range.type='range';range.min=low;range.max=high;range.step=step;range.value=input.value;range.tabIndex=-1;range.setAttribute('aria-hidden','true');
+            const fill=()=>range.style.setProperty('--fill',((+range.value-low)/(high-low)*100).toFixed(2)+'%');fill();
+            range.addEventListener('input',()=>{input.value=range.value;fill();input.dispatchEvent(new Event('input',{bubbles:true}));});
+            input.addEventListener('input',()=>{if(input.value!==''&&Number.isFinite(+input.value)){range.value=input.value;fill();}});
+          }
+        }else if(type==='color'){
+          input.classList.add('bc-creative-swatch');const hex=make('output',control,String(input.value).toUpperCase(),'bc-creative-hex');hex.setAttribute('aria-hidden','true');
+          input.addEventListener('input',()=>{hex.value=hex.textContent=String(input.value).toUpperCase();});
+          const accent=view?view.getComputedStyle(doc.documentElement).getPropertyValue('--color-accent').trim().toUpperCase():'',presets=make('span',control,undefined,'bc-creative-presets');
+          for(const colour of new Set(['#FFFFFF','#000000',/^#[0-9A-F]{6}$/.test(accent)?accent:'#0A84FF','#FFD60A','#FF453A'])){
+            const chip=button(presets,'',()=>{input.value=colour.toLowerCase();input.dispatchEvent(new Event('input',{bubbles:true}));});
+            chip.className='swatch bc-creative-preset';chip.style.setProperty('--swatch',colour);chip.setAttribute('aria-label','Use colour '+colour);chip.title=colour;
+          }
+        }
+        return input;
       }
       const num=(label,value,min,max,step)=>field(label,value,{min,max,step});
-      const info=text=>make('p',fields,text,'bc-creative-note');
+      const info=text=>make('p',fields,text,'bc-creative-note bc-creative-hint');
       const c=target.creative;
       if(name==='Edit'||name==='Tone'){
         const brightness=num('Brightness (%)',c.brightness*100,0,200,1),contrast=num('Contrast (%)',c.contrast*100,0,200,1),saturation=num('Saturation (%)',c.saturation*100,0,200,1);
@@ -76,8 +124,8 @@ window.OpenLiveCreativeToolbar=(()=>{
       }else if(name==='Position'){
         const values={};for(const [key,label] of [['x','X (%)'],['y','Y (%)'],['w','Width (%)'],['h','Height (%)'],['rotation','Rotation (°)']])values[key]=num(label,target.rect[key]*(key==='rotation'?1:100),key==='w'||key==='h'?1:-1000,key==='rotation'?360:1000,.1);
         const rect=()=>Object.fromEntries(Object.entries(values).map(([key,input])=>[key,+input.value/(key==='rotation'?1:100)]));patch=()=>({transform:rect()});
-        const align=make('div',fields,undefined,'bc-creative-grid');for(const [key,label] of [['left','Left'],['center','Centre'],['right','Right'],['top','Top'],['middle','Middle'],['bottom','Bottom']])button(align,label,()=>{const r=window.OpenLiveFreeScene.alignRect(rect(),key);for(const key of ['x','y'])values[key].value=String(r[key]*100);});
-        info('Align to canvas. Layer ordering applies immediately in Preview.');const order=make('div',fields,undefined,'bc-creative-grid');
+        const align=make('div',fields,undefined,'bc-creative-grid');for(const [key,label] of [['left','Left'],['center','Centre'],['right','Right'],['top','Top'],['middle','Middle'],['bottom','Bottom']])button(align,label,()=>{const r=(context.alignRect||window.OpenLiveFreeScene.alignRect)(rect(),key);for(const key of ['x','y'])values[key].value=String(r[key]*100);});
+        info(context.ordering===false?'Align within this clip or layer.': 'Align to canvas. Layer ordering applies immediately in Preview.');const order=make('div',fields,undefined,'bc-creative-grid');order.hidden=context.ordering===false;
         for(const [direction,label] of [['front','Bring to front'],['forward','Bring forward'],['backward','Send backward'],['back','Send to back']])button(order,label,()=>{try{if(!current(target)||studio.creativeLayer(target.scene.id,target.key).item!==target.item)throw Error('The layer changed. Reopen Position.');studio.moveFreeLayer(target.scene.id,target.key,direction);close();onChange?.();refresh();}catch(e){error.textContent=e.message;}});
       }else if(name==='Replace'){
         if(target.row.part){apply.hidden=true;info('Artwork replacement keeps this scene layer and its position. Use the existing Image section in its inspector.');button(fields,'Open artwork image replacement…',()=>openArtwork(target));}
@@ -122,22 +170,50 @@ window.OpenLiveCreativeToolbar=(()=>{
         event.preventDefault();if(busy||modal!==session||apply.hidden||apply.disabled)return;
         if(!current(target)){close();return;}busy=true;apply.disabled=true;error.textContent='Applying…';refresh();
         try{if(perform)await perform();else await studio.editCreativeLayer(target.scene.id,target.key,patch(),{expected:target.item,history:target.row.part?'svg':'creative',isCurrent:()=>modal===session&&current(target)});
-          close();status.textContent=name+' applied to Preview.';onChange?.();
+          close();status.textContent=name+' applied to '+(context.location||'Preview')+'.';onChange?.();
         }catch(e){if(modal===session)error.textContent=e.message;}
         finally{busy=false;apply.disabled=false;refresh();}
       });
       dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
       dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)close();}});
-      dialog.showModal();(fields.querySelector('input,select,button')||footer.querySelector('button')).focus();
+      if(figure){
+        const canvas=make('canvas',figure);canvas.width=480;canvas.height=270;canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Preview of '+target.label+' with these settings');
+        const ready='Preview · this layer only. Nothing changes until Apply.',caption=make('figcaption',figure,ready);let frame=0;
+        const draw=()=>{frame=0;if(modal!==session)return;
+          try{const result=studio.renderCreativeLayer(canvas,target.scene.id,target.key,patch().creative||{});if(result===false||result?.state==='failed')throw Error(result?.error||'unavailable');
+            figure.classList.remove('is-unavailable');caption.textContent=ready;}
+          catch(_){figure.classList.add('is-unavailable');caption.textContent='Preview is unavailable for these values. Apply still checks them.';}};
+        const schedule=()=>{if(!frame)frame=typeof view?.requestAnimationFrame==='function'?view.requestAnimationFrame(draw):(draw(),0);};
+        form.addEventListener('input',schedule,{signal:session.abort.signal});form.addEventListener('change',schedule,{signal:session.abort.signal});schedule();
+      }
+      dialog.showModal();
+      ([...fields.querySelectorAll('input,select,button')].find(node=>!node.hidden&&!node.disabled&&node.tabIndex>=0&&node.getAttribute('aria-hidden')!=='true')||footer.querySelector('button')).focus();
+      // Opened from a toolbar key, the card sits just under it so Preview stays in view; otherwise it is centred.
+      const place=()=>{
+        const anchor=session.opener?.isConnected&&root.contains(session.opener)?session.opener.getBoundingClientRect():null;
+        if(!anchor||!anchor.width){dialog.classList.remove('bc-creative-anchored');dialog.style.removeProperty('left');dialog.style.removeProperty('top');return;}
+        dialog.classList.add('bc-creative-anchored');
+        const width=dialog.offsetWidth,height=dialog.offsetHeight,vw=doc.documentElement.clientWidth,vh=doc.documentElement.clientHeight;
+        let top=anchor.bottom+6;if(top+height>vh-8)top=Math.max(8,vh-height-8);
+        dialog.style.left=Math.round(Math.max(8,Math.min(anchor.left,vw-width-8)))+'px';dialog.style.top=Math.round(top)+'px';
+      };
+      place();view?.addEventListener('resize',place,{signal:session.abort.signal});
     }
+    /* Names show while every tool fits. When the row would have to scroll, the tools become pictures only
+       (data-compact); the row is measured again whenever its width or its contents change. */
+    const view=doc.defaultView;let fitQueued=false;
+    const fit=()=>{if(fitQueued||destroyed||!view)return;fitQueued=true;view.requestAnimationFrame(()=>{fitQueued=false;if(destroyed)return;root.removeAttribute('data-compact');if(tools.scrollWidth>tools.clientWidth+1)root.setAttribute('data-compact','');});};
+    const watcher=view&&view.ResizeObserver?new view.ResizeObserver(fit):null;watcher?.observe(root);
     for(const name of ['Edit','Tone','Replace','Stroke','Corners','Crop','Flip','Animate','Transparency','Position','Eraser','BG remover','Undo','Redo']){
       const node=button(tools,name,()=>name==='Undo'||name==='Redo'?history(name==='Redo'):open(name));node.setAttribute('aria-label',name);
+      const label=doc.createElement('span');label.className='bc-creative-tool-name';label.textContent=name;node.replaceChildren(label);
+      node.dataset.creativeGroup=GROUPS[name]||'content';
       const icon=make('span',node,undefined,'bc-creative-icon');icon.setAttribute('aria-hidden','true');
       icon.style.cssText='--creative-icon:url("assets/creative-icons/'+(name==='Tone'?'edit':name.toLowerCase().replace(/ /g,'-'))+'.svg")';
       if(['Stroke','Animate','Position','Undo'].includes(name))node.classList.add('bc-creative-tool-start');
       buttons.set(name,node);
     }
-    refresh();return {refresh,close,destroy(){destroyed=true;close();root.replaceChildren();}};
+    refresh();return {refresh,close,open:name=>name==='Undo'||name==='Redo'?history(name==='Redo'):open(name),destroy(){destroyed=true;watcher?.disconnect();close();root.replaceChildren();}};
   }
   return Object.freeze({mount});
 })();

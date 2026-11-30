@@ -1,8 +1,8 @@
 /* Live Show metadata transport. Composition values and edits stay in ArenaEngine.
-   Provider: configure({read,patch,subscribe}); read returns {owner,title,description}
+   Provider: configure({read,patch,subscribe}); read returns {owner,title,description,eventTheme?}
    or null, patch(changes,expectedOwner) returns a synchronous boolean, subscribe
    connects the provider's change notifications and returns an unsubscribe function.
-   Clients: read(), patch({title?,description?},expectedOwner), subscribe(fn).
+   Clients: read(), patch({title?,description?,eventTheme?},expectedOwner), subscribe(fn).
    Detached patch=true means queued optimistically; the authoritative receipt can
    reject it. subscribe receives corrected snapshots/null. No document is stored.
    Only the original/default Studio should use this shared channel. */
@@ -12,9 +12,10 @@
   const id=root.crypto?.randomUUID?.()||'show-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
   let provider=null,providerOff=null,direct=null,directOff=null,authority=null,revision=-1;
   let snapshot=null,visible=null,sequence=0,closed=false,channel=null,requestTimer=null,heartbeat=null;
-  const copy=value=>value?{owner:value.owner,title:value.title,description:value.description}:null;
-  const clean=value=>value&&typeof value.owner==='string'&&value.owner&&typeof value.title==='string'&&typeof value.description==='string'?copy(value):null;
-  const same=(a,b)=>a===b||!!a&&!!b&&a.owner===b.owner&&a.title===b.title&&a.description===b.description;
+  const eventTheme=value=>typeof value?.eventTheme==='string'?{eventTheme:value.eventTheme}:{};
+  const copy=value=>value?{owner:value.owner,title:value.title,description:value.description,...eventTheme(value)}:null;
+  const clean=value=>value&&typeof value.owner==='string'&&value.owner&&typeof value.title==='string'&&typeof value.description==='string'&&(!Object.prototype.hasOwnProperty.call(value,'eventTheme')||typeof value.eventTheme==='string')?copy(value):null;
+  const same=(a,b)=>a===b||!!a&&!!b&&a.owner===b.owner&&a.title===b.title&&a.description===b.description&&a.eventTheme===b.eventTheme;
   function notify(){
     let next=copy(snapshot);
     if(next)for(const item of pending.values())if(item.owner===next.owner)Object.assign(next,item.patch);
@@ -56,7 +57,7 @@
   }
   function changes(value){
     if(!value||typeof value!=='object')return null;const next={};
-    for(const key of ['title','description'])if(Object.prototype.hasOwnProperty.call(value,key)){
+    for(const key of ['title','description','eventTheme'])if(Object.prototype.hasOwnProperty.call(value,key)){
       if(typeof value[key]!=='string')return null;next[key]=value[key];
     }return next;
   }
@@ -67,6 +68,8 @@
   function patch(value,expectedOwner){
     const next=changes(value),current=read();
     if(!next||!current||current.owner!==expectedOwner)return false;
+    // Missing optional metadata means the authoritative host predates it.
+    if(Object.prototype.hasOwnProperty.call(next,'eventTheme')&&!Object.prototype.hasOwnProperty.call(current,'eventTheme'))return false;
     if(!Object.keys(next).length)return true;
     if(provider)return apply(next,expectedOwner);
     if(direct){let accepted=false;try{accepted=direct.patch(next,expectedOwner)===true;}catch(_){}accept(direct.read());return accepted;}

@@ -536,7 +536,8 @@ window.OpenLiveStreamUI = (() => {
                   : src.audio ? ' VIDEO ONLY: ' + src.audio.reason : '';
         els.whipNote.textContent = err ? err.message
           : state === 'live' ? 'Live.' + aud
-          : state === 'reconnecting' ? 'Connection interrupted; WebRTC is retrying.'
+          : state === 'reconnecting' ? (session && session.reason || 'Connection interrupted; WebRTC is retrying.') +
+            (session && session.retryCount ? ' Retry ' + session.retryCount + '.' : '') + ' Stop cancels recovery.'
           : state === 'stopped' ? 'Stopped.' : state === 'stopping' ? 'Ending…' : 'Connecting…';
         btn('whipStop').disabled = !live.whip || state === 'stopping';
         btn('whipStop').textContent = state === 'stop-failed' ? 'Retry End' : state === 'connecting' ? 'Cancel' : 'Stop';
@@ -608,7 +609,14 @@ window.OpenLiveStreamUI = (() => {
     if (poll) return;
     poll = setInterval(() => {
       if (!live.whip) { if (!live.rec) { clearInterval(poll); poll = 0; } return; }
-      S().whip.stats(live.whip).then(s => {
+      const session = live.whip, peer = session.pc;
+      S().whip.stats(session).then(s => {
+        if (live.whip !== session || session.pc !== peer) return;
+        if (session.state === 'reconnecting') {
+          const wait = session.retryAt ? Math.max(0, Math.ceil((session.retryAt - Date.now()) / 1000)) : null;
+          els.whipNote.textContent = (session.reason || 'WebRTC is reconnecting.') +
+            (wait > 0 ? ' Next retry in ' + wait + 's.' : '') + ' Stop cancels recovery.';
+        }
         if (!s) { els.whipStats.textContent = 'no encoder stats yet'; return; }
         const f = live.source ? live.source.stats() : null;
         els.whipStats.textContent =

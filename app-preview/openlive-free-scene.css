@@ -54,6 +54,18 @@
 .bc-obs-dock .bc-free-list{padding:4px 6px;gap:var(--lc-gap,1px);height:calc(8 * var(--lc-ctl,20px) + 7 * var(--lc-gap,1px) + 8px);max-height:320px;background:var(--panel)}
 .bc-source-row{display:flex;flex-shrink:0;align-items:center;min-height:var(--lc-ctl,20px);gap:var(--lc-gap,1px);padding:0}
 .bc-source-row.selected{background:color-mix(in srgb,var(--color-accent) 8%,var(--panel))}
+.bc-source-row.is-group-selected{background:color-mix(in srgb,var(--color-accent,#1685c9) 18%,var(--panel,#151515))}
+.bc-free-head .bc-source-select-videos{flex:none;height:18px;padding:0 5px;font-size:10px;line-height:16px}
+.bc-source-group-bar{flex:none;min-width:0;padding:5px 6px;border-bottom:1px solid var(--line,#444)}
+.bc-source-group-actions{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
+.bc-source-group-help,.bc-source-group-status{margin:4px 0 0;font-size:10px;line-height:1.4;overflow-wrap:anywhere}
+.bc-source-group-help{color:var(--txt-dim,#aaa)}
+.bc-source-group-status{color:var(--amber,#efbd6b)}
+.bc-source-group-status:empty{display:none}
+.bc-source-group-check{flex:none;width:16px;height:16px;margin:2px 4px 2px 0;accent-color:var(--color-accent,#1685c9)}
+.bc-source-grouping .bc-source-row>button:not(.bc-source-name),.bc-source-grouping>.bc-source-toolbar,.bc-source-grouping .bc-free-inspector{display:none}
+.bc-layer-docks .bc-source-grouping>.bc-free-content{grid-column:1/-1}
+.bc-source-grouping .bc-source-row .bc-source-name{font-weight:400}
 .bc-source-row.is-dragging{opacity:.55}
 .bc-source-row.bc-drop-before{box-shadow:inset 0 2px var(--color-accent)}
 .bc-source-row.bc-drop-after{box-shadow:inset 0 -2px var(--color-accent)}
@@ -175,8 +187,9 @@
 .bc-layer-docks .bc-source-toolbar::-webkit-scrollbar{display:none}
 .bc-layer-docks .bc-source-toolbar button,.bc-layer-docks .bc-source-toolbar .bc-source-artwork{flex:0 0 var(--lc-ctl,20px);width:var(--lc-ctl,20px);min-width:var(--lc-ctl,20px);height:var(--lc-ctl,20px);margin:0;padding:0}
 .bc-layer-docks .bc-source-toolbar button:focus-visible{outline:1px solid var(--theme-focus,var(--color-accent));outline-offset:0}
-.bc-source-history-undo .bc-source-icon{--source-icon:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJjdXJyZW50Q29sb3IiIHN0cm9rZS13aWR0aD0iMS42IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Im05IDQtNSA1IDUgNU00IDloOWE2IDYgMCAwIDEgMCAxMiIvPjwvc3ZnPg0K)}
-.bc-source-history-redo .bc-source-icon{--source-icon:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJjdXJyZW50Q29sb3IiIHN0cm9rZS13aWR0aD0iMS42IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Im0xNSA0IDUgNS01IDVtNS01aC05YTYgNiAwIDAgMCAwIDEyIi8+PC9zdmc+DQo=)}
+.bc-source-history-undo .bc-source-icon{--source-icon:url("assets/creative-icons/undo.svg")}
+.bc-source-history-redo .bc-source-icon{--source-icon:url("assets/creative-icons/redo.svg")}
+.bc-source-fill-canvas .bc-source-icon{--source-icon:url("assets/source-controls/fill-canvas.svg")}
 /* All row actions stay visible when the centre drawer narrows Sources. The
    shared row height, font and one-pixel gutters stay unchanged. */
 @container sources-dock (max-width:320px){
@@ -407,3 +420,18 @@
 @media(max-width:1200px){.bc-layer-docks.has-expanded-center{--layer-dock-height:330px;grid-template-columns:minmax(0,1fr) calc(var(--source-choices-width) + var(--media-controls-width) + var(--output-controls-width) + var(--effects-controls-width))}.bc-layer-docks.has-source-choices{--source-choices-width:170px}.bc-layer-docks.has-expanded-center>.bc-layer-inspector{grid-column:1/-1}}
 @media(max-width:1000px){.bc-layer-docks{--layer-dock-height:330px;grid-template-columns:minmax(0,1fr) calc(var(--source-choices-width) + var(--media-controls-width) + var(--output-controls-width) + var(--effects-controls-width))}.bc-sources-dock{height:330px}.bc-layer-inspector{height:330px;grid-column:1/-1}.bc-layer-docks.has-source-choices{--source-choices-width:170px}.bc-layer-docks.has-expanded-center{grid-template-columns:minmax(0,1fr)}.bc-layer-docks.has-expanded-center>.bc-sources-dock{grid-column:1;grid-row:1}.bc-layer-docks.has-expanded-center>.bc-layer-center{grid-column:1;grid-row:2;width:100%}.bc-layer-docks.has-expanded-center>.bc-layer-inspector{grid-column:1;grid-row:3}.bc-layer-docks.has-expanded-center .bc-layer-center>details[open]{flex:1;min-width:0;width:auto}}
 .bc-layer-docks.has-media-open{--layer-dock-height:350px}
+
+/* Fit canvas and a complete Sources key column (2026-11-10). The docked key column adds columns when the dock is
+   too short for one (openlive-free-scene.js sets --source-tool-rows), so Fit canvas and Fill canvas never sit below
+   a scroll edge that has no scrollbar. The column runs beside both the list and its status line, so a longer
+   message never shortens it and the keys never move under the pointer. The row's Auto Size menu carries both
+   whole-canvas steps with their icons. */
+.bc-source-fit-canvas .bc-source-icon{--source-icon:url("assets/source-controls/fit-canvas.svg")}
+.bc-sources-dock>.bc-free-scene{grid-template-columns:auto minmax(0,1fr)}
+.bc-sources-dock>.bc-free-scene>.bc-free-status{grid-column:2}
+.bc-layer-docks .bc-source-toolbar{grid-row:2/span 2;display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--source-tool-rows,64),var(--lc-ctl,20px));grid-auto-columns:var(--lc-ctl,20px);align-content:start;justify-content:center;gap:var(--lc-gap,1px);min-width:24px;padding:4px 2px}
+.bc-source-autosize-menu [role=menuitemradio]+.bc-source-autosize-canvas{border-top:1px solid var(--line);margin-top:4px;padding-top:6px}
+.bc-source-autosize-menu .bc-source-autosize-canvas::before{content:"";position:absolute;left:6px;top:50%;width:13px;height:13px;transform:translateY(-50%);background:currentColor;-webkit-mask:var(--canvas-icon) center/contain no-repeat;mask:var(--canvas-icon) center/contain no-repeat}
+.bc-source-autosize-menu [role=menuitemradio]+.bc-source-autosize-canvas::before{top:calc(50% + 3px)}
+.bc-source-autosize-menu .bc-source-autosize-fit{--canvas-icon:url("assets/source-controls/fit-canvas.svg")}
+.bc-source-autosize-menu .bc-source-autosize-fill{--canvas-icon:url("assets/source-controls/fill-canvas.svg")}

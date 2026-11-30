@@ -6856,6 +6856,7 @@ const NEEDS = {
 
 window.ArenaFX = {
   apply, parseCube, registerLUT, loadCube, renderLayerMask,
+  register: (name,params,draw)=>{if(FX[name])throw Error("Effect already registered: "+name);if(!Array.isArray(params)||typeof draw!=="function")throw Error("Invalid effect registration");def(name,params,draw);},
   setDiagnosticObserver: observer => {
     DIAGNOSTIC_OBSERVER = typeof observer === 'function' ? observer : null;
   },

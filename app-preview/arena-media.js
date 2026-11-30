@@ -1044,7 +1044,14 @@ function streamDestination(){
   const rt=state.audioRuntime;
   const ctx=audioContext();
   if(!ctx || typeof ctx.createMediaStreamDestination!=='function') return null;
-  if(!rt.streamTap) rt.streamTap=ctx.createMediaStreamDestination();
+  if(!rt.streamTap){
+    rt.streamTap=ctx.createMediaStreamDestination();
+    /* silent-audio-keepalive: Chromium delivers no frames from a tap nothing renders
+       into, and MediaRecorder waits for audio before emitting anything, so a
+       silent composition streamed 0 bytes and every destination failed at
+       startup. A zero-offset ConstantSource keeps the tap rendering silence. */
+    try{const keepAlive=ctx.createConstantSource();keepAlive.offset.value=0;keepAlive.connect(rt.streamTap);keepAlive.start();}catch(_){}
+  }
   if(rt.outputRoute?.programme)window.OpenLiveAudioOutput.markMasterDelay(rt.streamTap.stream);
   /* Connect here, not only in ensureCompositionBus(). By the time anything asks
      to stream, the composition bus almost always ALREADY exists — a clip with
@@ -1106,27 +1113,69 @@ function routeSlot(s, graph, groupSpec){
   return group || comp;
 }
 
+/* A Clip's own <video> stays muted and its decoded audio is copied with
+   captureStream(): the element keeps its own clock. (createMediaElementSource()
+   would make the picture depend on WebAudio pulling it: measured 0.2 fps on a
+   suspended context and a frozen currentTime once the node was disconnected.)
+   One capture per pool element; each new source adds new tracks, video tracks
+   are stopped at once and audio tracks that arrive while the slot is not
+   sharing too. A Clip whose embedded audio is detected after it started
+   playing (hasAudio was unknown) finds its track stopped, so the current
+   source is captured again, once. Null until the current source's audio
+   track exists. */
+function retireAudioCapture(s){
+  const stream = s.audioCapture;
+  if(!stream) return;
+  try { stream.removeEventListener('addtrack', s.audioCaptureTrim); } catch(error){}
+  stream.getTracks().forEach(track => { try { track.stop(); } catch(error){} });
+  s.audioCapture = null; s.audioCaptureTrim = null;
+}
+function sharedAudioSource(ctx, s){
+  let stream = s.audioCapture;
+  let track = stream && stream.getAudioTracks().find(item => item.readyState === 'live');
+  if(stream && !track && s.video.readyState >= 1 && s.audioCaptureFor !== s.generation){
+    retireAudioCapture(s); stream = null;
+  }
+  if(!stream){
+    stream = s.audioCapture = s.video.captureStream();
+    s.audioCaptureFor = s.generation;
+    const trim = s.audioCaptureTrim = () => stream.getTracks().forEach(item => {
+      if(item.kind === 'video' || !s.audioShared){ try { item.stop(); } catch(error){} }
+    });
+    trim(); stream.addEventListener('addtrack', trim);
+    track = stream.getAudioTracks().find(item => item.readyState === 'live');
+  }
+  return track ? {node:ctx.createMediaStreamSource(new MediaStream([track])), track} : null;
+}
 function ensureAudioGraph(s){
   if(!s || !s.audio || s.audioGraphFailed) return null;
-  if(s.audioGraph) return s.audioGraph;
+  if(s.audioGraph){
+    /* A new source ends the captured track; the next sync rebuilds on its successor. */
+    if(!(s.audioShared && s.audioGraph.track && s.audioGraph.track.readyState === 'ended')) return s.audioGraph;
+    destroyAudioGraph(s);
+  }
   const ctx = audioContext();
   if(!ctx) return null;
   try {
-    const source = s.liveStream
-      ? ctx.createMediaStreamSource(s.liveStream)
-      : ctx.createMediaElementSource(s.audio);
+    let source, track = null;
+    if(s.liveStream) source = ctx.createMediaStreamSource(s.liveStream);
+    else if(s.audioShared){
+      const shared = sharedAudioSource(ctx, s);
+      if(!shared) return null;
+      source = shared.node; track = shared.track;
+    } else source = ctx.createMediaElementSource(s.audio);
     const head = ctx.createGain();
     const master = ctx.createGain();
     const pan = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : ctx.createGain();
     source.connect(head); head.connect(master); master.connect(pan);
     s.audioGraph = {
-      context:ctx, source, head, master, pan,
+      context:ctx, source, track, head, master, pan,
       hasStereoPan: !!pan.pan,
       stages:[], signature:'', rebuild:false,
       lastVolume:null, lastPan:null,
       routeKey:undefined, groupKey:null, meter:null
     };
-    if(!s.liveStream) s.audio.volume = 1;      // master GainNode now owns level
+    if(!s.liveStream && !s.audioShared) s.audio.volume = 1;      // master GainNode now owns level
     return s.audioGraph;
   } catch(err){
     s.audioGraphFailed = true;
@@ -1157,10 +1206,10 @@ function updateAudioGraph(s, opts){
   if(!graph){
     /* WebAudio is optional. Direct playback keeps the established volume and
        transport behaviour; pan/effects are unavailable rather than fatal. */
-    if(!s.liveStream) s.audio.volume = effectiveAudioVolume(opts);
+    if(!s.liveStream && !s.audioShared) s.audio.volume = effectiveAudioVolume(opts);
     return null;
   }
-  if(!s.liveStream) s.audio.volume = 1;
+  if(!s.liveStream && !s.audioShared) s.audio.volume = 1;
   updateEffectGraph(graph,opts.effects);
   if(graph.lastVolume !== volume){ setAudioParam(graph.master.gain, volume, graph.context); graph.lastVolume = volume; }
   if(graph.hasStereoPan && graph.lastPan !== pan){ setAudioParam(graph.pan.pan, pan, graph.context); graph.lastPan = pan; }
@@ -1179,6 +1228,7 @@ function destroyAudioGraph(s){
   destroyMeter(graph);
   graph.stages.forEach(destroyStage);
   disconnect(graph.source); disconnect(graph.head); disconnect(graph.master); disconnect(graph.pan);
+  if(graph.track){ try { graph.track.stop(); } catch(error){} }   // a captured Clip track, never a Live input's
   s.audioGraph = null;
   if(![...state.pool.values()].some(slot => !!slot.audioGraph)){
     const rt=state.audioRuntime;
@@ -1237,24 +1287,45 @@ function audioMixerSnapshot(){
     master:includeMaster&&composition?readMeter(composition):silentMeterReading(channelCount),sources,meters};
 }
 
+/* End this slot's audio decoder. When it is the slot's own <video> only the
+   audio role ends (graph and captured track released): the element, its
+   source and transport belong to the Video branch. */
+function releaseAudioDecoder(s){
+  const a = s.audio;
+  if(!a) return;
+  if(s.audioShared){
+    try { destroyAudioGraph(s); } catch(error){ state.errors.push('Audio graph detach: '+String(error)); }
+  } else {
+    try { a.pause(); } catch(error){}
+    try { destroyAudioGraph(s); } catch(error){ state.errors.push('Audio graph detach: '+String(error)); }
+    try { a.removeAttribute('src'); a.load(); } catch(error){}
+  }
+  s.audio = null; s.audioShared = false;
+}
 function attachAudioDecoder(s, m, opts){
   const audioSource = !(opts && opts.silent)
     ? (m.audio || (m.hasAudio && m.video ? m.video : null)) : null;
   const url = audioSource ? encodeURI(audioSource) : null;
-  if(s.audio && s.audioUrl === url) return s.audio;
-  if(s.audio){
-    s.audio.pause(); destroyAudioGraph(s);
-    s.audio.removeAttribute('src');try{s.audio.load();}catch(error){}
-    s.audio = null;
-  }
+  /* Audio in the Clip's own file comes from the <video> that already plays that
+     file. A separate Audio element on it ran a second complete pipeline: it also
+     decoded the video track (one 4K30 H.264 file: NVDEC 35.8 % for the Audio
+     element alone, 12.4 % for the <video>, 44.8 % for both) and held a second
+     of the browser's six connections to the helper. A sidecar audio file, a
+     Clip whose <video> is not playing this file (native decoders), or a browser
+     without captureStream() keeps its own element. */
+  const shared = !!url && !m.audio && !s.image && s.video.getAttribute('src') === url &&
+    typeof s.video.captureStream === 'function';
+  if(s.audio && s.audioUrl === url && !!s.audioShared === shared) return s.audio;
+  releaseAudioDecoder(s);
   s.audioPlayPending=null;delete s.seekTargets.audio;delete s.forwardSync.audio;
   s.audioGraphFailed = false;
   s.audioUrl = url;
   if(!url){ s.audioSource = null; return null; }
+  s.audioSource = m.audio ? 'sidecar' : 'container';
+  if(shared){ s.audio = s.video; s.audioShared = true; return s.audio; }
   const a = new Audio(url);
   a.loop = true; a.volume = 0;
   s.audio = a;
-  s.audioSource = m.audio ? 'sidecar' : 'container';
   return a;
 }
 
@@ -1289,6 +1360,10 @@ function attach(layer, ref, opts){
   const m = find(ref);
   const s = slot(layer);
   if(!m){ detach(layer); return null; }
+  /* A slot that held a Live input (attachLive) still carries its stream and
+     stand-in audio object; a file Clip must not inherit that stream as its
+     audio source. */
+  if(s.liveStream) detach(layer);
   /* Native records carry a lazy browser-File preparation hook. Start it on first
      preview/trigger; a later attach observes the resulting cache URL. */
   if(m.requiresPrepare && !m.video && m.playable !== false && typeof m.ensurePlayable === 'function')
@@ -1396,6 +1471,25 @@ function attach(layer, ref, opts){
           : 'The browser does not support this video stream.');
       }else{ s.failed=true; state.dirty++; }
     };
+    s.video.onloadedmetadata = () => {
+      if(!ownsBrowser()) return;
+      let changed = false;
+      if(Number.isFinite(s.video.duration) && s.video.duration > 0 &&
+         (!(Number.isFinite(m.duration) && m.duration > 0) || Math.abs(Number(m.duration) - s.video.duration) > 0.05)){
+        m.duration = s.video.duration;
+        changed = true;
+      }
+      if(s.video.videoWidth > 0 && s.video.videoHeight > 0 &&
+         (!(Number(m.width) > 0 && Number(m.height) > 0))){
+        m.width = s.video.videoWidth;
+        m.height = s.video.videoHeight;
+        changed = true;
+      }
+      if(changed){
+        m.metadataState = 'ready';
+        state.dirty++;
+      }
+    };
     s.video.src = desiredUrl;
     s.video.load();
     /* Engine-owned layers start only when sync() says Playing. A paused
@@ -1440,15 +1534,9 @@ function detach(layer){
   try { s.video.pause(); } catch(error){}
   try { s.video.removeAttribute('src'); } catch(error){}
   try { s.video.load(); } catch(error){}
-  s.video.onerror=null; s.video.oncanplay=null; s.videoDecodeFallback=null; s.id = null; s.media=null; s.videoUrl=null; s.sourceToken=null;
+  s.video.onerror=null; s.video.oncanplay=null; s.video.onloadedmetadata=null; s.videoDecodeFallback=null; s.id = null; s.media=null; s.videoUrl=null; s.sourceToken=null;
   releaseStillDrawable(s);
-  if(s.audio){
-    try { s.audio.pause(); } catch(error){}
-    try { s.audio.removeAttribute('src'); s.audio.load(); } catch(error){}
-    try { destroyAudioGraph(s); }
-    catch(error){ state.errors.push('Audio graph detach: '+String(error)); }
-    finally { s.audio = null; }
-  }
+  if(s.audio) releaseAudioDecoder(s);
   s.audioGraphFailed = false; s.audioUrl = null; s.audioSource = null;
   s.liveStream = null; s.liveLabel = null;
 }
@@ -1538,20 +1626,29 @@ function syncForwardDecoder(s,key,want,rate,fullSourceLoop){
      jump from the head back to the tail is a real cue, even when those two
      positions are close on the circular clock. */
   const clockDelta=cyclic&&delta<-duration/2?delta+duration:delta;
-  const jump=!!previous&&(fullSourceLoop!==previous.fullSourceLoop||Math.abs(clockDelta)>Math.max(.1,elapsed*rate*2+.05));
+  const jump=!!previous&&(fullSourceLoop!==previous.fullSourceLoop||Math.abs(clockDelta)>Math.max(.35,elapsed*rate*3+.15));
   /* A slow initial decode still belongs to the original cue. Let a Play-from-
      start decoder deliver that frame instead of cancelling it to chase the
      clock accumulated during startup. A later operator jump updates the cue. */
   const cueWant=!previous||jump?want:previous.cueWant;
-  const target=initial?cueWant:want;
+  const ready=!s[key+'PlayPending']&&element.readyState>=2;
+  const aligned=ready||!!previous?.aligned;
+  let clockOffset=previous?.clockOffset||0;
+  if(jump) clockOffset=0;
+  else if(initial && ready){
+    if(Math.abs(cueWant-element.currentTime)<=0.35) clockOffset=want-element.currentTime;
+    else clockOffset=want-cueWant;
+  }
+  const adjustedWant=cyclic
+    ? ((want-clockOffset)%duration+duration)%duration
+    : clamp(want-clockOffset,0,Number.isFinite(duration)&&duration>0?duration:want);
+  const target=initial?cueWant:(jump?want:adjustedWant);
   const rawError=target-element.currentTime;
   /* A browser may naturally wrap just before the engine reaches the same
      full-source Loop boundary. Treat those neighboring end/start positions
      as one continuous clock; seeking back to the tail and then to the head
      caused a pair of decode interruptions and black programme frames. */
   const error=cyclic&&!initial&&!jump?cycleDifference(rawError):rawError,drift=Math.abs(error);
-  const ready=!s[key+'PlayPending']&&element.readyState>=2;
-  const aligned=ready||!!previous?.aligned;
   let observed=element.currentTime,dropped=null;
   if(key==='video')try{
     const quality=element.getVideoPlaybackQuality?.();
@@ -1565,11 +1662,6 @@ function syncForwardDecoder(s,key,want,rate,fullSourceLoop){
   }catch(error){}
   const progressed=!previous||observed!==previous.observed;
   const progressAt=progressed?now:previous.progressAt;
-  /* A decoder can deliver some frames while dropping most of the requested
-     frames. Accelerating it or seeking a long GOP at that point increases the
-     work that caused the lag. Keep the requested base speed until delivery has
-     had half a second without a new dropped frame. Explicit operator cues are
-     still authoritative; this only defers ordinary clock-drift correction. */
   const newDrops=dropped!==null&&previous?.dropped!==null&&previous?.dropped!==undefined&&dropped>previous.dropped;
   const pressureUntil=newDrops?now+500:previous?.pressureUntil??0;
   const deliveryHealthy=now>=pressureUntil;
@@ -1577,26 +1669,21 @@ function syncForwardDecoder(s,key,want,rate,fullSourceLoop){
   if(!deliveryHealthy||element.readyState<3||element.seeking||previous&&now-previous.progressAt>250)steadySince=now;
   const stableFrames=ready&&element.readyState>=3&&now-progressAt<=250&&now-steadySince>=250;
   const lastCorrectionAt=previous?.lastCorrectionAt??-Infinity;
-  const forwardState=s.forwardSync[key]={want,at:now,aligned,observed,dropped,pressureUntil,progressAt,steadySince,lastCorrectionAt,fullSourceLoop,cueWant};
-  /* A slow frame can leave an otherwise healthy playing decoder a little
-     behind the show clock. Hard-seeking every 250 ms made long-GOP footage
-     cancel continuous playback again as soon as the previous seek finished.
-     Catch up gradually for ordinary drift; transport jumps and first-frame
-     positioning still seek immediately once decoding is ready. */
-  /* Large ordinary lag can be caused by decoder startup starvation. Seeking
-     each time that decoder briefly becomes ready cancels the recovery decode
-     again. Wait for delivered-frame progress before a large-drift correction,
-     and allow that correction to settle before another one. Operator cues and
-     transport jumps still align immediately. */
-  const hardSeek=initial||jump||drift>1&&stableFrames&&now-lastCorrectionAt>=2000;
-  const correction=deliveryHealthy&&ready&&element.readyState>=3&&now-progressAt<=250&&!element.seeking&&drift>DRIFT&&!hardSeek
-    ? clamp(error*.25,-.1,.1):0;
-  const playbackRate=clamp(rate*(1+correction),.0625,16);
-  if(Math.abs(element.playbackRate-playbackRate)>.005)
+  const forwardState=s.forwardSync[key]={want,at:now,aligned,observed,dropped,pressureUntil,progressAt,steadySince,lastCorrectionAt,fullSourceLoop,cueWant,clockOffset};
+  /* Let the hardware decoder run at a steady playbackRate during continuous
+     forward playback. Only hard-seek on an explicit transport jump, initial
+     non-zero cue, or severe sustained desync (> 1.5s). */
+  const initialNeedsSeek=initial&&Math.abs(cueWant-element.currentTime)>0.35;
+  const hardSeek=initialNeedsSeek||jump||(drift>1.5&&stableFrames&&now-lastCorrectionAt>=3000);
+  const playbackRate=clamp(rate,.0625,16);
+  if(Math.abs(element.playbackRate-playbackRate)>.01)
     try{element.playbackRate=playbackRate;}catch(error){}
   if(ready&&drift>DRIFT&&hardSeek){
     const before=s.seekCount;seekDecoder(s,key,target,DRIFT);
-    if(s.seekCount>before)forwardState.lastCorrectionAt=now;
+    if(s.seekCount>before){
+      forwardState.lastCorrectionAt=now;
+      forwardState.clockOffset=want-target;
+    }
   }
 }
 
@@ -1620,6 +1707,11 @@ function sync(layer, position, opts){
   const seeking = opts.direction === 'Backwards' || opts.direction === 'Paused' || opts.scrub || speed===0;
   const videoClosed = opts.videoEnabled === false;
   const direct=!!(window.OpenLiveDXV && OpenLiveDXV.isDirect && OpenLiveDXV.isDirect(v));
+  /* When this <video> is also the Clip's audio source it plays while either
+     branch is open: a closed Video branch is simply not drawn (draw() checks
+     videoEnabled) and an inaudible Audio branch is a zero gain. */
+  const sharedAudio=!!(s.audio && s.audioShared && s.audio===v);
+  const sharedAudible=sharedAudio && effectiveAudioVolume(opts)>0.001;
 
   if(direct && !videoClosed && OpenLiveDXV.sync) OpenLiveDXV.sync(v,position,opts);
 
@@ -1629,7 +1721,7 @@ function sync(layer, position, opts){
 
     /* Backwards, Paused and scratching all have to be driven by seeking:
        HTMLMediaElement has no negative playbackRate. */
-    if(videoClosed){
+    if(videoClosed && !sharedAudible){
       delete s.forwardSync.video;
       if(!v.paused||s.videoPlayPending) v.pause();
       /* The engine owns the shared Clip position. Do not seek/decode a removed
@@ -1649,6 +1741,7 @@ function sync(layer, position, opts){
 
   if(s.audio){
     updateAudioGraph(s, opts);
+    if(sharedAudio) return;                  // the Video branch above drives this element
     const audible = effectiveAudioVolume(opts);
     if(audible <= 0.001 || seeking){ if(!s.audio.paused) s.audio.pause(); }
     else if(s.audio.paused) playDecoder(s,'audio');
@@ -1709,6 +1802,8 @@ function audioState(layer, ref){
    visualState() without inventing output pixels.
    -------------------------------------------------------------------------- */
 function drawContained(ctx, source, w, h){
+  ctx.imageSmoothingEnabled=true;
+  ctx.imageSmoothingQuality='high';
   const sw=+(source && (source.videoWidth||source.naturalWidth||source.width))||0;
   const sh=+(source && (source.videoHeight||source.naturalHeight||source.height))||0;
   if(!(sw>0 && sh>0)){ ctx.drawImage(source,0,0,w,h); return; }

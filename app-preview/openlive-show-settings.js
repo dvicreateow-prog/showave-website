@@ -5,6 +5,7 @@
 const fields=Object.freeze({
   name:{label:'Name',target:'name'},
   description:{label:'Description',target:'description'},
+  eventTheme:{label:'Event theme',target:'eventTheme'},
   size:{label:'Size',target:'width'},
   frameRate:{label:'Frame rate',target:'frameRate'},
   bitDepth:{label:'Color depth',target:'bitDepth'}
@@ -13,7 +14,7 @@ const esc=value=>String(value??'').replace(/[<>&"]/g,ch=>
   ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[ch]));
 function value(state,key){
   if(!state) return 'Loading…';
-  if(state.live&&['description','frameRate','bitDepth'].includes(key)) return 'Not exposed by Arena';
+  if(state.live&&['description','eventTheme','frameRate','bitDepth'].includes(key)) return 'Not exposed by Arena';
   if(key==='size') return state.width!==''&&state.height!==''
     ? `${state.width} × ${state.height}` : 'Not exposed by Arena';
   if(key==='bitDepth') return `${state.bitDepth} bpc${state.bitDepth===16?' · output is 8 bpc':''}`;
@@ -53,7 +54,7 @@ function patch(draft,baseline,current){
   if(!baseline||!current||!!baseline.live!==!!current.live)
     throw new Error('The Show connection changed. Reopen Show Settings before applying.');
   const changes={};
-  for(const key of ['name','description','width','height','frameRate']){
+  for(const key of ['name','description','eventTheme','width','height','frameRate']){
     if(!Object.prototype.hasOwnProperty.call(draft,key)) continue;
     const equal=(a,b)=>String(a??'')===String(b??'');
     if(equal(draft[key],baseline[key])||equal(draft[key],current[key])) continue;

@@ -1334,6 +1334,8 @@ function create(canvas, options) {
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.disable(gl.SCISSOR_TEST);
+      gl.colorMask(true, true, true, true);
       gl.disable(gl.DEPTH_TEST);
       gl.disable(gl.CULL_FACE);
       gl.enable(gl.BLEND);
@@ -1348,6 +1350,8 @@ function create(canvas, options) {
          once over this finished texture below. */
       if (!ensureScreenTarget(canvas.width, canvas.height)) return;
       gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.disable(gl.SCISSOR_TEST);
+      gl.colorMask(true, true, true, true);
       gl.clearColor(cc[0], cc[1], cc[2], cc[3]);
       gl.clear(gl.COLOR_BUFFER_BIT);
 

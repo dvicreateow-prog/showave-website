@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 2,
+  "feature": "Correct Afro Unity logo in the world's own dots (fine 0.6-degree grid) with electric Kampala connections",
+  "website": "https://showave.afrounity.club/",
+  "websiteSnapshot": "africa-mark-9",
+  "appCacheTag": "home-electric-v6",
+  "host": "openlive-home-globe.js",
+  "homeRenderer": "Shared website V6 Canvas2D renderer; no additional production WebGL context.",
+  "uniformGridDegrees": 0.6,
+  "uniformPointSize": 0.003,
+  "worldKeyStride": 601,
+  "logoClearSpaceDegrees": 1.8,
+  "nativePixelBudgetFloor": 1000000,
+  "homeMinPixelRatio": 1.5,
+  "worldPoints": 56002,
+  "logoPoints": 10613,
+  "clearanceCells": 13478,
+  "sourcePalettePreserved": false,
+  "routeConnections": 14,
+  "pointOutlineCssPixels": 1,
+  "cameraZ": 2.7,
+  "arcAltitudeBase": 0.025,
+  "arcAltitudeMultiplier": 0.045,
+  "telemetry": false,
+  "outputOrDeviceControl": false,
+  "network": "Local modules and static data only; no provider/backend requests.",
+  "files": [
+    {
+      "source": "showave-website/showave-assets/africa-globe.js",
+      "file": "assets/home-globe/africa-globe.js",
+      "sourceSha256": "400e5351e432828f7121c1530c152a63a6259f273e3c64f8ba800a6b8d4957e5",
+      "sha256": "6b8ab66cbd53e48221d35af5da2270a502db0757ad9213b0c65e3d01d2661459",
+      "bytes": 15338,
+      "adaptation": "Local relative module/data imports, app cache tag and the app's 0.16-radian drift; logo merged into the land fill as on the website."
+    },
+    {
+      "source": "showave-website/showave-assets/globe-fallback.js",
+      "file": "assets/home-globe/globe-fallback.js",
+      "sourceSha256": "f96ebb5c84bab026fce41a18ec1b65f63324f9054244210d76d9dec8c9c3de0f",
+      "sha256": "d04d28673ef8604aab13d6c170a051c1a7d6756f36b65c43ef8d16af2652d45b",
+      "bytes": 23184,
+      "adaptation": "App cache tag only."
+    },
+    {
+      "source": "showave-website/showave-assets/globe-route-sparks.js",
+      "file": "assets/home-globe/globe-route-sparks.js",
+      "sourceSha256": "0de8e1d97c4ec9064ebcde3539fd12dcf967a10f5842505645ba54ae3760de9f",
+      "sha256": "0de8e1d97c4ec9064ebcde3539fd12dcf967a10f5842505645ba54ae3760de9f",
+      "bytes": 5318,
+      "adaptation": "App cache tag only."
+    },
+    {
+      "source": "showave-website/showave-assets/globe-land-dense.js",
+      "file": "assets/home-globe/globe-land-dense.js",
+      "sourceSha256": "fca49aca5fac0b29f15283d263f8d527dcb0b66ceb58e2d83c88ce4e426c9c14",
+      "sha256": "fca49aca5fac0b29f15283d263f8d527dcb0b66ceb58e2d83c88ce4e426c9c14",
+      "bytes": 605782,
+      "adaptation": "Identical bytes."
+    },
+    {
+      "source": "showave-website/showave-assets/afro-unity-land.js",
+      "file": "assets/home-globe/afro-unity-land.js",
+      "sourceSha256": "221104023b71e27d2a74b3d1bd7e89e7b821029d059d53249a40b18cdc065397",
+      "sha256": "221104023b71e27d2a74b3d1bd7e89e7b821029d059d53249a40b18cdc065397",
+      "bytes": 95524,
+      "adaptation": "Identical bytes."
+    },
+    {
+      "source": "showave-website/showave-assets/afro-unity-land.provenance.json",
+      "file": "assets/home-globe/afro-unity-land.provenance.json",
+      "sourceSha256": "20edb47389fb026302885b002ba09643dbf109e786b8281f2dae82f5c15bbde4",
+      "sha256": "20edb47389fb026302885b002ba09643dbf109e786b8281f2dae82f5c15bbde4",
+      "bytes": 1958,
+      "adaptation": "Identical copy."
+    },
+    {
+      "source": "showave-website/showave-assets/globe-interaction.js",
+      "file": "assets/home-globe/globe-interaction.js",
+      "sourceSha256": "7e7cead78791ccb0c64f1f7b499e15028bd86bb28f1bd4117c3d629a684430d9",
+      "sha256": "7e7cead78791ccb0c64f1f7b499e15028bd86bb28f1bd4117c3d629a684430d9",
+      "bytes": 7517,
+      "adaptation": "App cache tag only."
+    },
+    {
+      "source": "showave-website/showave-assets/globe-routes.js",
+      "file": "assets/home-globe/globe-routes.js",
+      "sourceSha256": "a9783e988b946b5cec5bf0c3cb3baaca8bd64d6b6753806c2f3f4ccaea1e6df7",
+      "sha256": "a9783e988b946b5cec5bf0c3cb3baaca8bd64d6b6753806c2f3f4ccaea1e6df7",
+      "bytes": 2559,
+      "adaptation": "App cache tag only."
+    },
+    {
+      "source": "showave-website/mirror/united-carriers.netlify.app/chunks/my-flights-DRrlP7HY.js",
+      "file": "assets/home-globe/my-flights-DRrlP7HY.js",
+      "sourceSha256": "df6877b336c685e7f03f3f6e11312597967c249e027d3f392efd2d26924bf2b1",
+      "sha256": "c0164adb47372f3f7eddb8129557a26f0f9e8a8cf5dc89bff9f8e9fd76eb3a18",
+      "bytes": 34584,
+      "adaptation": "Local relative module/data imports, app cache tag and an opt-in minPixelRatio floor (Home passes 1.5; callers that omit it keep the website's pixel ratio)."
+    }
+  ],
+  "defaultOrientation": "Africa remains in view with a0.16-radian70-second sine drift; manual orbit remains available in the shared wrapper, keepOriginInView:false opts into full spin.",
+  "logoRendering": "Uniform: logo cells are drawn as ordinary land dots (same grid, size, colour and opacity)."
+}

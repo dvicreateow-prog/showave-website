@@ -1,6 +1,40 @@
 /* Scene creation/import UI. Native modal focus, local files, explicit commits. */
 window.OpenLiveSceneTools=(()=>{
   'use strict';
+  // Scenes panel views (2026-11-10). One key in the Scenes header steps Large cards, two across, three across and List;
+  // Shift-click steps back. The view is data-scene-view on .bc-scenes (absent = Large cards), because renderScenes()
+  // rebuilds only the list's children. A stepping key, not a menu: a floating menu would not follow an undocked Scenes
+  // window. The choice is remembered through the session storage policy. The look lives in openlive-scene-tools.css.
+  const SCENE_VIEW_KEY='showave.broadcast.sceneView';
+  const SCENE_VIEWS=[
+    ['large','Large cards','<rect x="2.75" y="3.75" width="10.5" height="8.5" rx="1"/>'],
+    ['grid2','Grid, two across','<rect x="2.75" y="2.75" width="4.25" height="4.25" rx=".75"/><rect x="9" y="2.75" width="4.25" height="4.25" rx=".75"/><rect x="2.75" y="9" width="4.25" height="4.25" rx=".75"/><rect x="9" y="9" width="4.25" height="4.25" rx=".75"/>'],
+    ['grid3','Grid, three across','<path d="M2.5 3.25H5v3.5H2.5zM6.75 3.25h2.5v3.5h-2.5zM11 3.25h2.5v3.5H11zM2.5 9.25H5v3.5H2.5zM6.75 9.25h2.5v3.5h-2.5zM11 9.25h2.5v3.5H11z"/>'],
+    ['list','List','<rect x="2.5" y="3" width="3" height="2.5" rx=".5"/><rect x="2.5" y="6.75" width="3" height="2.5" rx=".5"/><rect x="2.5" y="10.5" width="3" height="2.5" rx=".5"/><path d="M8 4.25h5.5M8 8h5.5M8 11.75h5.5"/>']
+  ];
+  function installSceneView(doc){
+    const before=doc.getElementById('addScene'),head=doc.getElementById('importScene')?.closest('.bc-dockhead'),panel=head?.closest('.bc-scenes');
+    if(!before||!head||!panel||before.parentNode!==head||doc.getElementById('sceneView'))return null;
+    // Scene tiles (showave-scene-grid-2026-11-15): List, Large or a Grid of any size in a strip under the head; Ctrl + wheel zooms.
+    const tilesApi=doc.defaultView?.ShowaveSceneGrid||window.ShowaveSceneGrid,tilesList=doc.getElementById('sceneList');
+    if(tilesApi&&tilesList){try{return tilesApi.attach({panel,head,before,list:tilesList,tile:'.bc-scene',focus:'.bc-scene-monitor',store:'broadcast',keyId:'sceneView',keyClass:'tb-btn small showave-vector-control bc-scene-view',keys:true});}catch(error){console.error('[Broadcast] scene tiles failed',error);}}
+    const key=doc.createElement('button');key.type='button';key.id='sceneView';key.className='tb-btn small showave-vector-control bc-scene-view';
+    const storage=()=>doc.defaultView?.localStorage;
+    let index=0;try{index=Math.max(0,SCENE_VIEWS.findIndex(view=>view[0]===storage()?.getItem(SCENE_VIEW_KEY)));}catch(_){}
+    function paint(){
+      const [id,label,shape]=SCENE_VIEWS[index],next=SCENE_VIEWS[(index+1)%SCENE_VIEWS.length][1];
+      if(id==='large')panel.removeAttribute('data-scene-view');else panel.setAttribute('data-scene-view',id);
+      key.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" class="showave-control-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+shape+'</svg>';
+      key.dataset.sceneView=id;key.setAttribute('aria-label','Scene view: '+label+'. Change to '+next);
+      key.title='Scene view: '+label+' · Click for '+next+' · Shift-click steps back';
+    }
+    key.addEventListener('click',event=>{
+      index=(index+(event.shiftKey?SCENE_VIEWS.length-1:1))%SCENE_VIEWS.length;paint();
+      try{storage()?.setItem(SCENE_VIEW_KEY,SCENE_VIEWS[index][0]);}catch(_){}
+    });
+    head.insertBefore(key,before);paint();
+    return {destroy(){key.remove();panel.removeAttribute('data-scene-view');}};
+  }
   function mount({studio,templates,images,onCreated,onCustomize,onSceneAction,document:doc=document}){
     const dialog=doc.createElement('dialog');dialog.className='bc-scene-dialog';dialog.setAttribute('aria-labelledby','sceneToolsTitle');
     dialog.innerHTML=`<form id="sceneToolsForm">
@@ -103,7 +137,8 @@ window.OpenLiveSceneTools=(()=>{
       $('Summary').textContent=scene?((studio.LAYOUTS[scene.layout]?.label||scene.layout)+' · '+count+' SVG layer'+(count===1?'':'s')+(studio.previewWorkflow?' · Edits stay in Preview until Cut/Fade.':scene.id===studio.active()?.id?' · Currently on Programme; saved edits affect this scene.':'')):'';
       status('');fields();dialog.showModal();$('Name').focus();$('Name').select();
     }
-    return {create:()=>open('blank'),upload:()=>open('upload'),edit:scene=>open('blank',scene),close,destroy(){close();dialog.remove();}};
+    const sceneView=installSceneView(doc);
+    return {create:()=>open('blank'),upload:()=>open('upload'),edit:scene=>open('blank',scene),close,destroy(){close();dialog.remove();sceneView?.destroy();}};
   }
   return Object.freeze({mount});
 })();

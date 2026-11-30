@@ -203,3 +203,39 @@ table.datatable td.num, table.datatable th.num{ text-align:right;
   color:var(--n600); text-align:center; padding:var(--space-4); font-size:10.5px; }
 .win-drop.over{ border-color:var(--a400); color:var(--a200);
   box-shadow:0 0 0 1px var(--a400), 0 0 18px -6px var(--color-accent); }
+
+/* ---- SHOWAVE Live's values (design-system-20261130, step 3) ----------------------
+   The window components above at the sizes, type and paint SHOWAVE Live draws
+   (measured 30 Nov 2026). Same selectors, later in this sheet: these win over
+   the older lines above, and an app's own sheet still wins over both. Tokens
+   come from showave-ui.css; each var() falls back to Live's own value. */
+.win-title{ background-color:var(--head); background-image:var(--sw3-chassis-rail,none);
+  box-shadow:var(--sw3-chassis-rail-edge,none); border-bottom-color:var(--ui-seam-color,var(--line));
+  color:var(--txt); font-family:var(--ui-font,inherit); }
+.statusline{ background-color:var(--head); background-image:var(--sw3-chassis-rail,none);
+  box-shadow:var(--sw3-chassis-rail-edge,none); border-top-color:var(--ui-seam-color,var(--line));
+  color:var(--txt); }
+.tb-btn{ box-sizing:border-box; min-height:var(--ui-key-h,20px); padding:0 var(--ui-pad-key,8px);
+  line-height:calc(var(--ui-key-h,20px) - 2px); border:1px solid var(--inset);
+  border-radius:var(--ui-radius-key,4px); background-color:var(--sw-key-lo);
+  background-image:var(--sw-key-face); box-shadow:var(--sw-key-bevel); color:var(--txt);
+  font-size:var(--ui-fs-key,11px); font-weight:var(--ui-fw-key,500); }
+.tb-btn:hover{ background:var(--ui-key-hover,color-mix(in srgb,var(--color-accent) 22%,transparent));
+  border-color:var(--inset); }
+.tb-btn:active{ background:color-mix(in srgb,var(--color-accent) 30%,var(--sw-key-lo)); }
+.tb-btn.on{ background:color-mix(in srgb,var(--color-accent) 18%,var(--sw-key-lo)); background-image:none;
+  border-color:var(--inset); box-shadow:var(--sw-key-bevel); color:var(--txt-hi); }
+.tb-btn.danger:hover{ background:color-mix(in srgb,var(--red) 18%,var(--sw-key-lo)); border-color:var(--inset); }
+.tb-btn.small{ padding:0 var(--ui-pad-key-dense,6px); font-size:var(--ui-fs-key,11px); }
+.tb-btn.big{ padding:4px var(--space-4); }
+.tb-select{ box-sizing:border-box; min-height:var(--ui-key-h,20px); padding:0 6px; border-color:var(--inset);
+  border-radius:var(--ui-radius-field,3px); font-size:var(--ui-fs-key,11px); }
+.win-toolbar, .browser-tools{ box-sizing:border-box; min-height:var(--ui-bar-h,28px); padding:3px 6px; gap:6px; }
+.win-tabs{ align-items:center; gap:1px; padding:1px 2px; }
+.win-tab{ box-sizing:border-box; min-height:var(--ui-tab-h,20px); padding:0 var(--ui-pad-tab,8px);
+  line-height:var(--ui-tab-h,20px); border-right:0; border-radius:var(--ui-radius-tab,3px);
+  font-size:var(--ui-fs-tab,11px); color:var(--txt-dim); }
+.win-tab:hover{ color:var(--txt); background:var(--ui-tab-hover,color-mix(in srgb,var(--txt-hi) 6%,transparent)); }
+.win-tab.active, .win-tab.on{ color:var(--txt-hi); box-shadow:none;
+  background:var(--ui-tab-on-fill,color-mix(in srgb,var(--color-accent) 18%,transparent)); }
+.win-chip{ border-radius:var(--ui-radius-key,4px); font-size:10px; }

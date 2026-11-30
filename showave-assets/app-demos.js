@@ -5,10 +5,10 @@
   if (window[boot]) return;
   window[boot] = true;
   const base = new URL('.', document.currentScript?.src || location.origin + '/showave-assets/app-demos.js');
-  const ids = ['live','broadcast','map','grid','gsl5','timeline','forge','chaser','encode'];
-  const names = {live:'SHOWAVE Live',broadcast:'SHOWAVE Broadcast',map:'SHOWAVE Map',grid:'SHOWAVE Grid Tool',gsl5:'GSL5 Lighting Library',timeline:'SHOWAVE Timeline',forge:'SHOWAVE Forge',chaser:'SHOWAVE Chaser',encode:'SHOWAVE Encode'};
-  const descriptions = {live:'Build your picture with layers, clips and cues.',broadcast:'Arrange a scene and bring it to Programme.',map:'Shape your picture for the space.',grid:'Plan your LED wall, one pixel at a time.',gsl5:'Explore fixtures and shape the light.',timeline:'Put the moments of your show in order.',forge:'Connect nodes and follow the signal.',chaser:'Give your slices a rhythm.',encode:'Prepare your media for the show.'};
-  const guides = {live:'media-present#load',broadcast:'broadcast-guide#start-with-an-empty-canvas',map:'mapping-output#map',grid:'mapping-output#grid',gsl5:'creative-control#lighting',timeline:'creative-control#timeline',forge:'creative-control#forge',chaser:'mapping-output#chaser',encode:'creative-control#encode'};
+  const ids = ['live','broadcast','map','grid','stage','signing','gsl5','timeline','forge','chaser','encode'];
+  const names = {live:'SHOWAVE Live',broadcast:'SHOWAVE Broadcast',map:'SHOWAVE Map',grid:'SHOWAVE Grid Tool',stage:'SHOWAVE Stage',signing:'SHOWAVE Sign',gsl5:'GSL5 Lighting Library',timeline:'SHOWAVE Timeline',forge:'SHOWAVE Forge',chaser:'SHOWAVE Chaser',encode:'SHOWAVE Encode'};
+  const descriptions = {live:'Build your picture with layers, clips and cues.',broadcast:'Arrange a scene and bring it to Programme.',map:'Shape your picture for the space.',grid:'Plan your LED wall, one pixel at a time.',stage:'Orbit a five-face OX cube.',signing:'Explore the signing workspace.',gsl5:'Explore fixtures and shape the light.',timeline:'Put the moments of your show in order.',forge:'Connect nodes and follow the signal.',chaser:'Give your slices a rhythm.',encode:'Prepare your media for the show.'};
+  const guides = {live:'media-present#load',broadcast:'broadcast-guide#start-with-an-empty-canvas',map:'mapping-output#map',grid:'mapping-output#grid',stage:'mapping-output#grid',signing:'getting-started',gsl5:'creative-control#lighting',timeline:'creative-control#timeline',forge:'creative-control#forge',chaser:'mapping-output#chaser',encode:'creative-control#encode'};
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const mobileButtons = new Map();
   let dialog, modulePromise, renderer, module, opener, scrollState, current = 'live', tour = false, screenshot = false, ticket = 0;
@@ -173,7 +173,7 @@
     document.dispatchEvent(new CustomEvent('showave:demo-open'));
     stylesheet('app-demo-workspaces.css');
     try {
-      modulePromise ||= import(new URL('app-demo-workspaces.js?v=welcome-shell-2',base).href);
+      modulePromise ||= import(new URL('app-demo-workspaces.js?v=release-24',base).href);
       module=await modulePromise;
       if(request!==ticket||!dialog.open)return;
       dialog.querySelector('[data-demo-tour]').hidden=module.supportsWalkthrough===false;

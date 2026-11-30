@@ -1,0 +1,217 @@
+/* ===========================================================================
+   showave-ui.css: SHOWAVE Live's design as shared tokens (design-system-20261130)
+   ---------------------------------------------------------------------------
+   Every SHOWAVE app should look like SHOWAVE Live. This sheet holds Live's
+   measured values once, and every document reads them: openlive-appearance.js
+   links it in every page (right after itself, render-blocking, like the
+   interface-design sheet), and undocked panels and workspace windows copy it
+   from their owner with the other sheets.
+   Live itself does not change. Its values were read on 30 Nov 2026 from the
+   computed styles of index.html (Studio design, dark, 1400 x 900); light,
+   Tessera and Charter change only Live's colours, and every size below is
+   the same in all of them and at 1920 px.
+     1. Foundation: the tokens, and Live's bar and header material for the
+        documents that do not load openlive-depth-polish.css.
+     2. One family: the shared font token draws Live's family.
+     3. Shared chrome: the undocked workspace header, undocked panel headers
+        and the tools' own bars take Live's bar; one focus ring; Live's
+        scrollbars in Grid Tool and Preferences. (windows.css carries the
+        same values for its keys, tabs, title and tool bars.)
+   Performance: no :has() on html, :root or body, no :is() list as the last
+   compound, no universal rule outside the scrollbar pseudo-elements, which
+   are scoped to the two documents that need them.
+   =========================================================================== */
+
+/* ---- 1. Foundation: Live's values ----------------------------------------
+   Zero-weight selector (html): any page or design that sets a token itself
+   keeps it. Colours and materials point at the names openlive-appearance.js
+   writes for every palette and mode, so Light and the designs follow. */
+html{
+  /* type: Live's family (Segoe UI on Windows) and its sizes by role */
+  --ui-font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --ui-fs-bar:11.5px;        --ui-fw-bar:600;        /* top bar */
+  --ui-fs-menu:12px;                                 /* top-bar menu buttons */
+  --ui-fs-menu-row:11.5px;                           /* rows of an open menu */
+  --ui-fs-body:11.5px;                               /* body text, property values */
+  --ui-fs-header:11px;       --ui-fw-header:400;     /* panel header titles */
+  --ui-fs-heading:11px;      --ui-fw-heading:600;    /* section headings in panels */
+  --ui-fs-tab:11px;                                  /* tabs in panels */
+  --ui-fs-label:11px;                                /* property labels */
+  --ui-fs-key:11px;          --ui-fw-key:400;        /* text keys in panels (Live's most common weight) */
+  --ui-fs-key-dense:10px;                            /* dense keys: strips, transport */
+  --ui-fs-field:11.5px;      --ui-fs-search:11px;    /* fields */
+  --ui-fs-status:10.5px;                             /* status bar */
+  /* sizes */
+  --ui-bar-h:28px;           /* top bar: every app, docked and undocked */
+  --ui-menu-h:24px;          /* top-bar menu buttons */
+  --ui-ws-tab-h:27px;        --ui-ws-tab-w:28px;   --ui-ws-icon:19px;
+  --ui-header-h:22px;        /* panel headers */
+  --ui-heading-h:20px;       /* section headings */
+  --ui-status-h:20px;        /* status bar */
+  --ui-key-h:20px;           /* keys */
+  --ui-key-h-large:22px;     /* transport keys */
+  --ui-tab-h:20px;           /* tabs */
+  --ui-field-h:16px;         /* property fields and selects */
+  --ui-search-h:20px;        /* search and title fields */
+  --ui-select-h-header:18px; /* editor-type select in headers */
+  --ui-icon-btn:20px;        --ui-icon:12px;
+  --ui-menu-row-h:21.5px;
+  /* space */
+  --ui-pad-menu:7px;         --ui-pad-header:4px;  --ui-gap-header:3px;
+  --ui-pad-heading:8px;      --ui-pad-key:8px;     --ui-pad-key-dense:6px;
+  --ui-pad-field:4px;        --ui-pad-search:20px; --ui-pad-tab:8px;
+  --ui-pad-menu-row:24px;    /* left, room for the check column */
+  /* shape */
+  --ui-radius-key:4px;       --ui-radius-field:3px; --ui-radius-tab:3px;
+  --ui-radius-icon:3px;      --ui-radius-menu:4px;  --ui-radius-menu-row:2px;
+  --ui-radius-card:2px;
+  /* lines, ink, states */
+  --ui-seam-color:var(--sw3-chassis,color-mix(in srgb,var(--line) 80%,#000));
+  --ui-ink:var(--txt);       --ui-ink-dim:var(--txt-dim);  --ui-ink-hi:var(--txt-hi);
+  --ui-field-bg:var(--inset);
+  --ui-tab-on-fill:color-mix(in srgb,var(--color-accent) 18%,transparent);  /* selected: soft fill, no edge strip */
+  --ui-key-hover:color-mix(in srgb,var(--color-accent) 22%,transparent);
+  --ui-tab-hover:color-mix(in srgb,var(--txt-hi) 6%,transparent);
+  --ui-menu-hover:color-mix(in srgb,var(--txt-hi) 4%,transparent);
+  --ui-focus-width:2px;      --ui-focus-color:var(--theme-focus,#f6f7fa);
+  --ui-scrollbar:10px;
+  /* Live's bar and header material (openlive-depth-polish.css:1538-1562, the
+     same definitions). depth-polish sets them on html:root, so where it loads
+     its own win; these reach Stage, Book Studio, GSL5 and the utility windows. */
+  --sw3-chassis-rail:linear-gradient(180deg,color-mix(in srgb,var(--head) 95%,#fff 5%) 0,var(--head) 55%,color-mix(in srgb,var(--head) 95%,#000 5%) 100%);
+  --sw3-chassis-rail-lit:rgba(255,255,255,.05);
+  --sw3-chassis-rail-dark:rgba(0,0,0,.3);
+  --sw3-chassis-rail-edge:inset 0 1px 0 var(--sw3-chassis-rail-lit),inset 0 -1px 0 var(--sw3-chassis-rail-dark);
+  --sw3-chassis-cap:linear-gradient(180deg,color-mix(in srgb,var(--head) 90%,#fff 10%) 0,color-mix(in srgb,var(--head) 96%,#fff 4%) 50%,color-mix(in srgb,var(--head) 97%,#000 3%) 100%);
+  --sw3-chassis-cap-edge:inset 0 1px 0 var(--sw3-lip),inset 0 -1px 0 rgba(0,0,0,.34);
+}
+html[data-color-scheme="light"],html[data-appearance-mode="light"]{
+  --sw3-chassis-rail:linear-gradient(180deg,color-mix(in srgb,var(--head) 72%,#fff 28%) 0,color-mix(in srgb,var(--head) 90%,#fff 10%) 55%,var(--head) 100%);
+  --sw3-chassis-rail-lit:rgba(255,255,255,.8);
+  --sw3-chassis-rail-dark:rgba(0,0,0,.06);
+  --sw3-chassis-cap:linear-gradient(180deg,color-mix(in srgb,var(--head) 62%,#fff 38%) 0,color-mix(in srgb,var(--head) 82%,#fff 18%) 55%,var(--head) 100%);
+  --sw3-chassis-cap-edge:inset 0 1px 0 var(--sw3-lip),inset 0 -1px 0 rgba(0,0,0,.07);
+}
+/* Live's menu plate (openlive-depth-polish.css:1765-1788, the same definitions)
+   for the pages without depth-polish, and the band Live paints behind its
+   section headings (depth-polish's --sw3-inspect-band, which it keeps inside
+   the Properties panel) as a shared token. */
+html{
+  --sw3-popups-base:color-mix(in srgb,var(--menu-bg,var(--panel)) 94%,#fff 6%);
+  --sw3-popups-face:linear-gradient(180deg,color-mix(in srgb,var(--menu-bg,var(--panel)) 89%,#fff 11%) 0,var(--sw3-popups-base) 96px);
+  --sw3-popups-shade:inset 0 -1px 0 rgba(0,0,0,.3);
+  --sw3-popups-wash:color-mix(in srgb,var(--txt-hi) 7%,transparent);
+  --sw3-popups-tint:color-mix(in srgb,var(--color-accent) 11%,transparent);
+  --ui-band:linear-gradient(180deg,rgba(255,255,255,.06) 0,rgba(255,255,255,.012) 100%),var(--head);
+}
+html[data-color-scheme="light"],html[data-appearance-mode="light"]{
+  --sw3-popups-base:color-mix(in srgb,var(--menu-bg,var(--panel)) 64%,#fff 36%);
+  --sw3-popups-face:linear-gradient(180deg,color-mix(in srgb,var(--menu-bg,var(--panel)) 46%,#fff 54%) 0,var(--sw3-popups-base) 96px);
+  --sw3-popups-shade:inset 0 -1px 0 rgba(0,0,0,.08);
+  --sw3-popups-wash:color-mix(in srgb,var(--txt-hi) 6%,transparent);
+  --sw3-popups-tint:color-mix(in srgb,var(--color-accent) 9%,transparent);
+  --ui-band:linear-gradient(180deg,rgba(255,255,255,.55) 0,rgba(255,255,255,.08) 100%),var(--head);
+}
+
+/* ---- 2. One family ---------------------------------------------------------
+   nocturne.css's --font named Inter first. Live draws its body in its own
+   family, but Grid Tool (body.showave-grid), Map (.ao) and every windows.css
+   page (.win-root) draw font:var(--font), so they showed Inter. Same size and
+   line height as before; only the family becomes Live's. html:root outweighs
+   nocturne's and arena.css's :root. Utility windows keep their window size
+   (window-theme sets --font on their body); only their family stack is named
+   from the same token (it already drew Segoe UI on Windows). */
+html:root{
+  --font:11.5px/1.35 var(--ui-font);
+  --showave-window-font-family:var(--ui-font);
+}
+
+/* ---- 3. Shared chrome ------------------------------------------------------ */
+
+/* An undocked workspace window's header is Live's top bar: 28 px, Live's rail
+   material and seam; its buttons are Live's top-bar menu buttons. */
+html body #showave-detached-header:not(#_){
+  box-sizing:border-box; height:var(--ui-bar-h); min-height:var(--ui-bar-h); padding:0 6px 0 0; gap:2px;
+  background-color:var(--head); background-image:var(--sw3-chassis-rail); box-shadow:var(--sw3-chassis-rail-edge);
+  border:0; border-bottom:1px solid var(--ui-seam-color);
+  font-family:var(--ui-font); font-size:var(--ui-fs-bar); font-weight:var(--ui-fw-bar); line-height:1; color:var(--txt);
+}
+html body #showave-detached-header:not(#_) > button{
+  box-sizing:border-box; height:var(--ui-menu-h); min-height:0; padding:0 var(--ui-pad-menu);
+  border:0; border-radius:var(--ui-radius-icon); background:transparent; box-shadow:none;
+  font-family:var(--ui-font); font-size:var(--ui-fs-menu); font-weight:400; line-height:1; color:var(--txt);
+}
+html body #showave-detached-header:not(#_) > button:hover{ background:var(--ui-menu-hover); color:var(--txt-hi); }
+html body #showave-detached-header:not(#_) #showave-detached-tab{
+  box-sizing:border-box; height:calc(var(--ui-bar-h) - 1px); min-height:0;
+}
+
+/* An undocked panel's header is Live's panel cap (docked headers already are;
+   !important as depth-polish's docked rule is). */
+html body.ol-area-popup:not(#_) > .ol-area > .ol-area-header{
+  background:var(--sw3-chassis-cap) !important; box-shadow:var(--sw3-chassis-cap-edge) !important;
+  border-bottom:1px solid var(--ui-seam-color) !important;
+}
+
+/* The tools' own menu bars (Timeline, Forge, Map, Encode, Chaser) are 28 px
+   like Live's: docked they are lifted into Live's bar at 28 px already; this
+   makes their undocked windows match (it was 32 px). Live's own bar (the one
+   with the Home button), Grid Tool and Sign are left to their own steps. */
+html #timelineRoot > #menubar:not(#_),
+html #wireRoot > #menubar:not(#_),
+html #alleyRoot > #menubar:not(#_),
+html #chaserRoot > #menubar:not(#_),
+html #app > #menubar:not(.topbar):not(:has(> #showaveHomeButton)):not(#_){
+  height:var(--ui-bar-h) !important; min-height:var(--ui-bar-h) !important; flex:0 0 var(--ui-bar-h) !important;
+  padding-top:2px !important; padding-bottom:2px !important;
+}
+/* Live's bar has no glass reflection on top (openlive-start-splash.css:10). */
+html #timelineRoot > #menubar:not(#_)::before,
+html #wireRoot > #menubar:not(#_)::before,
+html #alleyRoot > #menubar:not(#_)::before,
+html #chaserRoot > #menubar:not(#_)::before,
+html #app > #menubar:not(.topbar):not(:has(> #showaveHomeButton)):not(#_)::before{ display:none !important; }
+
+/* The Show information strip (showave-show-header.js; Grid Tool, Map and
+   Chaser mount it under their bars, Live does not) = Live's panel cap. */
+html body .sw-show-header:not(#_){
+  background:var(--sw3-chassis-cap); box-shadow:var(--sw3-chassis-cap-edge); border-bottom:1px solid var(--ui-seam-color);
+}
+html body .sw-show-header:not(#_) .sw-show-summary{
+  min-height:calc(var(--ui-header-h) - 1px); padding:0 var(--ui-pad-header) 0 8px; gap:6px; font-size:var(--ui-fs-header);
+}
+html body .sw-show-header:not(#_) .sw-show-summary button{
+  box-sizing:border-box; min-height:0; height:var(--ui-key-h); padding:0 var(--ui-pad-menu); border:0; border-radius:var(--ui-radius-icon);
+}
+html body .sw-show-header:not(#_) .sw-show-summary button:hover{ background:var(--ui-tab-hover); color:var(--txt-hi); }
+
+/* One focus ring colour, Live's: the theme's focus ink (Live's rings all
+   resolve to --theme-focus, through depth-polish's --sw-focus). Each control
+   keeps its own ring width and offset, as Live's own controls do (inside on
+   most keys, just outside on fields and some keys); only the colour differed
+   between apps (blue in Stage and Book Studio, blue-grey in the utility
+   windows). Plain tag and class selectors keep these in Blink's indexed rule
+   buckets; :not(#_) gives them an id's weight over an app's own colour. */
+html body button:not(#_):focus-visible,
+html body a:not(#_):focus-visible,
+html body summary:not(#_):focus-visible,
+html body select:not(#_):focus-visible,
+html body textarea:not(#_):focus-visible,
+html body input:not(#_):focus-visible,
+html body .tb-btn:not(#_):focus-visible,
+html body .win-tab:not(#_):focus-visible,
+html body .side-tab:not(#_):focus-visible{
+  outline-color:var(--ui-focus-color) !important;
+}
+
+/* Live's scrollbars (arena.css): 10 px, the same track and thumb. Grid Tool
+   drew 7 px of its own, and Preferences asked for thin standard scrollbars,
+   which replace the styled ones. */
+body.showave-grid ::-webkit-scrollbar{ width:var(--ui-scrollbar); height:var(--ui-scrollbar); }
+body.showave-grid ::-webkit-scrollbar-track{ background:#161616; }
+body.showave-grid ::-webkit-scrollbar-thumb{ background:#3d3d3d; border:2px solid #161616; border-radius:5px; }
+body.showave-grid ::-webkit-scrollbar-thumb:hover{ background:#4c4c4c; }
+html body.showave-settings-window .win-content:not(#_),
+html body.showave-settings-window .pref-help:not(#_),
+html body.showave-settings-window .side-tabs:not(#_),
+html body.showave-settings-window .pref-help-b:not(#_){ scrollbar-width:auto; }

@@ -65,13 +65,18 @@
       },
       main:{name:''},
       panel:{
-        sizeX:Math.max(1, Math.round(safe.map.composition.width / pixel.numX)),
-        sizeY:Math.max(1, Math.round(safe.map.composition.height / pixel.numY)),
-        pitchX:3.9,
-        pitchY:3.9,
+        reference:pixel.reference !== false,
+        patternMode:pixel.patternMode||'auto',
+        checkerSettings:pixel.checkerSettings||{},
+        autoScreenColors:pixel.autoScreenColors !== false,
+        backgroundA:pixel.backgroundA || '#ff5757',backgroundB:pixel.backgroundB || '#8c52ff',
+        sizeX:Math.max(1, Math.round(pixel.cabinetPixelsW || safe.map.composition.width / pixel.numX)),
+        sizeY:Math.max(1, Math.round(pixel.cabinetPixelsH || safe.map.composition.height / pixel.numY)),
+        pitchX:pixel.cabinetPixelsW ? pixel.cabinetWidthMm/pixel.cabinetPixelsW : 3.9,
+        pitchY:pixel.cabinetPixelsH ? pixel.cabinetHeightMm/pixel.cabinetPixelsH : 3.9,
         unit:'mm',
         color1:packedToHex(pixel.color1, 0xff101010),
-        color2:packedToHex(pixel.color2, 0xffe6e6e6),
+        color2:pixel.reference !== false ? pixel.checkerForeground||'#b3d520' : packedToHex(pixel.color2, 0xffe6e6e6),
         gridColor:packedToHex(pixel.gridColor, 0xff3d4652),
         gridWidth:1,
         coordinates:pixel.showLabels ? 'mixed' : 'none',
@@ -83,7 +88,7 @@
         position:true,
         resolution:true,
         aspect:false,
-        physical:true,
+        physical:false,
         placement:'bottom-left'
       },
       deco:{
@@ -138,6 +143,11 @@
 
   function normalisePanel(raw, base, partial) {
     const value = raw && typeof raw === 'object' ? raw : {}, out = {};
+    if (!partial || own(value,'checkerSettings')) out.checkerSettings=global.ShowaveOutputChecker?.normalizeSettings?.(value.checkerSettings||base.checkerSettings)||JSON.parse(JSON.stringify(value.checkerSettings||base.checkerSettings||{}));
+    if (!partial || own(value,'reference')) out.reference=bool(value.reference,base.reference);
+    if (!partial || own(value,'patternMode')) out.patternMode=choice(value.patternMode,['auto','pattern','cabinets','classic'],base.patternMode||'auto');
+    if (!partial || own(value,'autoScreenColors')) out.autoScreenColors=bool(value.autoScreenColors,base.autoScreenColors);
+    for(const key of ['backgroundA','backgroundB']) if(!partial || own(value,key)) out[key]=color(value[key],base[key]);
     if (!partial || own(value, 'sizeX')) out.sizeX = integer(value.sizeX, base.sizeX, 1, 8192);
     if (!partial || own(value, 'sizeY')) out.sizeY = integer(value.sizeY, base.sizeY, 1, 8192);
     if (!partial || own(value, 'pitchX')) out.pitchX = number(value.pitchX, base.pitchX, 0.001, 10000);
@@ -247,6 +257,7 @@
 
   function targets(project) {
     const safe = C.normaliseProject(project), stem = safeName(safe.name, 'SHOWAVE-Chaser');
+    if(safe.targetGrouping?.sourceMap) safe.map=C.normaliseMap(safe.targetGrouping.sourceMap);
     const input = {
       id:'input', kind:'input', name:'Input Map', screenId:null,
       width:safe.map.composition.width, height:safe.map.composition.height,
@@ -547,6 +558,13 @@
 
   function drawInfo(ctx, slice, box, points, metrics, style, font, scale) {
     const info = style.info, panel = style.panel, lines = [];
+    if(panel.reference && global.ShowaveOutputChecker) {
+      const names=[slice.screenName, style.main.name || slice.name].filter((v,i,a)=>v&&a.indexOf(v)===i);
+      if(info.resolution) names.push(Math.round(metrics.width)+' × '+Math.round(metrics.height)+' px');
+      if(info.physical&&panel.realCabinets&&panel.linkedPhysical) names.push(physicalLabel(metrics.width,metrics.height,panel));
+      if(info.name || info.screen || info.resolution) global.ShowaveOutputChecker.badge(ctx,box,names,{scale,screen:panel.screen||null,settings:panel.settings,nativeWidth:metrics.width,nativeHeight:metrics.height,outputX:metrics.topLeft.x,outputY:metrics.topLeft.y,inputX:slice.input?.x,inputY:slice.input?.y,cabinetRects:panel.cabinetRects,maskWidth:panel.maskWidth,maskHeight:panel.maskHeight,points:points&&!axisAlignedQuad(points)?points:null});
+      return;
+    }
     if (info.name) lines.push(style.main.name || slice.name);
     if (info.screen) lines.push(slice.screenName);
     if (info.position) lines.push(`${Math.round(metrics.topLeft.x)}, ${Math.round(metrics.topLeft.y)}`);
@@ -614,6 +632,8 @@
   }
 
   function drawPanelRaster(ctx, box, panel, columns, rows, cellWidth, cellHeight, exportScale) {
+    if(panel.reference && global.ShowaveOutputChecker) {global.ShowaveOutputChecker.paint(ctx,box,{columns,rows,...panel,color:panel.color2,accent:panel.accent,backgroundA:panel.backgroundA,backgroundB:panel.backgroundB});return;}
+
     const cells = columns * rows;
     /* Dense 1–4 px panel grids can contain millions of cells. A 2×2 repeating
        tile produces the same clipped raster in constant drawing work and
@@ -671,6 +691,21 @@
   }
 
   function drawWarpedPanelRaster(ctx, points, panel, columns, rows, exportScale) {
+    if(panel.reference && global.ShowaveOutputChecker) {
+      if(global.ShowaveOutputChecker.paintQuad){global.ShowaveOutputChecker.paintQuad(ctx,points,{...panel,columns,rows,color:panel.color2});return;}
+      const box={x:Math.min(...points.map(p=>p.x)),y:Math.min(...points.map(p=>p.y)),w:Math.max(...points.map(p=>p.x))-Math.min(...points.map(p=>p.x)),h:Math.max(...points.map(p=>p.y))-Math.min(...points.map(p=>p.y))};
+      const checkerColors=global.ShowaveOutputChecker.cellColors({...panel,color:panel.color2});
+      ctx.fillStyle=global.ShowaveOutputChecker.background(ctx,box,checkerColors.backgroundA,checkerColors.backgroundB);ctx.fill();
+      // Projective cell boundaries follow true panel pixel fractions.
+      if(Math.ceil(columns)*Math.ceil(rows)>65536) throw new RangeError('Panel grid too dense');
+      for(let row=0;row<rows;row++) for(let col=0;col<columns;col++) {
+        const corners=[quadPoint(points,col/columns,row/rows),quadPoint(points,Math.min(1,(col+1)/columns),row/rows),quadPoint(points,Math.min(1,(col+1)/columns),Math.min(1,(row+1)/rows)),quadPoint(points,col/columns,Math.min(1,(row+1)/rows))];
+        if((row+col)%2===0)fillQuad(ctx,corners,checkerColors.tile);
+        if(box.w/columns>=4&&box.h/rows>=4&&makePath(ctx,corners)){ctx.strokeStyle=panel.realCabinets&&(col+1>columns+1e-7||row+1>rows+1e-7)?checkerColors.partial:checkerColors.grid;ctx.lineWidth=Math.max(1,panel.density||1);ctx.stroke();}
+      }
+      global.ShowaveOutputChecker.calibrationMarks(ctx,box,panel);
+      return;
+    }
     const cells = columns * rows;
     /* A repeating CanvasPattern cannot be projectively mapped by Canvas 2D.
        Keep transformed quads exact and fail fast before an authored 1 px grid
@@ -726,21 +761,38 @@
       try {
         ctx.beginPath(); ctx.rect(layout.stage.x, layout.stage.y, layout.stage.w, layout.stage.h); ctx.clip();
 
+        // HUE Shift "Screens" follows the authored display order of the whole map, as in the preview.
+        const orderSource=C.normaliseProject(project),displayOrder=new Map();
+        for(const s of C.flatSlices(orderSource.targetGrouping?.sourceMap||orderSource.map)){const id=s.parentId||s.id;if(!displayOrder.has(id))displayOrder.set(id,displayOrder.size);}
         layout.slices.forEach(slice => {
           if (!makePath(ctx, slice.points)) return;
           const style = mergedStyle(settings, slice.id), panel = style.panel, box = slice.box;
+          panel.settings=global.ShowaveOutputChecker?.normalizeSettings?.(project.pixelMap?.checkerSettings||panel.checkerSettings)||panel.checkerSettings||{};
+          const cabinet=panel.patternMode==='pattern'&&panel.settings.tile?.mode!=='cabinets'?null:project.pixelMap?.cabinetsBySlice?.[slice.id];
+          if(panel.reference&&cabinet?.pixelsW>0&&cabinet?.pixelsH>0){panel.sizeX=cabinet.pixelsW;panel.sizeY=cabinet.pixelsH;panel.pitchX=cabinet.cabinetW/cabinet.pixelsW;panel.pitchY=cabinet.cabinetH/cabinet.pixelsH;}
+          panel.screen=global.ShowaveOutputChecker?.screenOf?.(project.pixelMap?.cabinetsBySlice?.[slice.id])||null; // the Grid screen for the canvas look
+          const screenIndex=layout.slices.findIndex(s=>s.id===slice.id);
+          if(panel.reference && panel.autoScreenColors && global.ShowaveOutputChecker) Object.assign(panel,global.ShowaveOutputChecker.screenStyle(slice.id,screenIndex,{identity:panel.settings.identity}));
           const metrics = geometryMetrics(slice.geometry), warped = slice.points.length === 4 && !axisAlignedQuad(slice.points);
+          panel.nativeWidth=metrics.width;panel.nativeHeight=metrics.height;panel.outputX=metrics.topLeft.x;panel.outputY=metrics.topLeft.y;panel.screenIndex=displayOrder.get(slice.id)??screenIndex;
           /* Size X/Y is the authored panel resolution. A slice rarely divides by
              it perfectly, so use the nearest whole panel count and fit that grid
              to the slice instead of emitting a clipped sliver panel. */
-          const columns = Math.max(1, Math.round(metrics.width / panel.sizeX));
-          const rows = Math.max(1, Math.round(metrics.height / panel.sizeY));
+          const calibrationSpec=global.ShowaveOutputChecker?.panelGrid(metrics.width,metrics.height,cabinet,{columns:project.pixelMap?.numX||8,rows:project.pixelMap?.numY||8,auto:panel.patternMode!=='pattern',settings:panel.settings});
+          panel.realCabinets=calibrationSpec?.kind==='cabinets';panel.linkedPhysical=!!(cabinet?.cabinetW>0&&cabinet?.cabinetH>0);panel.density=Math.max(.5,exportScale);
+          const columns = panel.reference ? calibrationSpec?.columns||8 : Math.max(1, Math.round(metrics.width / panel.sizeX));
+          const rows = panel.reference ? calibrationSpec?.rows||8 : Math.max(1, Math.round(metrics.height / panel.sizeY));
           const cellWidth = metrics.width * exportScale / columns;
           const cellHeight = metrics.height * exportScale / rows;
           ctx.save();
           try {
             ctx.clip();
-            if (warped) drawWarpedPanelRaster(ctx, slice.points, panel, columns, rows, exportScale);
+            if(panel.reference&&Array.isArray(cabinet?.cabinetRects)&&global.ShowaveOutputChecker){
+              panel.cabinetRects=cabinet.cabinetRects;panel.maskWidth=cabinet.outputWidthPx||cabinet.cols*cabinet.pixelsW;panel.maskHeight=cabinet.outputHeightPx||cabinet.rows*cabinet.pixelsH;
+              const checkerOptions={...panel,color:panel.color2,columns:cabinet.cols,rows:cabinet.rows};
+              if(warped)global.ShowaveOutputChecker.paintQuad(ctx,slice.points,checkerOptions);
+              else global.ShowaveOutputChecker.paint(ctx,box,checkerOptions);
+            }else if (warped) drawWarpedPanelRaster(ctx, slice.points, panel, columns, rows, exportScale);
             else drawPanelRaster(ctx, box, panel, columns, rows, box.w / columns, box.h / rows, exportScale);
 
             const coordinateSize = panel.coordinateSize * exportScale;

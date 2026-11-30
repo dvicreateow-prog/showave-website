@@ -1,0 +1,36 @@
+/* Grid's Screen / Cabinet hierarchy shares Mapper's compact panel language. */
+body.showave-grid #gridSectionSetup #mixedZoneEditor{max-height:none;height:auto}
+body.showave-grid #gridSectionSetup .grid-screen-tree-help{margin:3px 0 7px;padding:5px 6px;border:1px solid var(--line);color:var(--txt-dim);font-size:10px;line-height:1.45}
+body.showave-grid #gridSectionSetup .grid-screen-tree-help strong{color:var(--txt);font-weight:600}
+body.showave-grid #gridSectionSetup .grid-screen-tree-item{margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;background:var(--panel)}
+body.showave-grid #gridSectionSetup .grid-screen-tree-item>summary{display:flex;align-items:center;gap:3px;min-height:34px;padding:2px 3px;background:linear-gradient(color-mix(in srgb,var(--head) 94%,var(--txt-hi)),var(--head))!important;box-shadow:inset 0 1px 0 color-mix(in srgb,var(--txt-hi) 8%,transparent);list-style:none}
+body.showave-grid #gridSectionSetup .grid-screen-tree-item>summary::-webkit-details-marker{display:none}
+body.showave-grid #gridSectionSetup .grid-screen-tree-item .mixed-screen-heading{min-width:0;flex:1;gap:2px}
+body.showave-grid #gridSectionSetup .grid-screen-tree-item .mixed-screen-heading strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}
+body.showave-grid #gridSectionSetup .grid-screen-tree-item .mixed-screen-heading small{font-size:8px;line-height:1.3;white-space:normal}
+body.showave-grid #gridSectionSetup .grid-screen-icon-button{display:grid;place-items:center;flex:0 0 19px;width:19px;height:22px;min-height:22px;margin:0;padding:3px;border:1px solid transparent;border-radius:2px;background:transparent;color:var(--txt-dim);box-shadow:none;cursor:pointer}
+body.showave-grid #gridSectionSetup .grid-screen-icon-button svg,.grid-screen-type-icon svg{display:block;width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+body.showave-grid #gridSectionSetup .grid-screen-type-icon{display:grid;place-items:center;flex:0 0 13px;color:var(--color-accent)}
+body.showave-grid #gridSectionSetup .grid-screen-visibility[aria-pressed=true]{color:var(--color-accent)}
+body.showave-grid #gridSectionSetup .grid-screen-visibility[aria-pressed=false]{opacity:.6}
+body.showave-grid #gridSectionSetup .grid-screen-icon-button:hover{border-color:var(--line2);color:var(--txt-hi);background:var(--inset)}
+body.showave-grid #gridSectionSetup .grid-screen-delete:hover{color:var(--red,#df7474)}
+body.showave-grid #gridSectionSetup .grid-screen-tree-item.is-screen-hidden .mixed-screen-heading{color:var(--txt-dim)}
+body.showave-grid #gridSectionSetup .grid-screen-tree-item .mixed-screen-settings-button{flex-basis:19px;width:19px;min-height:22px}
+body.showave-grid #gridSectionSetup .grid-screen-tree-item .mixed-screen-chevron{flex-basis:6px;font-size:11px}
+body.showave-grid #gridSectionSetup .grid-screen-draft{flex:none;color:var(--color-accent);font-size:8px}
+body.showave-grid #gridSectionSetup .grid-screen-draft[hidden],body.showave-grid #gridSectionSetup .grid-screen-delete-confirm[hidden]{display:none}
+body.showave-grid #gridSectionSetup .grid-screen-measures{padding:6px;border-block:1px solid var(--line);background:var(--inset);font-size:9px}
+body.showave-grid #gridSectionSetup .grid-screen-measures>div{display:flex;justify-content:space-between;gap:6px;min-height:18px}
+body.showave-grid #gridSectionSetup .grid-screen-measures span{color:var(--txt-dim)}
+body.showave-grid #gridSectionSetup .grid-screen-measures output{color:var(--txt);font-variant-numeric:tabular-nums}
+body.showave-grid #gridSectionSetup .grid-screen-measures p{margin:3px 0 0;color:var(--txt-dim);font-size:8px;line-height:1.4}
+body.showave-grid #gridSectionSetup .grid-screen-branch{margin:2px 0;padding:4px 0;border-top:1px solid var(--line);font-size:10px;font-weight:600;color:var(--txt-hi)}
+body.showave-grid #gridSectionSetup .grid-screen-edit-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px;padding:6px;border-top:1px solid var(--line);background:var(--panel)}
+body.showave-grid #gridSectionSetup .grid-screen-edit-actions>span{flex:1 1 100%;font-size:9px;line-height:1.4;color:var(--txt-dim);overflow-wrap:anywhere}
+body.showave-grid #gridSectionSetup .grid-screen-edit-actions>.button{min-height:23px;padding:2px 9px;font-size:10px}
+body.showave-grid #gridSectionSetup .grid-screen-delete-confirm{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:5px;padding:6px;border-bottom:1px solid var(--line);background:var(--inset)}
+body.showave-grid #gridSectionSetup .grid-screen-delete-confirm p{flex:1 1 100%;margin:0 0 3px;color:var(--txt);font-size:10px}
+body.showave-grid #gridSectionSetup .grid-screen-undo{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:6px;color:var(--txt-dim);font-size:10px}
+body.showave-grid #gridSectionSetup .grid-screen-tree-item :is(button,input,select):focus-visible{outline:2px solid var(--theme-focus,var(--color-accent));outline-offset:-2px}
+@media(forced-colors:active){body.showave-grid #gridSectionSetup .grid-screen-tree-item>summary{background:Canvas!important;box-shadow:none}}

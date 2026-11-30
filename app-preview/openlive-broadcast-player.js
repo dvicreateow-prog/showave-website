@@ -20,7 +20,7 @@ window.OpenLiveBroadcastPlayer=(()=>{
     };
     const commands={};
     if(transport){
-      for(const name of ['play','pause','stop','seek','direction','loop','mode'])
+      for(const name of ['play','pause','stop','seek','direction','loop','mode','previous','next','goto'])
         if(callable(transport,name))commands[name]=value=>transport[name](value);
       if(callable(transport,'setRate'))commands.rate=value=>transport.setRate(value);
       if(callable(transport,'pause')&&callable(transport,'seek')&&callable(transport,'bounds'))
@@ -58,6 +58,7 @@ window.OpenLiveBroadcastPlayer=(()=>{
       if(transport){
         if(runtime.audioOnly)result.transition=false;
         if(transport.state?.()==='Released')return {};
+        if(runtime.sourceType==='video-slideshow'&&!transport.details?.().count)for(const name of ['play','pause','stop','seek','cue','next','previous','goto'])result[name]=false;
       }else if(slides){
         let state;try{state=slideState();}catch(_){return {};}
         if(state.disposed)return {};
@@ -79,12 +80,13 @@ window.OpenLiveBroadcastPlayer=(()=>{
       const status=health();
       if(transport){
         const bounds=transport.bounds(),detail=transport.details?.()||{},state=transport.state();
+        if(runtime.sourceType==='video-slideshow'&&detail.count===0)return {phase:'empty',ready:false,frameReady:false,page:0,pageCount:0,error:'',transport:'paused'};
         const error=detail.error||element?.error?.message||'';
         const decoded=element?.readyState>=2;
         const ready=state!=='Released'&&bounds.duration>0&&decoded&&!element?.error&&(status?.ok!==false);
         return {phase:state==='Released'?'released':error?'error':ready?'ready':'loading',ready,
           position:Number(element.currentTime)||0,duration:bounds.duration,transport:detail.playing?'playing':'paused',
-          error:error||status?.why||'',frameReady:ready};
+          error:error||status?.why||'',frameReady:ready,...(runtime.sourceType==='video-slideshow'?{page:detail.index,pageCount:detail.count}:{})};
       }
       if(slides){
         const state=slideState(),live=native(runtime),count=Number(live?state.slideCount:state.count)||0,

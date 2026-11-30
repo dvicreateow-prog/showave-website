@@ -12,8 +12,9 @@
    The local file picker gives the helper the original filesystem path. Media
    remains there: browser playback reads that path through a session URL, and
    native codecs open it directly. Browser-only drops retain File capabilities.
-   Folder handles, selected files, masks and LUTs are held in memory only. A new
-   page starts empty, without restoring a browser database or duplicating media.
+   Imported video bytes are retained locally so saved Shows can reopen them.
+   Only videos referenced by an opened Show are restored; folder handles, masks
+   and LUTs continue to belong to the running session.
 
    Browser-native Files become blob: URLs. URL.createObjectURL on a File is O(1)
    and decoding begins only when a <video> fetches one. Unsupported browser
@@ -51,11 +52,120 @@ const VIDEO_EXT = [
   'mjpeg','mjpg','ogm','bik','bik2','smk','roq','gxf','lxf','wtv','dvr-ms','dav',
   'dxv','hap','prores','notch','r3d','braw'
 ];
-/* stills.htm explicitly supports PNG, JPEG and TIFF. Animated GIF is routed as
-   moving media through the native video tier instead of being frozen as a
-   still. Browser-decodable WebP/AVIF/BMP/SVG remain useful additional inputs. */
+/* stills.htm explicitly supports PNG, JPEG and TIFF. Animated GIF, APNG, WebP
+   and AVIF are moving media decoded by openlive-animated-image.js; the native
+   tier is only their fallback. Browser-decodable BMP/SVG remain useful inputs. */
 const IMAGE_EXT = ['png','jpg','jpeg','tif','tiff','webp','avif','bmp','svg'];
 const AUDIO_EXT = ['wav','mp3','m4a','aac','oga','flac','opus'];
+/* HTML files: live pictures rendered by the SHOWAVE desktop app (openlive-html-source.js).
+   UNDOCUMENTED — inferring: they behave like a source/generator (sources.htm). */
+const HTML_EXT = ['html','htm','xhtml'];
+function htmlAvailability(){
+  if(window.OpenLiveDesktop&&window.OpenLiveDesktop.htmlSources) return {ok:true,reason:''};
+  return {ok:false,reason:window.OpenLiveDesktop
+    ? 'This SHOWAVE desktop version cannot render HTML files. Install the latest SHOWAVE release.'
+    : 'HTML files play in the SHOWAVE desktop app, which renders them on the GPU. The browser app cannot render them.'};
+}
+let htmlSourceLoad=null;
+function htmlSourceModule(){
+  if(window.OpenLiveHtmlSource) return Promise.resolve(window.OpenLiveHtmlSource);
+  if(typeof document==='undefined' || !document.head) return Promise.resolve(null);
+  if(!htmlSourceLoad) htmlSourceLoad=new Promise(resolve=>{
+    const script=document.createElement('script');
+    const finish=value=>{ clearTimeout(timer); if(!value) htmlSourceLoad=null; resolve(value); };
+    const timer=setTimeout(()=>finish(null),8000);
+    script.src='openlive-html-source.js'; script.async=true;
+    script.onload=()=>finish(window.OpenLiveHtmlSource||null);
+    script.onerror=()=>finish(null);
+    document.head.appendChild(script);
+  });
+  return htmlSourceLoad;
+}
+/* Animated images. UNDOCUMENTED — inferring: stills.htm covers stills only.
+   Chromium's own ImageDecoder plays GIF, APNG, animated WebP and AVIF image
+   sequences in this page, so they need no original path, helper or installed
+   FFmpeg. The module loads on first use; without it the old routing applies. */
+let animatedImageLoad=null;
+function animatedImageModule(){
+  if(window.OpenLiveAnimatedImage) return Promise.resolve(window.OpenLiveAnimatedImage);
+  if(typeof ImageDecoder!=='function' || typeof document==='undefined' || !document.head)
+    return Promise.resolve(null);
+  if(!animatedImageLoad) animatedImageLoad=new Promise(resolve=>{
+    const script=document.createElement('script');
+    const finish=value=>{ clearTimeout(timer); if(!value) animatedImageLoad=null; resolve(value); };
+    const timer=setTimeout(()=>finish(null),8000);
+    script.src='openlive-animated-image.js'; script.async=true;
+    script.onload=()=>finish(window.OpenLiveAnimatedImage||null);
+    script.onerror=()=>finish(null);
+    document.head.appendChild(script);
+  });
+  return animatedImageLoad;
+}
+/* {animated,type} for a GIF/PNG/WebP/AVIF, judged by content. null leaves the
+   existing routing alone: no decoder in this browser, or not one of these. */
+async function animatedImageInfo(file){
+  if(!file || typeof ImageDecoder!=='function' || !/^(?:gif|png|apng|webp|avif)$/.test(extOf(file.name)) &&
+     !/^image\/(?:gif|a?png|webp|avif)$/i.test(String(file.type||''))) return null;
+  try {
+    const animated=await animatedImageModule();
+    return animated ? await animated.sniff(file) : null;
+  } catch(error){ return null; }
+}
+/* An animated PNG, WebP or AVIF arrives as a still. Its first metadata or poster
+   probe looks at its header once, before any still metadata is published, and
+   turns it into moving media. Concurrent probes share that one answer. A Slot
+   that already shows the still re-attaches on its next tick (ArenaMedia keys a
+   decoder by its source token) and switches over. */
+const stillChecks=new WeakMap();
+function animateStill(clip){
+  const pending=clip&&stillChecks.get(clip);
+  if(pending) return pending;
+  if(!clip || clip.mediaKind!=='image' || clip.requiresPrepare) return Promise.resolve(false);
+  const task=(async()=>{
+    const file=state.sourceFiles.get(clip.id), info=await animatedImageInfo(file);
+    if(!info || !info.animated || !registeredClip(clip) || clip.mediaKind!=='image' || clip.requiresPrepare ||
+       state.sourceFiles.get(clip.id)!==file) return false;
+    const stale=clip.video;
+    clip.mediaKind='video'; clip.hasVideo=true; clip.hasAudio=false; clip.isStill=false;
+    clip.animatedImage=info.type;
+    routeNativeClip(clip,file,null,null);
+    if(typeof stale==='string' && stale.startsWith('blob:') && stale!==clip.poster)
+      try { URL.revokeObjectURL(stale); } catch(error){}
+    return true;
+  })();
+  stillChecks.set(clip,task);
+  return task;
+}
+/* First-frame thumbnail for a converted image, read from its own file: the Clip
+   no longer has a still URL. Failure just leaves the row without a picture. */
+function stillPoster(clip){
+  const file=state.sourceFiles.get(clip.id);
+  if(!file || clip.poster || typeof Image!=='function') return Promise.resolve(clip.poster||null);
+  let url=null, temporary=false;
+  try { url=file._openliveURL || URL.createObjectURL(file); temporary=!file._openliveURL; }
+  catch(error){ return Promise.resolve(null); }
+  return new Promise(resolve=>{
+    const img=new Image();
+    const finish=value=>{
+      img.onload=img.onerror=null; try { img.src=''; } catch(error){}
+      if(temporary) try { URL.revokeObjectURL(url); } catch(error){}
+      resolve(value);
+    };
+    img.onload=()=>{
+      const w=img.naturalWidth, h=img.naturalHeight;
+      if(!registeredClip(clip) || clip.poster || !(w>0 && h>0)) return finish(clip.poster||null);
+      const scale=Math.min(1,320/Math.max(w,h)), canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,Math.round(w*scale)); canvas.height=Math.max(1,Math.round(h*scale));
+      canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+      canvas.toBlob(blob=>{
+        if(blob && registeredClip(clip) && !clip.poster) clip.poster=URL.createObjectURL(blob);
+        finish(clip.poster||null);
+      },'image/png');
+    };
+    img.onerror=()=>finish(null);
+    img.src=url;
+  });
+}
 /* These suffixes are not useful browser probes. Route them directly to native
    decoding; MOV/MP4 versions of the same codecs reach it after the real browser
    probe rejects their codec track. */
@@ -74,7 +184,7 @@ const NATIVE_QT_TAGS = new Set([...DXV_TAGS,...PRORES_TAGS,...HAP_TAGS,...NOTCHL
 
 const extOf  = n => { const m = /\.([^.]+)$/.exec(String(n)); return m ? m[1].toLowerCase() : ''; };
 const kindOf = input => { const n=input&&typeof input==='object'?input.name:input, e = extOf(n);
-  return VIDEO_EXT.includes(e) ? 'video' : IMAGE_EXT.includes(e) ? 'image'
+  return HTML_EXT.includes(e) ? 'html' : VIDEO_EXT.includes(e) ? 'video' : IMAGE_EXT.includes(e) ? 'image'
        : AUDIO_EXT.includes(e) ? 'audio'
        : input&&typeof input.type==='string'&&input.type.startsWith('video/') ? 'video'
        : input&&typeof input.type==='string'&&input.type.startsWith('image/') ? 'image'
@@ -775,6 +885,7 @@ function browserVideoMetadata(clip){
 async function discoverMetadata(clip){
   if(clip.mediaKind==='image'){
     if(clip.requiresPrepare){ await clip.ensurePlayable(); applyStillMetadata(clip); return clip; }
+    if(await animateStill(clip)){ await clip.ensurePlayable(); return clip; }
     return probeImageMetadata(clip,false);
   }
   if(clip.mediaKind==='audio') return probeAudio(clip);
@@ -917,6 +1028,40 @@ async function ensureNativeClip(clip){
      mounted Clip canvas on every XHR progress event. */
   emit({kind:'clip',id:clip.id});
   clip.preparePromise=Promise.resolve().then(async()=>{
+    if(clip.htmlSource){
+      /* Rendered by the desktop app: no helper decode and no FFmpeg. */
+      const html=await htmlSourceModule();
+      if(!html) throw Object.assign(new Error(htmlAvailability().reason||
+        'The HTML source renderer could not load.'),{status:415,verbatim:true});
+      return html.prepare(file,clip.prepareKey,(done,total,phase)=>{
+        if(MEDIA.find(clip.id)!==clip) return;
+        clip.prepareProgress={phase:phase||'open',done:done||0,total:total||0};
+        emit({kind:'clip',id:clip.id});
+      });
+    }
+    if(clip.animatedImage){
+      /* Decoded in this page: no original path, helper or installed FFmpeg. */
+      const animated=await animatedImageModule();
+      if(animated){
+        let reported=0;
+        try {
+          return await animated.prepare(file,clip.prepareKey,(done,total,phase)=>{
+            const now=performance.now();
+            if(MEDIA.find(clip.id)!==clip || done<total && now-reported<120) return;
+            reported=now;
+            clip.prepareProgress={phase:phase||'decode',done:done||0,total:total||0};
+            emit({kind:'clip',id:clip.id});
+          });
+        } catch(error){
+          /* FFmpeg may still open a GIF which the browser decoder rejects. It needs
+             the verified original, which resolveOriginal finds for a browser File;
+             without one, the browser decoder's reason is the useful message. */
+          if(extOf(file.name)!=='gif') throw error;
+          if(!file._openlivePath){ try { await resolveOriginal(file); } catch(resolveError){ throw error; } }
+        }
+      }
+      clip.animatedImage=null;
+    }
     const original=file._openlivePath ? file : await resolveOriginal(file);
     if(MEDIA.find(clip.id)!==clip)
       throw new Error('The media was removed while its original location was being verified.');
@@ -959,7 +1104,7 @@ async function ensureNativeClip(clip){
     clip.pixelAspectRatio=Number(rec.pixelAspectRatio)||1;
     clip.fps=rec.fps||clip.fps;
     clip.hasAlpha=!!rec.hasAlpha; clip.keyed=!!rec.hasAlpha;
-    if(clip.mediaKind==='image') applyStillMetadata(clip);
+    if(clip.mediaKind==='image' || clip.animatedImage && rec.frames===1) applyStillMetadata(clip);
     if(rec.codecName){
       clip.sourceCodec=String(rec.codecName).toLowerCase();
       clip.sourceTag=String(rec.codecName).toUpperCase();
@@ -986,7 +1131,7 @@ async function ensureNativeClip(clip){
        A stopped/restarting loopback tier remains retryable on the next gesture. */
     const terminal=err&&(err.status===409 || err.status===415 || err.status===422);
     clip.prepareState='error'; clip.prepareProgress=null; clip.playable=!terminal;
-    clip.unplayableReason=err&&err.originalUnverified
+    clip.unplayableReason=err&&(err.originalUnverified||err.verbatim)
       ? String(err.message)
       : (terminal?'Native decoder rejected this file (unsupported or corrupt): '
         :'Native media open failed: ')+String(err&&err.message||err);
@@ -1000,6 +1145,17 @@ async function ensureNativeClip(clip){
 async function configureVisualClip(clip,file){
   clip.sourceReference=clip.sourceReference||sourceReferenceOf(file);
   clip.originalSource=clip.originalSource||file.originalSource||file;
+  if(clip.mediaKind==='html'){
+    /* Never saved as video bytes and never a still: the page runs on its own clock. */
+    clip.mediaKind='video'; clip.htmlSource=true; clip.hasVideo=true; clip.hasAudio=false;
+    routeNativeClip(clip,file,null,null);
+    return clip;
+  }
+  if(clip.mediaKind==='video' && extOf(file.name)==='gif' && typeof ImageDecoder==='function'){
+    clip.animatedImage='image/gif';
+    routeNativeClip(clip,file,null,null);
+    return clip;
+  }
   if(clip.mediaKind!=='video'){
     state.sourceFiles.set(clip.id,file);
     if(clip.mediaKind==='image' && /^(?:tif|tiff)$/.test(extOf(file.name))){
@@ -1233,6 +1389,7 @@ async function toClips(found, root, options={}){
      make a separate readable Audio file disappear too. */
   for(const f of found){
     if(f.kind === 'audio') continue;
+    if(f.kind === 'html' && !htmlAvailability().ok) continue;
     let file=f.file;
     try { if(!file) file = await f.handle.getFile(); }
     catch(e){ continue; }                                      // vanished or unreadable between walk and now
@@ -1386,8 +1543,17 @@ function schedulePosterPump(){
   else if(typeof requestIdleCallback==='function') requestIdleCallback(run,{timeout:120});
   else queueMicrotask(run);
 }
+/* Two parallel probes kept every finished above-4K probe's decoder memory
+   until the batch went idle (eight 8K files: GPU memory 4.2 -> 8.5 GB), one
+   lane released it between probes (peak 4.6 GB) in nearly the same time. Once
+   a probed source is larger than 4K the rest of the batch runs one lane. */
+function posterLanes(){ return state.posterHeavyBatch ? 1 : POSTER_PARALLEL; }
+function notePosterSize(c){
+  if(Number(c&&c.width)*Number(c&&c.height) > 3840*2160) state.posterHeavyBatch=true;
+}
 function pumpPosters(){
-  while(state.posterBusy < POSTER_PARALLEL && state.posterQueue.length){
+  if(!state.posterQueue.length && !state.posterBusy) state.posterHeavyBatch=false;
+  while(state.posterBusy < posterLanes() && state.posterQueue.length){
     const c = state.posterQueue.shift();
     if(c.posterCancelled || !registeredClip(c)){ settlePosterRequest(c,null); continue; }
     state.posterBusy++;
@@ -1401,11 +1567,11 @@ function pumpPosters(){
         await MEDIA.ensurePoster(c);
       return c.poster||null;
     }).then(value=>{
-      state.posterBusy--;
+      state.posterBusy--; notePosterSize(c);
       if(registeredClip(c)){ MEDIA.touch(); emit({kind:'clip',id:c.id}); }
       settlePosterRequest(c,value); pumpPosters();
     },()=>{
-      state.posterBusy--;
+      state.posterBusy--; notePosterSize(c);
       if(registeredClip(c)){ MEDIA.touch(); emit({kind:'clip',id:c.id}); }
       settlePosterRequest(c,null); pumpPosters();
     });
@@ -1525,7 +1691,11 @@ function probeImageMetadata(clip, makePoster){
     img.src = clip.video;
   });
 }
-function probeImage(clip){ return probeImageMetadata(clip,true); }
+async function probeImage(clip){
+  /* A converted image keeps a first-frame thumbnail; playback opens on first use. */
+  if(await animateStill(clip)){ await stillPoster(clip); return clip; }
+  return probeImageMetadata(clip,true);
+}
 
 function probeAudio(clip){
   return new Promise((res,rej)=>{
@@ -1775,9 +1945,14 @@ async function selectOriginalFiles(){
   return selected ? (selected.files||[]).map(record=>originalFile(record)) : null;
 }
 
+async function ingestPicked(files){
+  const errors=[], count=await ingestFiles(files,null,{errors});
+  if(!count && errors.length) throw new Error(errors.map(error=>error.name+': '+error.message).join(' · '));
+  return count;
+}
 async function addFiles(){
   const selected=await selectLocalMedia('files');
-  if(selected) return ingestFiles(selected.files.map(record=>originalFile(record)));
+  if(selected) return ingestPicked(selected.files.map(record=>originalFile(record)));
   /* Individual file handles do not provide persistence or an absolute path,
      so the native File System picker adds no capability here. A real input is
      supported by every browser and keeps automated/local accessibility paths
@@ -1793,7 +1968,7 @@ async function addFiles(){
     inp.style.position='fixed'; inp.style.left='-10000px';
     document.body.appendChild(inp);
     const finish=value=>{ inp.remove(); res(value); };
-    inp.onchange = () => finish(ingestFiles([...inp.files]));
+    inp.onchange = () => finish(ingestPicked([...inp.files]));
     inp.oncancel = () => finish(0);
     inp.click();
   });
@@ -1849,7 +2024,15 @@ async function ingestFiles(files, capture, options){
         {code:'POWERPOINT_LEGACY_FORMAT'});
       const isDocument=powerpoint || DOCUMENTS && DOCUMENTS.isDocument(file);
       const kind=powerpoint?'presentation':kindOf(file);
-      if(!isDocument&&!kind) continue;
+      if(!isDocument&&!kind){
+        if(extension) failed(input,Object.assign(new Error('This file type is not supported (.'+extension+')'+
+          '. SHOWAVE opens video, audio, image, PDF and PowerPoint (.pptx) files.'),{code:'UNSUPPORTED_TYPE'}));
+        continue;
+      }
+      if(kind==='html'&&!htmlAvailability().ok){
+        failed(input,Object.assign(new Error(htmlAvailability().reason),{code:'HTML_NEEDS_DESKTOP'}));
+        continue;
+      }
       progress(input,index,{stage:'reference',loaded:0,total:0,unit:'bytes',percent:null,
         message:file._openlivePath?'Linking original file':'Linking source file'});
       if((!powerpoint||typeof window.OpenLiveDesktop?.resolveOriginal==='function') &&
@@ -1897,7 +2080,7 @@ async function ingestFiles(files, capture, options){
       /* Sidecar identity is a two-file contract and is intentionally not folded
          by the single-source reuse key. Standalone and embedded-Audio media can
          reuse the exact retained File without allocating a second blob/row. */
-      const reused=entry.reused||(!pair ? await reusableLooseClip(file,kind,pending) : null);
+      const reused=options.restoreMediaId?null:entry.reused||(!pair ? await reusableLooseClip(file,kind,pending) : null);
       checkCancelled();
       if(reused){
         releasePlayer(player);
@@ -1907,10 +2090,25 @@ async function ingestFiles(files, capture, options){
         continue;
       }
       const original=file.originalSource||file;
+      // Video files must finish their durable write before a clip is committed.
+      // This keeps native transport and effects while saved Shows retain bytes.
+      let savedMediaId=null;
+      if(kind==='video'){
+        const store=window.OpenLiveShowMediaStore;
+        if(!store)throw new Error('Local video storage is unavailable. Reload SHOWAVE before importing this video.');
+        if(options.restoreMediaId){
+          if(!store.validId(options.restoreMediaId))throw new Error('Invalid saved-video reference.');
+          savedMediaId=options.restoreMediaId;
+        }else{
+          progress(input,index,{stage:'saving',loaded:0,total:file.size,unit:'bytes',percent:null,message:'Keeping video for saved Shows'});
+          savedMediaId=await store.save(file,pair?.file||null);
+        }
+        checkCancelled();
+      }
       const clip={
-        id: runtimeKey('imported-media'), name: stripExt(file.documentSourceName||file.name),
+        id: savedMediaId||runtimeKey('imported-media'), name: stripExt(file.documentSourceName||file.name),
         folder: LOOSE, subfolder: '', source:original._openlivePath||original.name,
-        sourceReference:reference,originalSource:original,
+        sourceReference:savedMediaId?{...reference,sessionOnly:false,copies:true,localAssetId:savedMediaId}:reference,originalSource:original,
         sourceReferences:pair?[reference,pair.reference]:[reference],
         poster: null, video: null,
         audio: audioOnly ? sourceURL(file) : pair ? sourceURL(pair.file) : null,
@@ -2116,8 +2314,37 @@ async function ingestDataTransfer(dt, opts){
   return opts.details ? {count:n,clips:imported,errors} : n;
 }
 
+/* Rehydrate only files referenced by the Show being opened. Never scan all
+   stored media at startup or follow arbitrary filesystem paths from a Show. */
+async function restoreShowMedia(payload){
+  const store=window.OpenLiveShowMediaStore,ids=new Set();
+  for(const deck of payload?.decks||[])for(const clip of deck.clips||[]){
+    const content=clip.content,id=content?.kind==='media'&&content.media?.id;
+    if(typeof id==='string'&&id.startsWith('show-media-')){
+      if(!store?.validId(id))throw new Error('Invalid saved-video reference.');
+      ids.add(id);
+    }
+  }
+  for(const id of ids){
+    const existing=MEDIA.find(id);
+    if(existing&&state.sourceFiles.has(id)){
+      await ensureMetadata(existing);
+      if(existing.playable===false)throw new Error(existing.unplayableReason||'The saved video cannot be decoded.');
+      continue;
+    }
+    const record=await store.get(id),capture=[];
+    const result=await ingestFiles([record.file,...(record.audio?[record.audio]:[])],capture,
+      {details:true,posters:false,resolveOriginal:false,restoreMediaId:id});
+    const restored=capture.find(media=>media.id===id);
+    if(!restored)throw new Error(result.errors?.[0]?.message||'The saved video could not be restored.');
+    await ensureMetadata(restored);
+    if(restored.playable===false)throw new Error(restored.unplayableReason||'The saved video cannot be decoded.');
+  }
+  return ids.size;
+}
+
 window.ArenaFiles = {
-  supported, restore, reconnect, addRoot, removeRoot, addFiles,
+  supported, restore, reconnect, addRoot, removeRoot, addFiles, restoreShowMedia,
   ingestFiles, ingestDataTransfer, resolveOriginal, refreshOriginal, selectOriginalFiles, ensureMetadata, ensurePoster, fallbackToNative,
   presentationInstance, presentationSet, presentationFrame, releasePresentation,
   persistImage, forgetImage, persistLUT,

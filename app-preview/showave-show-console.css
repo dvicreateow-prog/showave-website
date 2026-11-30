@@ -1,0 +1,35 @@
+/* SHOWAVE Show · audio console (showave-show-console-2026-11-30): the Show's Audio Mixer laid out as channel strips.
+   The controls' own look comes from showave-controls.css; this sheet only places them. Every strip shares one row
+   template, so knobs, tiles, faders and keys line up across the desk. */
+.audio-mixer-popover.showave-console .audio-mixer-rows{display:flex !important;overflow:hidden !important;padding:6px 6px 12px;min-height:0}
+.ssc{--ssc-rows:16px 6px 64px 26px minmax(96px,1fr) 52px 20px;display:flex;align-items:stretch;gap:4px;width:100%;height:100%;min-width:0;min-height:0}
+.ssc-labels,.ssc-strip{display:grid;grid-template-rows:var(--ssc-rows);row-gap:4px;min-height:0}
+.ssc-labels{flex:none;width:30px;font-size:9px;line-height:1.1;color:var(--swc-ink-dim)}
+.ssc-labels span{display:flex;align-items:center}
+.ssc-scroller{flex:1 1 auto;min-width:0;display:flex;gap:3px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;padding-bottom:3px}
+.ssc-master-host{flex:none;display:flex;padding-left:6px;border-left:1px solid var(--audio-mixer-divider,var(--line2,#3c3c3c))}
+.ssc-strip{flex:none;width:84px;padding:0 2px;border-radius:6px}
+.ssc-strip:hover{background:color-mix(in srgb,var(--swc-ink-hi) 3%,transparent)}
+.ssc-strip > .swc-lamp{justify-self:center;align-self:center}
+.ssc-name{display:block;min-width:0;max-width:100%;margin:0;padding:0 4px;border:0;border-radius:3px;background:none;color:var(--swc-ink-hi);
+  font:600 11px/16px var(--ui-font,inherit);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.ssc-name:hover{background:color-mix(in srgb,var(--swc-ink-hi) 8%,transparent)}
+.ssc-name:focus-visible{outline:var(--ui-focus-width,2px) solid var(--swc-focus);outline-offset:-1px}
+.ssc-mic .ssc-name{cursor:default}
+.ssc-mic .ssc-name:hover{background:none}
+.ssc-strip.is-inactive .ssc-name{color:var(--swc-ink-dim)}
+.ssc-strip.is-hidden-channel{opacity:.55}
+.ssc-cell{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0}
+.ssc-cell > .swc-card{width:100%;height:100%}
+.ssc-tiles{gap:4px}
+.ssc-db{justify-content:flex-start;padding:5px 3px 4px;gap:13px;min-height:0}
+.ssc-db .swc-fader{min-height:56px}
+.ssc-meter-only{flex:1 1 auto;width:30px;cursor:default}
+.ssc-meter-only .swc-meter{position:absolute;left:8px;top:var(--swc-in);bottom:var(--swc-in)}
+.ssc-meter-only .swc-meter-legend{left:7px}
+.ssc-db-note{margin-top:-8px}
+.ssc-noclip{padding:0 2px}
+.ssc-divider{flex:none;width:1px;margin:0 3px;background:var(--audio-mixer-divider,var(--line2,#3c3c3c))}
+.ssc-empty{align-self:center;max-width:24em;margin:0 8px;white-space:normal;text-align:left}
+.ssc-eq-band{display:flex;flex-direction:column;align-items:center;gap:3px}
+.ssc-master{width:86px}

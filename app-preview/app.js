@@ -526,6 +526,8 @@ function selectClip(l,c,name,event){
   if(!showSelectedLightingClipPreview(EN.selection.clip))
     $('#fPreview').textContent='Preview / Clip: '+label;
   syncGridSelectionState(); syncLayerSelectionState(); switchPane('pClip');
+  window.OpenLiveShowCreative?.refresh();
+  window.OpenLiveShowSources?.refreshToolbar?.();
 }
 function selectLayer(n){
   S.selLayer=n; S.selGroup=null;
@@ -534,6 +536,8 @@ function selectLayer(n){
   syncLayerSelectionState();
   syncCompositionReadouts();
   switchPane('pLayer');
+  window.OpenLiveShowCreative?.refresh();
+  window.OpenLiveShowSources?.refreshToolbar?.();
 }
 /* SELECTING A COLUMN IS NOT TRIGGERING IT. There was no such function - only
    selectLayer - so the only ways to select a column were to trigger it or to
@@ -937,7 +941,8 @@ const ARENA_MENU = { label:'Arena', uiLabel:'System', items:[
   {l:'GSL5 Lighting Library…', act:'openLightingLibrary'},
   {l:'SHOWAVE Chaser / Mapper…', act:'openChaser'},
   {l:'SHOWAVE Timeline…', act:'openTimeline'},
-  {l:'SHOWAVE Grid Tool…', act:'openGridTool'}, {sep:1},
+  {l:'SHOWAVE Grid Tool…', act:'openGridTool'},
+  {l:'SHOWAVE Sign…', act:'openSign'}, {sep:1},
   {l:'Manage Presets…', act:'openPresets'}, {l:'Envelope Editor…', act:'openEnvelope'},
   {l:'Shortcuts…', act:'openShortcuts'}, {sep:1},
   {l:'View Manual'}, {l:'Check for updates…'}, {l:'Show Log File'}, {sep:1},
@@ -1556,6 +1561,7 @@ function openGSL5Product(){
   if(current){
     try{ current.focus(); return null; }catch(error){ gsl5ProductWindow=null; }
   }
+  if(window.OpenLiveStartSplash?.showLightingWelcome?.()) return null;
   const retained=hiddenGSL5Runtime();
   if(retained.outputting&&!confirm(
     'GSL5 physical output is currently armed in the retained processor. Open the Lighting Library and safely disarm that session first?')) return null;
@@ -1791,7 +1797,13 @@ function openPanel(url){
   const workspaceHost=window.OpenLiveWorkspaceHost;
   const workspace=workspaceHost?.routes.find(route=>route.id!=='show'&&route.route===file);
   if(workspace){
-    workspaceHost.activate(workspace.id).catch(error=>msg(error?.message||'The workspace could not be opened.'));
+    const showaveToolTabHash=(()=>{const value=String(url),hash=value.indexOf('#'),query=value.indexOf('?');
+      return hash>=0?value.slice(hash+1):query>=0?value.slice(query+1):'';})();
+    workspaceHost.activate(workspace.id).then(()=>{
+      if(!showaveToolTabHash) return;
+      const frame=document.querySelector('#showave-workspace-host iframe[data-showave-workspace-frame="'+CSS.escape(workspace.id)+'"]');
+      try{ const child=frame&&frame.contentWindow; if(child&&child.location.hash!=='#'+showaveToolTabHash) child.location.hash=showaveToolTabHash; }catch(_){}
+    }).catch(error=>msg(error?.message||'The workspace could not be opened.'));
     return null;
   }
   /* GSL5 owns a full external product window. This guard also catches legacy
@@ -1841,6 +1853,14 @@ function openPanel(url){
    Older standalone shells retain the named-window fallback below, whose
    opener supplies the same live composition and monitor canvases. */
 const BROADCAST_PANEL = 'broadcast.html';
+/* SHOWAVE Sign is a workspace tab, so the menu switches to it rather than opening a tool window. */
+function openSign(){
+  if(window.OpenLiveWorkspaceHost){
+    window.OpenLiveWorkspaceHost.activate('signing').catch(error=>msg(error?.message||'SHOWAVE Sign could not be opened.'));
+    return;
+  }
+  msg('SHOWAVE Sign opens from the Sign workspace tab.');
+}
 const BROADCAST_WINDOW_URL = 'broadcast.html?ui=control-room-4';
 let broadcastWindow = null;
 function openBroadcast(){
@@ -2184,6 +2204,10 @@ function configureCompositionChangeDialog(intent){
       discard:'New',save:'Save & New',saving:'Saving the current Show...'},
     Open:{title:'Open Show?',message:'Opening another Show replaces the current setup. All unsaved progress will be lost.',
       discard:'Open',save:'Save & Open',saving:'Saving the current Show...'},
+    Quit:{title:'Quit!',message:'Do you really want to quit? All unsaved progress will be lost.',
+      discard:'Quit',save:'Save & Quit',saving:'Saving the current Show...'},
+    'Quit on air':{title:'Quit while on air?',message:'Quitting stops everything SHOWAVE is sending out right now.',
+      discard:'Quit',save:'',saving:''},
     'Media Manager':{title:'Open Media Manager?',message:'The current Show must be saved before Media Manager opens.',
       discard:'',save:'Save & Open',saving:'Saving the current Show before Media Manager opens...'}
   }[compositionChangeIntent];
@@ -2192,7 +2216,7 @@ function configureCompositionChangeDialog(intent){
   if(els.title) els.title.textContent=config.title;
   if(els.message) els.message.textContent=config.message;
   if(els.discard){ els.discard.textContent=config.discard; els.discard.hidden=!config.discard; }
-  if(els.save) els.save.textContent=config.save;
+  if(els.save){ els.save.textContent=config.save; els.save.hidden=!config.save; }
   return config;
 }
 function setNewCompositionDialogBusy(busy,text,tone){
@@ -2273,6 +2297,23 @@ function shareableTimelineProject(){
   const project=saved || (Timeline.createProject&&Timeline.createProject());
   return Timeline.shareableProject ? Timeline.shareableProject(project) : project;
 }
+/* Stage (showave-stage-phase-a-2026-11-15): the 3D stage layout is part of a SHOWAVE Show, like the Timeline.
+   Shows without a stage keep their exact bytes: the key is only written when the layout holds something. */
+function shareableShowStage(){
+  try{
+    const Hub=window.OpenLiveHub, value=Hub&&Hub.get?Hub.get('stage.layout',null):null;
+    if(!value||typeof value!=='object'||Array.isArray(value)) return null;
+    const filled=(Array.isArray(value.items)&&value.items.length)||(value.venue&&value.venue.type&&value.venue.type!=='none')||
+      Object.keys(value.screenWalls||{}).length||Object.keys(value.lights||{}).length;
+    return filled?value:null;
+  }catch(error){ return null; }
+}
+function replaceShowStage(value,reason){
+  const Hub=window.OpenLiveHub; if(!Hub||!Hub.set) return;
+  const empty={schema:'showave.stage.layout/1',units:'m',items:[],lights:{},screenWalls:{},venue:{type:'none'},updatedAt:Date.now()};
+  try{ Hub.set('stage.layout',value&&typeof value==='object'&&!Array.isArray(value)?value:empty,{reason:reason||'Show Stage replaced'}); }
+  catch(error){ console.warn('Stage layout was not restored',error); }
+}
 function replaceShowTimeline(value,reason){
   const Timeline=window.OpenLiveTimeline, Hub=window.OpenLiveHub;
   if(!Timeline||!Hub||!Hub.patch) return null;
@@ -2296,6 +2337,209 @@ function replaceShowTimeline(value,reason){
   }
   return project;
 }
+/* ---- The Show carries its lighting (kit lighting-panel, 2026-11-26) --------------------------------------------
+   SHOWAVE keeps window storage in memory only, so after a reload GSL5 came back empty: no lights, no patch, no
+   Lighting Clip. A Show file and the autosaved Show held the Clips' bindings, but not the lighting show those
+   bindings point at. The lighting show is now part of the Show, like the Timeline and the Stage: Save and the
+   autosave write it, and Open, Open Recent and Recover Last Session hand it back to GSL5 before the Show itself is
+   replaced. A Show that has no lighting keeps its exact bytes, and opening one leaves GSL5 as it is (a rig usually
+   outlives one Show). */
+const SHOW_LIGHTING_SCHEMA='showave.show-lighting/1';
+/* The lighting show is kept as text in parts. The Show validator counts every value in the file (250,000 at most,
+   1,000,000 characters a string); kept as plain values, one large rig could stop the whole Show from opening. */
+const SHOW_LIGHTING_PART=400000;
+const SHOW_LIGHTING_LIMIT=5*1024*1024;
+/* A Show file may be 8 MiB in all (openlive-session-policy.js). An empty Show is already about 3 MB, and the lighting
+   grows by about a sixth once it is text inside the Show, so the whole Show is measured, not the lighting alone. */
+const SHOW_FILE_LIMIT=8*1024*1024;
+let showLightingCache=null, showLightingHeld=null, showLightingTooLarge=false;
+/* GSL5's own document without the two stamps that change on every save, so an untouched Show does not look changed. */
+function showLightingStableText(project){
+  const copy=Object.assign({},project,{metadata:Object.assign({},project.metadata||{})});
+  delete copy.updatedAt; delete copy.metadata.savedAt;
+  return JSON.stringify(copy);
+}
+/* A GSL5 show nobody has put anything in (its four built-in profiles and one empty cue list) is not worth keeping. */
+function showLightingHoldsSomething(project){
+  const composer=project.composer||{};
+  return !!((project.fixtures||[]).length||(project.groups||[]).length||(project.cues||[]).length||
+    (project.palettes||[]).length||(project.effects||[]).length||(composer.clips||[]).length);
+}
+function shareableShowLighting(){
+  /* Lighting this window could not hand to GSL5 is written back exactly as it came, never replaced by whatever GSL5
+     holds instead (see openCompositionText below). */
+  if(showLightingHeld) return showLightingHeld;
+  const project=lightingProject(); if(!project||!showLightingHoldsSomething(project)) return null;
+  const stamp=[project.id,project.updatedAt,project.metadata&&project.metadata.savedAt].join('|');
+  if(showLightingCache&&showLightingCache.stamp===stamp) return showLightingCache.value;
+  let text=''; try{ text=showLightingStableText(project); }catch(error){ return null; }
+  let value=null;
+  if(text.length<=SHOW_LIGHTING_LIMIT){
+    const parts=[]; for(let at=0;at<text.length;at+=SHOW_LIGHTING_PART) parts.push(text.slice(at,at+SHOW_LIGHTING_PART));
+    value={schema:SHOW_LIGHTING_SCHEMA,showId:String(project.id),name:String(project.name||''),
+      lights:(project.fixtures||[]).length,parts};
+  }
+  showLightingCache={stamp,value,tooLarge:!value};
+  return value;
+}
+/* While the lighting does not fit inside the Show, a notice says so and stays until it fits again or is dismissed.
+   Saves and autosaves run in the background, so the status line, which clears itself, would not do. */
+function noteShowLightingTooLarge(tooLarge){
+  if(tooLarge===showLightingTooLarge) return;
+  showLightingTooLarge=tooLarge;
+  const old=document.getElementById('showLightingSizeNotice'); if(old) old.remove();
+  if(!tooLarge) return;
+  console.warn('The lighting show is too large to keep inside the Show');
+  const bar=document.createElement('div'); bar.id='showLightingSizeNotice'; bar.setAttribute('role','status');
+  const label=document.createElement('span');
+  label.textContent='This Show is saved without its lighting: the lighting show is too large to fit in a Show file (8 MiB in all). Remove lights or personalities the Show does not use, and the lighting is saved with it again.';
+  const dismiss=Object.assign(document.createElement('button'),{type:'button',className:'btn',textContent:'Dismiss'});
+  dismiss.addEventListener('click',()=>bar.remove());
+  bar.append(label,dismiss);
+  document.body.append(bar);
+}
+/* The Show's text with its lighting, when the whole of it fits in a Show file; otherwise without it, so the Show
+   itself can always be saved. Called by compositionJSON for every save and autosave. */
+function showDocumentText(document){
+  const lighting=shareableShowLighting();
+  if(!lighting){
+    noteShowLightingTooLarge(!!(showLightingCache&&showLightingCache.tooLarge));
+    return JSON.stringify(document,null,2);
+  }
+  document.lighting=lighting;
+  const text=JSON.stringify(document,null,2);
+  const fits=text.length*3<=SHOW_FILE_LIMIT||new TextEncoder().encode(text).byteLength<=SHOW_FILE_LIMIT;
+  noteShowLightingTooLarge(!fits);
+  if(fits) return text;
+  delete document.lighting;
+  return JSON.stringify(document,null,2);
+}
+function readShowLighting(raw){
+  if(!raw||typeof raw!=='object'||Array.isArray(raw)||raw.schema!==SHOW_LIGHTING_SCHEMA||!Array.isArray(raw.parts)||
+     !raw.parts.length||raw.parts.length>64||raw.parts.some(part=>typeof part!=='string'))
+    throw new Error('It is not in a form this version of SHOWAVE can read.');
+  const text=raw.parts.join('');
+  if(text.length>SHOW_LIGHTING_LIMIT) throw new Error('It is larger than a Show can hold.');
+  let document=null;
+  try{ document=JSON.parse(text); }catch(error){ throw new Error('It is damaged and cannot be read.'); }
+  if(!document||typeof document!=='object'||Array.isArray(document)) throw new Error('It is damaged and cannot be read.');
+  return {document,text};
+}
+/* GSL5 answers at once; this window's copy of the lighting show arrives a moment later. The Show's "saved" baseline
+   is taken from that copy, so wait for it. */
+function settleShowLighting(result,timeoutMs){
+  const arrived=()=>{
+    const project=lightingProject();
+    return !!project&&project.id===result.showId&&Number(project.updatedAt)===Number(result.updatedAt);
+  };
+  if(!result||arrived()) return Promise.resolve(true);
+  const deadline=performance.now()+(Number(timeoutMs)||4000);
+  return new Promise(resolve=>{
+    const poll=()=>{
+      if(arrived()) return resolve(true);
+      if(performance.now()>=deadline) return resolve(false);
+      setTimeout(poll,40);
+    };
+    setTimeout(poll,0);
+  });
+}
+/* GSL5 starts the first time it is needed, and that can take longer than one service call waits. */
+function gsl5ReadyForShow(timeoutMs){
+  return new Promise((resolve,reject)=>{
+    let settled=false;
+    const timer=setTimeout(()=>{ if(!settled){ settled=true; reject(new Error('The lighting system did not start in time.')); } },Number(timeoutMs)||30000);
+    const host=ensureGSL5Service(()=>{ if(!settled){ settled=true; clearTimeout(timer); resolve(); } });
+    if(!host&&!settled){ settled=true; clearTimeout(timer); reject(new Error('The lighting system is not available in this window.')); }
+  });
+}
+/* Hands a Show's lighting to GSL5. Returns the lighting show GSL5 held before, so a failed Open can put it back. */
+async function applyShowLighting(raw,reason){
+  const {document,text}=readShowLighting(raw);
+  const current=lightingProject();
+  /* GSL5 already holds exactly this lighting show (a Show saved and opened again in one session). */
+  if(current&&showLightingStableText(current)===text) return {previous:null,same:true};
+  await gsl5ReadyForShow(30000);
+  /* First ask without changing anything: GSL5 says here if output is armed or the lighting show cannot be read. */
+  await callGSL5Service('replaceShowaveLightingShow',document,{check:true});
+  const previous=await callGSL5Service('showaveLightingShowDocument');
+  const result=await callGSL5Service('replaceShowaveLightingShow',document,{reason:reason||'Open Show'});
+  await settleShowLighting(result);
+  showLightingCache=null;
+  return {previous,result};
+}
+function hideShowLightingNotice(){
+  const bar=document.getElementById('showLightingNotice'); if(bar) bar.remove();
+}
+/* Stays until the lighting is open or the notice is dismissed; the lighting is kept either way. */
+function showShowLightingNotice(reason){
+  hideShowLightingNotice();
+  const bar=document.createElement('div'); bar.id='showLightingNotice'; bar.setAttribute('role','status');
+  const label=document.createElement('span');
+  label.textContent=`This Show's lighting is not open. ${reason} The Show keeps its own lighting; lighting changed now is not saved with this Show.`;
+  const retry=Object.assign(document.createElement('button'),{type:'button',className:'btn',textContent:'Try again'});
+  retry.dataset.showLightingRetry='';
+  retry.addEventListener('click',()=>retryHeldShowLighting(retry));
+  const dismiss=Object.assign(document.createElement('button'),{type:'button',className:'btn',textContent:'Dismiss'});
+  dismiss.addEventListener('click',hideShowLightingNotice);
+  bar.append(label,retry,dismiss);
+  document.body.append(bar);
+}
+async function retryHeldShowLighting(button){
+  if(!showLightingHeld){ hideShowLightingNotice(); return true; }
+  if(button) button.disabled=true;
+  try{
+    await applyShowLighting(showLightingHeld,'Open Show lighting');
+    showLightingHeld=null; showLightingCache=null; hideShowLightingNotice();
+    render.grid(); render.layers(); render.panel();
+    msg('This Show\'s lighting is open.');
+    return true;
+  }catch(error){
+    showShowLightingNotice(String(error&&error.message||error));
+    return false;
+  }
+}
+/* A new Show has no lighting of its own waiting. */
+function releaseHeldShowLighting(){
+  showLightingHeld=null; showLightingCache=null; hideShowLightingNotice();
+}
+/* Opening a Show: its lighting goes to GSL5 first, while nothing of the current Show has been replaced. If GSL5
+   cannot take it (output is armed, it did not start, the lighting cannot be read), the person chooses: stop, or open
+   the rest and leave the lighting as it is. In that case the Show's own lighting is held and written back untouched
+   on every save, so it is never lost and never replaced by another show's lighting. If the Show itself then fails
+   to open, GSL5 gets the lighting show it had before. */
+async function openCompositionText(text,fileName,handle,prepared,projectId){
+  const decoded=prepared||validateCompositionText(text);
+  const carried=decoded.kind==='openlive'&&decoded.payload&&decoded.payload.lighting!=null?decoded.payload.lighting:null;
+  const heldBefore=showLightingHeld;
+  let applied=null, held=null;
+  if(carried!=null){
+    try{ applied=await applyShowLighting(carried,'Open Show'); }
+    catch(error){
+      const reason=String(error&&error.message||error||'GSL5 could not take it.');
+      if(!confirm(`This Show's lighting cannot be opened now.\n\n${reason}\n\nOpen the rest of the Show and leave the lighting as it is? The Show keeps its own lighting, and you can try again later.`))
+        throw new Error('Not opened. Its lighting cannot be opened now: '+reason);
+      held={raw:carried,reason};
+    }
+  }
+  showLightingHeld=held?held.raw:null; showLightingCache=null;
+  try{
+    const report=await openCompositionTextOnly(text,fileName,handle,decoded,projectId);
+    if(held) showShowLightingNotice(held.reason); else hideShowLightingNotice();
+    return report;
+  }catch(error){
+    showLightingHeld=heldBefore; showLightingCache=null;
+    if(applied&&applied.previous){
+      try{
+        const back=await callGSL5Service('replaceShowaveLightingShow',applied.previous,{reason:'Put the lighting back after a failed Open'});
+        await settleShowLighting(back);
+      }catch(rollbackError){
+        error.lightingRollbackError=rollbackError;
+        console.error('The lighting show could not be put back',rollbackError);
+      }
+    }
+    throw error;
+  }
+}
 function compositionJSON(options){
   const document=Object.assign(EN.snapshotCompositionState(),{
     /* Timeline is a first-class part of a SHOWAVE Show.  It is kept outside
@@ -2303,8 +2547,9 @@ function compositionJSON(options){
        automation atomically with the layers and clips it addresses. */
     timeline:shareableTimelineProject()
   });
+  const showStage=shareableShowStage(); if(showStage) document.stage=showStage;
   if(!options||!options.recovery) document.savedAt=new Date().toISOString();
-  return JSON.stringify(document,null,2);
+  return showDocumentText(document);
 }
 function queueShowRecoveryWrite(text){
   const generation=recoveryGeneration, projects=window.OpenLiveProjects;
@@ -2469,6 +2714,7 @@ async function newOpenLiveComposition(options){
         syncUIAfterCompositionRestore({layers:4,columns:16,decks:1,groups:0});
         if(typeof EN.publishDocument==='function') EN.publishDocument();
         replaceShowTimeline(null,'New Show');
+        replaceShowStage(null,'New Show');
       }catch(error){
         try{
           const restored=EN.restoreCompositionState(rollback);
@@ -2488,7 +2734,9 @@ async function newOpenLiveComposition(options){
       openLiveCompositionHandle=null; openLiveCompositionFilename=''; openLiveProjectId=null;
     }
     liveCompositionFileUrl='';
+    releaseHeldShowLighting();
     if(S.live) replaceShowTimeline(null,'New Show');
+    if(S.live) replaceShowStage(null,'New Show');
     commitShowProjectBaseline();
     msg('New Show');
     return true;
@@ -2631,6 +2879,7 @@ function replaceWithAVCComposition(avc){
     EN.restoreCompositionState(completed);
     syncUIAfterCompositionRestore(report);
     replaceShowTimeline(null,'Open Arena composition');
+    replaceShowStage(null,'Open Arena composition');
   }catch(error){
     try{
       const restored=EN.restoreCompositionState(rollback);
@@ -2649,15 +2898,18 @@ function replaceWithAVCComposition(avc){
   }
   return report;
 }
-function openCompositionText(text,fileName,handle,prepared,projectId){
+async function openCompositionTextOnly(text,fileName,handle,prepared,projectId){
   const decoded=prepared||validateCompositionText(text);
   if(decoded.kind==='openlive'){
+    // Restore only the media referenced by this Show before changing the current composition.
+    if(FILES&&typeof FILES.restoreShowMedia==='function') await FILES.restoreShowMedia(decoded.payload);
     const rollback=EN.snapshotCompositionState(), runtime=compositionRollbackRuntime();
     const previousTimeline=shareableTimelineProject();
     let report;
     try{
       report=syncUIAfterCompositionRestore(EN.restoreCompositionState(decoded.payload));
       replaceShowTimeline(decoded.payload.timeline||null,'Open Show');
+      replaceShowStage(decoded.payload.stage||null,'Open Show');
     }
     catch(error){
       try{
@@ -2710,7 +2962,7 @@ async function openShowProjectRecord(record,skipReplacementPrompt){
     const decision=skipReplacementPrompt&&pristineShowWithoutFile()
       ? 'discard' : await requestCompositionChangeDecision('Open');
     if(decision==='cancel'||decision==='pending') return false;
-    openCompositionText(record.text,record.name||'Show.openlive.json',record.handle||null,prepared,record.id||null);
+    await openCompositionText(record.text,record.name||'Show.openlive.json',record.handle||null,prepared,record.id||null);
     recoveredSnapshotId=typeof record.recoveryId==='string'&&record.recoveryId.length<=100
       ? record.recoveryId : null;
     return true;
@@ -2756,7 +3008,7 @@ async function openCompositionFromPicker(){
       const prepared=validateCompositionText(project.text);
       const decision=await requestCompositionChangeDecision('Open');
       if(decision==='cancel'||decision==='pending') return null;
-      return openCompositionText(project.text,project.name,null,prepared,project.id);
+      return await openCompositionText(project.text,project.name,null,prepared,project.id);
     }
     let file,handle=null;
     if(typeof showOpenFilePicker==='function'){
@@ -2770,7 +3022,7 @@ async function openCompositionFromPicker(){
     const text=await file.text(), prepared=validateCompositionText(text);
     const decision=await requestCompositionChangeDecision('Open');
     if(decision==='cancel'||decision==='pending') return null;
-    return openCompositionText(text,file.name,handle,prepared);
+    return await openCompositionText(text,file.name,handle,prepared);
   }catch(error){
     if(error&&error.name==='AbortError') return null;
     msg('Open failed: '+error.message); return null;
@@ -2788,7 +3040,7 @@ async function importResolumeCompositionFromPicker(){
     if(prepared.kind!=='avc') throw new Error('Choose a Resolume .avc composition.');
     const decision=await requestCompositionChangeDecision('Open');
     if(decision==='cancel'||decision==='pending') return null;
-    return openCompositionText(text,file.name,null,prepared);
+    return await openCompositionText(text,file.name,null,prepared);
   }catch(error){
     msg('Resolume import failed: '+error.message); return null;
   }finally{ releaseCompositionOperation(operation); }
@@ -2825,7 +3077,7 @@ async function openRecentComposition(id){
       const prepared=validateCompositionText(project.text);
       const decision=await requestCompositionChangeDecision('Open');
       if(decision==='cancel'||decision==='pending') return null;
-      return openCompositionText(project.text,project.name,project.handle||null,prepared,project.id);
+      return await openCompositionText(project.text,project.name,project.handle||null,prepared,project.id);
     }
     let text=record.text||'', handle=record.handle||null;
     if(handle){ const file=await handle.getFile(); text=await file.text(); }
@@ -2833,7 +3085,7 @@ async function openRecentComposition(id){
     const prepared=validateCompositionText(text);
     const decision=await requestCompositionChangeDecision('Open');
     if(decision==='cancel'||decision==='pending') return null;
-    return openCompositionText(text,record.name,handle,prepared);
+    return await openCompositionText(text,record.name,handle,prepared);
   }catch(error){ msg('Open Recent failed: '+error.message); return null; }
   finally{ releaseCompositionOperation(operation); }
 }
@@ -3296,6 +3548,7 @@ function compositionMediaManagerApply(changes){
 function closeCompositionMediaManager(){
   compositionMediaManagerSession=null;
   if(panelFile(S.panelURL)==='media-manager.html') closePanel();
+  else if(document.body.dataset.showaveWorkspace==='media-manager') window.OpenLiveWorkspaceHost?.activate('show');
   return true;
 }
 window.__openliveMediaManager={
@@ -3388,6 +3641,7 @@ function act(a,ctx){
       openChaser:()=>open('chaser.html'),
      openTimeline:()=>open('timeline.html'),
      openGridTool:()=>open('grid-tool.html'),
+     openSign:()=>openSign(),
      openEncoderEditor:()=>open('encoder-editor.html'),
      /* Output > Record and the transport BROADCAST button are one control. */
      broadcastRecord:()=>{ const B=window.OpenLiveBroadcastUI;
@@ -3618,7 +3872,7 @@ $('#dlgIdentify').addEventListener('click',()=>$('#dlgIdentify').classList.remov
    remain an explicit Apply transaction; closing discards only those drafts. */
 const compositionSettingEls={
   overlay:$('#dlgSettings'),form:$('#compositionSettingsForm'),
-  name:$('#setName'),description:$('#setDescription'),size:$('#setSize'),
+  name:$('#setName'),description:$('#setDescription'),eventTheme:$('#setEventTheme'),size:$('#setSize'),
   width:$('#setWidth'),height:$('#setHeight'),frameRate:$('#setFrameRate'),
   bitDepth:$('#setBitDepth'),apply:$('#setApply'),cancel:$('#compositionSettingsCancel'),
   close:$('#compositionSettingsForm .fw-title .x'),status:$('#compositionSettingsStatus')
@@ -3637,13 +3891,14 @@ function sharedShowInfoSource(){
   if(comp!==sharedShowInfoComp){sharedShowInfoComp=comp;sharedShowInfoGeneration++;}
   if(!comp)return null;
   const settings=EN.compositionSettings();
-  return settings?{owner:sharedShowInfoSession+':'+sharedShowInfoGeneration,title:settings.name,description:settings.description}:null;
+  return settings?{owner:sharedShowInfoSession+':'+sharedShowInfoGeneration,title:settings.name,description:settings.description,eventTheme:settings.eventTheme}:null;
 }
 function applySharedShowInfo(patch,expectedOwner){
   const current=sharedShowInfoSource();if(!current||current.owner!==expectedOwner)return false;
   const changes={};
   if(Object.prototype.hasOwnProperty.call(patch,'title'))changes.name=patch.title;
   if(Object.prototype.hasOwnProperty.call(patch,'description'))changes.description=patch.description;
+  if(Object.prototype.hasOwnProperty.call(patch,'eventTheme'))changes.eventTheme=patch.eventTheme;
   EN.setCompositionSettings(changes,{label:'Show information'});return true;
 }
 function mirrorCompositionMetadata(snapshot){
@@ -3657,9 +3912,10 @@ function mirrorCompositionMetadata(snapshot){
   if(!snapshot||snapshot.owner!==compositionSettingsMetadataOwner){
     setCompositionFieldState(compositionSettingEls.name,false,'The active Show changed. Reopen Show Settings.');
     setCompositionFieldState(compositionSettingEls.description,false,'The active Show changed. Reopen Show Settings.');
+    setCompositionFieldState(compositionSettingEls.eventTheme,false,'The active Show changed. Reopen Show Settings.');
     setCompositionSettingsStatus('The active Show changed. Reopen Show Settings before editing.','error');return;
   }
-  for(const [field,key] of [['name','title'],['description','description']]){
+  for(const [field,key] of [['name','title'],['description','description'],['eventTheme','eventTheme']]){
     const node=compositionSettingEls[field],value=snapshot[key];
     if(!compositionMetadataComposing.has(field)&&node.value!==value){
       const focused=document.activeElement===node,start=node.selectionStart,end=node.selectionEnd,direction=node.selectionDirection;
@@ -3676,7 +3932,7 @@ function saveCompositionMetadata(field,expectedOwner=compositionSettingsMetadata
   if(compositionSettingsOwner!==compositionSettingsIdentity()){
     mirrorCompositionMetadata(null);return;
   }
-  const key=field==='name'?'title':'description',patch={[key]:compositionSettingEls[field].value};
+  const key=field==='name'?'title':field,patch={[key]:compositionSettingEls[field].value};
   const accepted=window.OpenLiveShowInfo?window.OpenLiveShowInfo.patch(patch,expectedOwner):applySharedShowInfo(patch,expectedOwner);
   if(!accepted){setCompositionSettingsStatus('Show information could not be saved. Reopen Show Settings to review the current Show.','error');return;}
   mirrorCompositionMetadata(sharedShowInfoSource());
@@ -3685,7 +3941,7 @@ if(window.OpenLiveShowInfo){
   window.OpenLiveShowInfo.configure({read:sharedShowInfoSource,patch:applySharedShowInfo,subscribe:fn=>EN.subscribe(fn)});
   window.OpenLiveShowInfo.subscribe(mirrorCompositionMetadata);
 }else EN.subscribe(()=>mirrorCompositionMetadata(sharedShowInfoSource()));
-for(const field of ['name','description']){
+for(const field of ['name','description','eventTheme']){
   const node=compositionSettingEls[field];
   node.addEventListener('compositionstart',()=>{
     compositionMetadataTail.delete(field);
@@ -3781,7 +4037,7 @@ function compositionSettingsSource(){
   const comp=AL.comp;
   if(!comp) return null;
   return {
-    live:true,name:comp.name?AL.val(comp.name):'',description:'',
+    live:true,name:comp.name?AL.val(comp.name):'',description:'',eventTheme:'',
     width:comp.video&&comp.video.width?AL.val(comp.video.width):'',
     height:comp.video&&comp.video.height?AL.val(comp.video.height):'',
     frameRate:'Auto',bitDepth:8,nameParam:comp.name||null,
@@ -3805,6 +4061,8 @@ function configureCompositionSettings(state,busy){
     loading?'Loading the current Show.':live&&!state.nameParam?liveNameReason:'');
   setCompositionFieldState(compositionSettingEls.description,!live&&!loading&&!busy,
     loading?'Loading the current Show.':live?liveUnsupported:'');
+  setCompositionFieldState(compositionSettingEls.eventTheme,!live&&!loading&&!busy,
+    loading?'Loading the current Show.':live?liveUnsupported:'Production theme, separate from interface Appearance.');
   setCompositionFieldState(compositionSettingEls.width,canSize&&!busy,
     loading?'Loading the current Show.':live&&!canSize?liveSizeReason:'');
   setCompositionFieldState(compositionSettingEls.height,canSize&&!busy,
@@ -3819,7 +4077,7 @@ function configureCompositionSettings(state,busy){
   compositionSettingEls.close.disabled=!!busy;
   compositionSettingEls.form.setAttribute('aria-busy',String(!!busy||loading));
   const note=compositionSettingEls.form.querySelector('.composition-settings-owner');
-  if(note)note.textContent=live?'Connected Arena settings use Apply. Description is not exposed by its REST API.':'Name and Description save as you type across linked views. Apply saves Size and FrameRate; closing keeps live metadata changes.';
+  if(note)note.textContent=live?'Connected Arena settings use Apply. Description and Event theme are not exposed by its REST API.':'Name, Description and Event theme save as you type across linked views. Apply saves Size and FrameRate; closing keeps metadata changes.';
   compositionSettingsWritable=!loading&&(canName||canSize||!live);
   compositionSettingEls.apply.disabled=!!busy||!compositionSettingsWritable;
   if(busy) setCompositionSettingsStatus('Applying Show Settings…','busy');
@@ -3864,6 +4122,7 @@ function hydrateCompositionSettings(state){
   compositionSettingsMetadataOwner=sharedShowInfoSource()?.owner||null;
   if(!compositionMetadataComposing.has('name'))compositionSettingEls.name.value=state.name==null?'':String(state.name);
   if(!compositionMetadataComposing.has('description'))compositionSettingEls.description.value=state.description==null?'':String(state.description);
+  if(!compositionMetadataComposing.has('eventTheme'))compositionSettingEls.eventTheme.value=state.eventTheme==null?'':String(state.eventTheme);
   compositionSettingEls.width.value=state.width;
   compositionSettingEls.height.value=state.height;
   compositionSettingEls.frameRate.value=String(state.frameRate==null?'Auto':state.frameRate);
@@ -5571,6 +5830,7 @@ function paintLayerThumb(cv,n){
   x.save(); x.translate(ox,oy);
   drawClipContent(x, L.playing.clip, n, dw, dh, L.playing.position);
   x.restore();
+  window.OpenLiveShowCreative?.preview(x,L.playing.clip,L,performance.now()/1000,EN);
   /* layers.htm > Mask Layer — "Resolume will show the thumbnails in greyscale.
      Also, it will show a little corner with a transparency checkerboard" */
   if(EV(L.maskmode)!=='Disabled'){
@@ -6341,6 +6601,7 @@ function buildGrid(){
       });
       if(clipDragHandle) clipDragHandle.addEventListener('dragend',clearClipDragPresentation);
       el.addEventListener('dragover',e=>{
+        if(window.OpenLiveShowCreative?.dragOver(e,slotClip))return;
         const types=[...(e.dataTransfer.types||[])];
         const internal=types.includes(CLIP_DRAG_MIME)||!!clipDragState;
         const external=types.includes('Files');
@@ -6370,6 +6631,7 @@ function buildGrid(){
         el.removeAttribute('aria-dropeffect');
       });
       el.addEventListener('drop',async e=>{
+        if(window.OpenLiveShowCreative?.drop(e,slotClip)||window.OpenLiveShowSources?.drop(e,slotClip)){clearClipDragPresentation();return;}
         e.preventDefault();
         const external=[...(e.dataTransfer.types||[])].includes('Files');
         const slotPayload=external?null:clipDragPayload(e.dataTransfer);
@@ -6785,7 +7047,7 @@ function paintClipThumb(cv,n,c,name){
      live picture, which is also how an operator tells a working camera from a
      dead one without triggering it. Falls back to the same state text the big
      draw uses, so grid and monitor never disagree about whether it is running. */
-  if(k && k.live){ drawClipContent(x, k, n, W, H, 0); return; }
+  if(k && (k.live||window.OpenLiveShowSources?.is(k))){ drawClipContent(x, k, n, W, H, 0); return; }
   if(k && k.source && SOURCES){
     SOURCES.draw(x, k.source.name, W, H, 0, EN.clock.beats,
                  (k.source.params||[]).map(p=>EV(p)), name);
@@ -8616,6 +8878,7 @@ function paintPresentationClipFrame(ctx,k,source,w,h){
 }
 /* one draw path for every kind of clip content */
 function drawClipContent(ctx, k, layerIndex, w, h, position){
+  if(window.OpenLiveShowSources?.is(k))return clipTrackPresent(k,'video')&&window.OpenLiveShowSources.draw(ctx,k,w,h,position);
   /* Removing Video must not clear or pause the Clip: it only closes the visual
      branch. An intentionally audio-only Clip produces no invented pixels. */
   if(!clipTrackPresent(k,'video')) return false;
@@ -8886,17 +9149,17 @@ const LOCAL_TRANSITION_RENDERERS = Object.freeze({
 const LOCAL_TRANSITION_UNSUPPORTED = Object.freeze({
   'to Color':'Unavailable offline: the local Layer transition model has no Color parameter for this native mixer.',
   Cube:'Unavailable offline: the docs name Cube but do not publish its camera or face geometry.',
-  LoRez:'Unavailable in this preview: this external creative mixer has no documented transition curve.',
-  Noisy:'Unavailable in this preview: this external creative mixer has no documented transition curve.',
-  Static:'Unavailable in this preview: this external creative mixer has no documented transition curve.',
-  JitterBug:'Unavailable in this preview: this external creative mixer has no documented transition curve.',
-  Twitch:'Unavailable in this preview: this external creative mixer has no documented transition curve.',
-  Parts:'Unavailable in this preview: this external creative mixer has no documented transition curve.',
+  LoRez:'Unavailable offline: Resolume does not document this creative mixer\'s transition curve.',
+  Noisy:'Unavailable offline: Resolume does not document this creative mixer\'s transition curve.',
+  Static:'Unavailable offline: Resolume does not document this creative mixer\'s transition curve.',
+  JitterBug:'Unavailable offline: Resolume does not document this creative mixer\'s transition curve.',
+  Twitch:'Unavailable offline: Resolume does not document this creative mixer\'s transition curve.',
+  Parts:'Unavailable offline: Resolume does not document this creative mixer\'s transition curve.',
   'Shift RGB':'Unavailable offline: the docs describe its direction, but not the channel timing or easing.',
-  RGB:'Unavailable in this preview: this external creative mixer has no documented transition curve.',
+  RGB:'Unavailable offline: Resolume does not document this creative mixer\'s transition curve.',
   'Multi Task':'Unavailable offline: the docs describe a Cover Flow look, but not its camera or timing.',
-  'Meta Mix':'Unavailable in this preview: this external creative mixer has no documented transition curve.',
-  TimeSwitcher:'Unavailable in this preview: this external creative mixer has no documented transition curve.'
+  'Meta Mix':'Unavailable offline: Resolume does not document this creative mixer\'s transition curve.',
+  TimeSwitcher:'Unavailable offline: Resolume does not document this creative mixer\'s transition curve.'
 });
 function transitionModeCapability(mode){
   const name=String(mode||'Alpha');
@@ -10112,7 +10375,7 @@ function EFX(node, track){
         <button type="button" class="fxbtn" data-fxrm="${i}" data-fxtrack="${track}"
           aria-label="Remove ${esc(fx.display)} ${track} effect" title="Remove">✕</button></div>
       <div class="fxbody">${track==='video' ? EROW('Opacity',fx.opacity)+EROW('Blend Mode',fx.blend) : ''}${
-        fx.drywet?EROW('Dry/Wet',fx.drywet):''}${fx.params.map(p=>EROW(p.name,p)).join('')}</div>
+        fx.drywet?EROW('Dry/Wet',fx.drywet):''}${fx.name==='Creative Tools'?'<button type="button" class="btn" data-show-creative-target="'+esc(node.kind)+'">Edit creative tools…</button>':fx.params.map(p=>EROW(p.name,p)).join('')}</div>
     </div>`).join('');
   const label = track==='audio' ? 'Drop audio effect.' : 'Drop video effect or mask. Double click to search.';
   return `<div class="fxlist" role="list">${rows}</div>`+
@@ -10218,34 +10481,42 @@ function browserPreviewPanel(){
     if(cost) body+=`<div class="hint">Measured ${cost.ms} ms at ${esc(cost.at)}; the 60 fps budget is ${cost.budget} ms. ${esc(cost.needs)}</div>`;
     if(need) body+=`<div class="hint">${esc(need)}</div>`;
   } else if(preview.kind==='lighting'){
-    role='GSL5 Lighting Preview';
-    body+=`<div class="hint">This visual preview is metadata-only; it never changes fixtures or sends DMX.</div>`;
-    const binding=preview.binding||{},profile=preview.profile||null;
-    if(preview.sourcePreset){
-      body+=`<div class="hint"><strong>Lighting Source</strong> · ${esc(lightingSourcePresetName(preview.sourcePreset))}. Sources set the base fixture state; they do not replace this Clip's Lighting Effects.</div>`;
-    }
+    /* One line and a Details fold where six paragraphs stood (kit lighting-panel). The fuller wording is kept, just
+       out of the way; a hazardous-device warning stays in view. */
+    role='Lighting preview';
+    const binding=preview.binding||{},profile=preview.profile||null,source=profile&&profile.source||{};
+    const notes=['This preview is metadata only. It never changes fixtures or sends DMX; physical output starts only when the Clip is triggered.'];
+    if(preview.applied) notes.push('It follows the selected Lighting Clip. Source, Quantity and Lighting Effects stay isolated to this Clip.');
+    if(preview.sourcePreset) notes.push(`Lighting Source: ${lightingSourcePresetName(preview.sourcePreset)}. Sources set the base fixture state; they do not replace this Clip's Lighting Effects.`);
     if(Number(preview.quantity)>0){
       const requested=Math.max(1,Math.min(512,Math.round(Number(preview.quantity)))),
         available=Math.max(0,Math.round(Number(preview.availableFixtureCount)||0));
-      body+=`<div class="hint"><strong>Quantity ${requested}</strong> · ${available} patched fixture${available===1?'':'s'} available${available<requested?` · ${requested-available} still needs Patch`:''}.</div>`;
+      notes.push(`Quantity ${requested}: ${available} patched fixture${available===1?'':'s'} available${available<requested?`, ${requested-available} still to patch`:''}.`);
     }
     if(profile){
-      const source=profile.source||{};
-      body+=`<div class="hint"><strong>${esc(source.category||'Fixture sample')}</strong> · ${esc(profile.mode||'')} · ${Number(profile.footprint)||1} channels. The monitor visualises emitters, cells and fixture capabilities only; it sends no DMX.</div>`;
-      body+=`<div class="hint">${/hazardous/.test(String(source.safety||''))?'Hazardous-device template: manual safety verification is required. ':'Generic local sample: verify the channel order against the real fixture manual before arming output.'}</div>`;
-    } else if(preview.lightingSource) body+=`<div class="hint">Apply this Source to an existing Lighting Clip. Its personality, fixture Quantity, patch and ordered Effect stack stay attached.</div>`;
-    else body+=`<div class="hint">${esc(String(binding.assetType||'lighting').replace(/-/g,' '))} in the active GSL5 show. Preview is metadata-only; fixtures are not changed until the Clip actually starts.</div>`;
-    if(Number(preview.effectCount)>0) body+=`<div class="hint"><strong>${Math.round(Number(preview.effectCount))} Lighting Effect${Number(preview.effectCount)===1?'':'s'}</strong> stacked on this Clip.</div>`;
+      const footprint=Number(profile.footprint)||1;
+      notes.push(`${source.category||'Fixture sample'} · ${profile.mode||'mode not named'} · ${footprint} channel${footprint===1?'':'s'}. The monitor shows emitters, cells and fixture capabilities only.`);
+      if(/hazardous/.test(String(source.safety||''))) body+=`<div class="hint lighting-hazard">Hazardous-device template: manual safety verification is required.</div>`;
+      else notes.push('Generic local sample: verify the channel order against the real fixture manual before arming output.');
+    } else if(preview.lightingSource) notes.push('Apply this Source to an existing Lighting Clip. Its personality, fixture Quantity, patch and ordered Effect stack stay attached.');
+    else notes.push(`${String(binding.assetType||'lighting').replace(/-/g,' ')} in the active GSL5 show. Fixtures are not changed until the Clip actually starts.`);
+    if(Number(preview.effectCount)>0){
+      const count=Math.round(Number(preview.effectCount));
+      notes.push(`${count} Lighting Effect${count===1?'':'s'} stacked on this Clip.`);
+    }
+    const line=preview.applied?'Preview only. Nothing reaches the lights until the Clip is triggered.'
+      :preview.lightingSource?'Preview only. Drag this Source onto a Clip that already has a light.'
+      :'Preview only. Drag it onto a Clip Slot to use it.';
+    /* The product card (kit equipment-passport-20261128): a light previewed from Files › GSL5, not a Clip. */
+    if(profile&&!preview.applied&&window.ShowaveEquipment) body+=window.ShowaveEquipment.cardHtml(profile);
+    body+=`<div class="lighting-preview-line" data-lighting-preview-line>${esc(line)}</div><details class="lighting-notes"><summary>Details</summary>${notes.map(note=>`<p>${esc(note)}</p>`).join('')}</details>`;
   } else {
     body+=`<div class="hint">${preview.state==='error'?'The Live Input could not open.':'The Live Input is '+esc(preview.state||'opening')+'.'}</div>`;
     body+=liveCaptureSettingsRows(preview,'preview');
   }
-  body+=preview.kind==='lighting'&&preview.applied
-    ? `<div class="hint">Preview follows the selected Lighting Clip. Source, Quantity and Lighting Effects stay isolated to this Clip; physical output starts only when the Clip is triggered.</div>`
-    : preview.kind==='lighting'&&preview.lightingSource
-      ? `<div class="hint">Preview only. Drag this Lighting Source onto a Clip that already contains a light.</div>`
+  body+=preview.kind==='lighting' ? ''
     : ['source','effect','live'].includes(preview.kind) ? browserPreviewApplyControls(preview)
-    : `<div class="hint">Preview only. Drag this ${preview.kind==='effect'?'Effect':preview.kind==='lighting'?'Lighting binding':'Source'} to apply it.</div>`;
+    : `<div class="hint">Preview only. Drag this ${preview.kind==='effect'?'Effect':'Source'} to apply it.</div>`;
   return `<div data-browser-preview-inspector="${esc(preview.kind)}">${
     ESECT(role+': '+esc(preview.name),body,false,close,true)}</div>`;
 }
@@ -11075,6 +11346,7 @@ function showContentPlayer(clip){
       return {phase:facts?.error?'error':facts?.busy?'loading':facts?.ready===false?'loading':'ready',
         ready:facts?facts.ready&&!facts.busy:true,frameReady:facts?facts.ready:true,busy:!!facts?.busy,error:facts?.error||'',
         page:Number(pdf.current)||0,pageCount:pdf.pageCount||pdf.pages.length,transport:current?.transport||'stopped',frameRevision:facts?.revision};}
+    if(window.OpenLiveShowSources?.is(clip)){const health=window.OpenLiveShowSources.health(clip),layer=playing();return {phase:health.ok?'ready':health.state,ready:health.ok,error:health.ok?'':health.why,transport:layer?'playing':'stopped'};}
     const layer=playing(),visual=media&&MEDIA.visualState?MEDIA.visualState(layer?layer.index:previewKey,media):null;
     const audioFacts=kind==='audio'?MEDIA.audioState?.(layer?layer.index:previewKey,media):null;
     const error=media?.unplayableReason||clip.live?.error||(visual?.state==='error'?visual.reason:'')||(audioFacts?.state==='error'?audioFacts.reason:'')||'';
@@ -11145,7 +11417,7 @@ function showContentPlayer(clip){
       if(native)return nativePresentationVisual(clip);if(pdf?.player)return pdf.player.frame();
       const layer=playing();if(media)return MEDIA.visualSource(layer?layer.index:previewKey,media);
       if(clip.live){const video=liveVideos.get(clip);return video&&video.readyState>=2?video:null;}
-      if(clip.source&&SOURCES&&SOURCES.has(clip.source.name)){
+      if(clip.source&&SOURCES&&(SOURCES.has(clip.source.name)||window.OpenLiveShowSources?.is(clip))){
         const picture=entry?.canvas||(entry.canvas=document.createElement('canvas'));
         if(picture.width!==640||picture.height!==360){picture.width=640;picture.height=360;}
         const ctx=picture.getContext('2d');ctx.clearRect(0,0,640,360);
@@ -13233,7 +13505,7 @@ function clipLightingComposerModel(clip,project){
     item,index,effect:effectsById.get(item.refId)||null
   }))};
 }
-function showSelectedLightingClipPreview(clip){
+function showSelectedLightingClipPreviewOnly(clip){
   const project=lightingProject(),model=clipLightingComposerModel(clip,project);
   if(!model) return false;
   const quantity=model.source.requested,name=model.binding.name||`${quantity} × ${model.source.label}`;
@@ -13419,55 +13691,511 @@ async function duplicateClipWithIsolatedLighting(fromLayer,fromColumn,toLayer,to
     throw error;
   }
 }
+/* Lighting Clip panel (kit lighting-panel, 2026-11-26). The light is a card, its mode, channel count and patch state
+   are chips, the look has its own controls, and every light is listed with its universe and address. The long notes
+   that used to sit between the controls are tooltips now.
+   Step 3, the same day: Lighting Effects are added and tuned here. Each effect row opens to its settings, and every
+   change goes through a GSL5 service on release, the way Intensity does. */
+const LIGHTING_TIPS=Object.freeze({
+  quantity:'How many lights this Clip uses. Universe and address stay in Patch.',
+  source:'The base state of the lights. It does not replace this Clip\'s Lighting Effects.',
+  intensity:'Commits when the fader is released. It scales the Clip\'s dimmer channels; a light with no dimmer is dimmed through its colours instead. Control channels are never scaled.',
+  fade:'The crossfade into this look, in seconds.',
+  patch:'Universe and address are set in Patch and stay independent from this Clip.',
+  add:'Add a Lighting Effect to these lights. The list holds only what this light\'s mode can do.',
+  shape:'The shape the value follows through each cycle.',
+  speed:'Cycles a minute: 60 BPM is one cycle a second.',
+  speedSync:'Cycles for each beat of the lighting BPM set in GSL5: 1 is one cycle a beat.',
+  size:'How far the value swings each side of its level. A minus size turns the shape upside down.',
+  onTime:'The share of each cycle a light is lit. A chase is on or off, so it has no Size.',
+  spread:'How far apart in time the lights run. At 0° they move together; 360° spreads one cycle along the row.',
+  direction:'Forward, backwards, or there and back.',
+  attribute:'The channel of the light this effect drives.',
+  tempo:'Own speed keeps the BPM typed above. Lighting BPM follows the tempo set in GSL5, which is separate from the Show\'s BPM.',
+  mode:'Relative swings around the level the Source gives. Absolute swings around its own Level.',
+  level:'The level the effect swings around.',
+  offset:'Lifts or lowers the whole effect.',
+  phase:'Where in its cycle the first light starts.'
+});
+/* Each Source has a short name too: the panel follows the window, and below about 350 px the four full names no
+   longer fit side by side. */
+const LIGHTING_SOURCE_PRESETS=Object.freeze([['full','Full Beam','Full'],['white','Open White','White'],['blackout','Blackout','Blackout'],['home','Home','Home']]);
+/* Step 4: colour and strobe on the Clip. The colours a person can pick in one click; each is the exact red, green and
+   blue the light gets, and its swatch shows that same mix. */
+const LIGHTING_COLOURS=Object.freeze([
+  ['red','Red',[1,0,0]],['orange','Orange',[1,.45,0]],['yellow','Yellow',[1,.85,0]],['green','Green',[0,1,0]],
+  ['cyan','Cyan',[0,1,1]],['blue','Blue',[0,0,1]],['purple','Purple',[.55,0,1]],['magenta','Magenta',[1,0,1]],['pink','Pink',[1,.4,.7]]]);
+const LIGHTING_LOOK_TIPS=Object.freeze({
+  rgb:'Mixed from the light\'s red, green and blue. A white emitter takes the pale part; amber, lime and UV stay off.',
+  cmy:'Made with the light\'s cyan, magenta and yellow flags.',
+  wheel:'A named position of the light\'s colour wheel.',
+  wheelUnnamed:'This light\'s personality names no colour wheel positions, so SHOWAVE cannot tell which value is which colour. Set the wheel in GSL5 › Programmer.',
+  white:'From warm to cool, through the light\'s warm and cold white emitters.',
+  cct:'The light\'s colour temperature channel. This mode does not state its Kelvin range: 0% is the channel\'s lowest value, the warmest on most lights.',
+  hz:'The light\'s own strobe, through its shutter, at a rate its personality states in Hz.',
+  speed:'The light\'s own strobe, through its shutter. Its personality gives the speed from slow to fast, not in Hz, so it is set as a share of that range.',
+  noShutter:'This light has no shutter channel in this mode. The Flash effect (Add effect) flashes its dimmer instead.',
+  noBand:'This mode\'s shutter states no strobe range, so SHOWAVE cannot set a strobe without guessing.',
+  warn:'Flashing light can affect people with photosensitive epilepsy: warn the audience.',
+  idle:'Applies with Full Beam and Open White. The setting is kept while the Source is Blackout or Home.'
+});
+/* The last strobe speed of each Clip, so Off then On comes back at the same speed. */
+const lightingStrobeMemory=new Map();
+const LIGHTING_LIST_LIMIT=64;
+/* The show effect that panel-made effects refer to. gsl5-ui.js makes it (createShowaveLightingClipEffect); all the
+   settings of such an effect are on the Clip's own stack item. */
+const LIGHTING_FX_ANCHOR='showave:clip-effect';
+/* The engine's five waveforms, each with a small picture. GSL5 > FX calls the stepped one Chase. */
+const LIGHTING_FX_SHAPES=Object.freeze([
+  ['sine','Sine','M1 7C4.2 -1.4 7.8 -1.4 12 7S19.8 15.4 23 7'],
+  ['triangle','Triangle','M1 12L6.5 2 12 12 17.5 2 23 12'],
+  ['square','Square','M1 12V2H6.5V12H12V2H17.5V12H23'],
+  ['saw','Saw','M1 12L12 2V12L23 2V12'],
+  ['steps','Chase','M1 12H4V2H8V12H15V2H19V12H23']]);
+const LIGHTING_FX_DIRECTIONS=Object.freeze([['forward','Forward'],['reverse','Reverse'],['bounce','Bounce']]);
+/* What an effect may drive from this panel. A channel is offered when the light's mode has it and its meaning is in
+   this list: levels a waveform can sweep. Never offered: anything the profile files under control (fans, fog,
+   relays, macros, safety enables, raw DMX), and shutters, wheels, gobos and prisms, whose values are named
+   positions and not a range. */
+const LIGHTING_FX_ATTRIBUTES=Object.freeze([
+  ['dimmer','Dimmer','Intensity'],['intensity','Intensity','Intensity'],
+  ['red','Red','Colour'],['green','Green','Colour'],['blue','Blue','Colour'],['white','White','Colour'],
+  ['amber','Amber','Colour'],['lime','Lime','Colour'],['uv','UV','Colour'],
+  ['cyan','Cyan','Colour'],['magenta','Magenta','Colour'],['yellow','Yellow','Colour'],
+  ['cold-white','Cold white','Colour'],['warm-white','Warm white','Colour'],['cct','Colour temperature','Colour'],
+  ['pan','Pan','Movement'],['tilt','Tilt','Movement'],
+  ['zoom','Zoom','Beam'],['iris','Iris','Beam'],['focus','Focus','Beam'],['frost','Frost','Beam']]);
+/* What is open in the panel survives its redraws: the panel is rebuilt as text after every change. */
+const lightingFxOpen=new Set(), lightingFxMore=new Set();
+let lightingFxFocus=null, lightingPanelNotice=null;
+/* A profile's mode name often ends with its channel count ("Dim + RGB · 4 channel"). The count has its own chip and
+   its own column, so the mode is shown without it. */
+function lightingModeLabel(profile){
+  const mode=profile&&profile.mode?gsl5CleanModeText(profile.mode):'';
+  const label=mode.replace(/\s*[·,]\s*\d+\s*-?\s*(?:channels?|ch)\.?$/i,'').trim();
+  /* A mode named only by its channel count ("2 channel", ACME's "38ch") says nothing the channels chip does not. */
+  return /^\d+\s*-?\s*(?:ch|channels?)\.?$/i.test(label)?'':label;
+}
+/* ---- The Show's GSL5 list with ACME's lights (kit lighting-panel, 2026-11-27) ----------------------------------
+   ACME's 283 modes (gsl5-acme-index.js, read from ACME's own DMX charts) were in GSL5's own library window only: the
+   Show never loaded the index, so its Files › GSL5 list held the 56 samples and an ACME light could not be dropped on
+   a Clip Slot. index.html now loads the index; these helpers keep the longer list readable. */
+function gsl5AcmeCategory(name){
+  const index=window.ShowaveGSL5AcmeIndex;
+  return !!(index&&Array.isArray(index.categories)&&index.categories.includes(name));
+}
+/* "ACME · ACME COMET" says the maker twice: say it once. */
+function gsl5LightFullName(profile){
+  const name=String(profile.name||profile.id||''), maker=String(profile.manufacturer||'').trim();
+  return maker&&!name.toLowerCase().startsWith(maker.toLowerCase())?maker+' · '+name:name;
+}
+/* Under a group header that already names the maker ("ACME · FOLLOWSPOT"), the row needs only the product. */
+function gsl5LightLabel(profile){
+  const name=String(profile.name||profile.id||''), maker=String(profile.manufacturer||'').trim();
+  const category=String(profile.category||profile.source&&profile.source.category||'');
+  return maker&&category.toLowerCase().startsWith(maker.toLowerCase())&&name.toLowerCase().startsWith(maker.toLowerCase()+' ')
+    ?name.slice(maker.length+1):name;
+}
+/* ACME's mode names state the count twice ("38ch · 38 ch", "10 Channels (Mode 1) · 10 ch"): say it once. */
+function gsl5CleanModeText(raw){
+  const mode=String(raw==null?'':raw).trim(), match=/^(.*?)\s*·\s*(\d+)\s*ch$/i.exec(mode);
+  if(!match) return mode;
+  const count=match[2];
+  const head=match[1].replace(new RegExp('(^|[^0-9A-Za-z])'+count+'\\s*(?:ch\\b|channels?\\b)','i'),'$1').trim().replace(/^\((.*)\)$/,'$1').trim();
+  return head?head+' · '+count+' ch':count+' ch';
+}
+/* The library answers 200 lights a search at most, and samples plus ACME are 339. When a search fills that, each group
+   is asked for on its own (ACME's largest has 161 modes), so nothing is cut off; a group that still fills it says so. */
+async function listGSL5Lights(library,query,ceiling){
+  const first=await library.search(query,{limit:ceiling}), rows=Array.isArray(first)?first:[];
+  if(rows.length<ceiling) return {rows,capped:false};
+  const groups=new Set(rows.map(row=>row.category).filter(Boolean)), index=window.ShowaveGSL5AcmeIndex;
+  (index&&Array.isArray(index.categories)?index.categories:[]).forEach(category=>groups.add(category));
+  const found=new Map(rows.map(row=>[row.id,row])); let capped=false;
+  for(const category of groups){
+    const more=await library.search(query,{category,limit:ceiling});
+    if(!Array.isArray(more)) continue;
+    if(more.length>=ceiling) capped=true;
+    more.forEach(row=>{ if(!found.has(row.id)) found.set(row.id,row); });
+  }
+  return {rows:[...found.values()],capped};
+}
+function lightingClipLights(model,project){
+  const fixtures=new Map(((project&&project.fixtures)||[]).filter(Boolean).map(fixture=>[fixture.id,fixture]));
+  const profiles=new Map(((project&&project.profiles)||[]).filter(Boolean).map(profile=>[profile.id,profile]));
+  return model.source.fixtureIds.map((id,index)=>{
+    const fixture=fixtures.get(id)||{}, profile=profiles.get(fixture.profileId)||model.profile||null;
+    return {number:index+1,name:String(fixture.name||`Light ${index+1}`),
+      universe:Math.max(1,Math.round(Number(fixture.universe)||1)),address:Math.max(1,Math.round(Number(fixture.address)||1)),
+      mode:lightingModeLabel(profile)||gsl5CleanModeText(profile&&profile.mode),footprint:profile?Math.max(1,Math.round(Number(profile.footprint)||1)):0};
+  });
+}
+/* The engine's own rule for "does this light answer that attribute": a channel with that exact key, else a channel
+   whose meaning is that attribute (how a pixel bar answers a bare `red`). */
+function lightingProfileAnswers(profile,attribute){
+  const channels=(profile&&profile.channels||[]).filter(Boolean);
+  return channels.some(channel=>channel.attribute===attribute)||channels.some(channel=>(channel.semantic||channel.attribute)===attribute);
+}
+function lightingEffectAttributes(profile){
+  const channels=(profile&&profile.channels||[]).filter(channel=>channel&&channel.family!=='control');
+  return LIGHTING_FX_ATTRIBUTES.filter(([key])=>channels.some(channel=>(channel.semantic||channel.attribute)===key))
+    .map(([key,label,group])=>({key,label,group}));
+}
+function lightingAttributeLabel(profile,attribute){
+  const known=LIGHTING_FX_ATTRIBUTES.find(([key])=>key===attribute); if(known) return known[1];
+  const channel=(profile&&profile.channels||[]).find(item=>item&&(item.attribute===attribute||(item.semantic||item.attribute)===attribute));
+  const raw=String(channel&&channel.label||attribute||'Attribute').replace(/-/g,' ');
+  return raw.charAt(0).toUpperCase()+raw.slice(1);
+}
+/* A chase from this panel is a plain on / off pair of steps; On time is the share of the cycle that is lit. */
+function lightingChaseSteps(onTime){
+  const on=Math.round(Math.max(.05,Math.min(.95,Number(onTime)||.5))*100)/100;
+  return [{value:1,width:on,transition:0},{value:0,width:Math.round((1-on)*100)/100,transition:0}];
+}
+/* The lit share of such a pair; null for any other step list (one made in GSL5 or brought in with a show). */
+function lightingChaseOnTime(steps){
+  if(!Array.isArray(steps)||steps.length!==2) return null;
+  const on=steps[0]||{}, off=steps[1]||{};
+  if(Number(on.value)!==1||Number(off.value)!==0||Number(on.transition)||Number(off.transition)) return null;
+  const total=Number(on.width)+Number(off.width);
+  return total>0?Number(on.width)/total:null;
+}
+/* What an effect does in this Clip: the show effect it refers to, with this Clip's own settings on top. */
+function lightingEffectValues(item,effect){
+  const own=item&&item.parameters&&typeof item.parameters==='object'?item.parameters:{}, base=effect||{};
+  const pick=(key,fallback)=>own[key]!=null?own[key]:base[key]!=null?base[key]:fallback;
+  const number=(key,fallback)=>{const value=Number(pick(key,fallback));return Number.isFinite(value)?value:fallback;};
+  const waveform=String(pick('waveform','sine')), direction=String(pick('direction','forward')), steps=pick('steps',[]);
+  return {attribute:String(pick('attribute','dimmer')),mode:pick('mode','relative')==='absolute'?'absolute':'relative',
+    waveform:LIGHTING_FX_SHAPES.some(([key])=>key===waveform)?waveform:'sine',steps:Array.isArray(steps)?steps:[],
+    base:number('base',.5),size:number('size',.5),offset:number('offset',0),speedBpm:number('speedBpm',60),
+    direction:LIGHTING_FX_DIRECTIONS.some(([key])=>key===direction)?direction:'forward',
+    rateSource:pick('rateSource','hz')==='bpm'?'bpm':'hz',rateMultiplier:number('rateMultiplier',1),
+    phase:number('phase',0),spread:number('spread',360)};
+}
+/* The tempo the engine uses for an effect set to follow it: GSL5's own BPM box, then its first cue list, then 120. */
+function lightingShowBpm(project){
+  const finite=(value,fallback)=>Number.isFinite(Number(value))?Number(value):fallback;
+  const sequence=project&&project.sequences&&project.sequences[0];
+  return Math.max(20,Math.min(300,finite(project&&project.metadata&&project.metadata.bpm,finite(sequence&&sequence.bpm,120))));
+}
+function lightingNumberText(value,places){
+  const fixed=Number(value).toFixed(places==null?2:places);
+  return fixed.includes('.')?fixed.replace(/0+$/,'').replace(/\.$/,''):fixed;
+}
+function lightingEffectSpeedText(values,showBpm){
+  return values.rateSource==='bpm'?`${lightingNumberText(values.rateMultiplier)} × ${lightingNumberText(showBpm,1)} BPM`
+    :`${lightingNumberText(values.speedBpm,1)} BPM`;
+}
+/* The Add effect list for this light. Each entry is one effect, or a few that belong together, as the settings the
+   Clip's stack items will hold. */
+function lightingEffectStarters(model){
+  const attributes=lightingEffectAttributes(model.profile), has=key=>attributes.some(attribute=>attribute.key===key);
+  const make=(attribute,more)=>Object.assign({attribute,mode:'absolute',waveform:'sine',base:.5,size:.5,offset:0,speedBpm:60,
+    direction:'forward',rateSource:'hz',rateMultiplier:1,phase:0,spread:0},more);
+  const groups=[], lights=Math.max(1,model.source.requested);
+  const intensity=(attributes.find(attribute=>attribute.group==='Intensity')||{}).key;
+  if(intensity) groups.push({title:'Intensity',items:[
+    {name:'Pulse',tip:'The lights fade up and down together.',effects:[make(intensity)]},
+    {name:'Chase',tip:'The lights come on one after another.',effects:[make(intensity,{waveform:'steps',
+      steps:lightingChaseSteps(lights>1?Math.max(.05,Math.min(.5,1/lights)):.5),speedBpm:120,spread:360})]},
+    {name:'Flash',tip:'On and off through the dimmer. It does not use the light\'s strobe channel.',effects:[make(intensity,{waveform:'square',speedBpm:180})]}]});
+  const colours=attributes.filter(attribute=>attribute.group==='Colour');
+  if(colours.length){
+    const items=colours.map(attribute=>({name:attribute.label,tip:`${attribute.label} fades up and down.`,effects:[make(attribute.key,{speedBpm:30})]}));
+    if(has('red')&&has('green')&&has('blue')) items.push({name:'Rainbow',tip:'Red, green and blue a third of a cycle apart: three effects.',
+      effects:['red','green','blue'].map((key,index)=>make(key,{speedBpm:20,phase:index*120,spread:360}))});
+    groups.push({title:'Colour',items});
+  }
+  const movement=[];
+  if(has('pan')) movement.push({name:'Pan sweep',tip:'Side to side around where the Source points the light.',effects:[make('pan',{mode:'relative',size:.15,speedBpm:20})]});
+  if(has('tilt')) movement.push({name:'Tilt sweep',tip:'Up and down around where the Source points the light.',effects:[make('tilt',{mode:'relative',size:.15,speedBpm:20})]});
+  if(has('pan')&&has('tilt')) movement.push({name:'Circle',tip:'Pan and tilt a quarter of a cycle apart: two effects.',
+    effects:[make('pan',{mode:'relative',size:.1,speedBpm:20}),make('tilt',{mode:'relative',size:.1,speedBpm:20,phase:90})]});
+  if(movement.length) groups.push({title:'Movement',items:movement});
+  const beam=attributes.filter(attribute=>attribute.group==='Beam');
+  if(beam.length) groups.push({title:'Beam',items:beam.map(attribute=>({name:attribute.label,tip:`${attribute.label} opens and closes.`,effects:[make(attribute.key,{speedBpm:30})]}))});
+  return groups;
+}
+/* Effects made in GSL5 > FX that this light can run. They are added by reference: the Clip follows the show effect
+   until a setting is changed here, and that change stays on this Clip. */
+function lightingShowEffects(model,project){
+  return ((project&&project.effects)||[]).filter(effect=>effect&&effect.id!==LIGHTING_FX_ANCHOR&&safeLightingId(effect.id)&&
+    lightingProfileAnswers(model.profile,String(effect.attribute||'')));
+}
+/* True while GSL5 says physical lighting output is armed, as far as this window can see without starting GSL5. */
+function lightingOutputArmed(){
+  try{
+    const external=activeGSL5ProductWindow(), api=external?external.ShowaveGSL5UI:hiddenGSL5Runtime().api;
+    const status=api&&typeof api.status==='function'?api.status():null;
+    return !!(status&&status.bridge&&status.bridge.outputting);
+  }catch(error){return false;}
+}
+function lightingEffectRow(model,project,entry,count){
+  const {item,index,effect}=entry, profile=model.profile, id=esc(item.id);
+  const values=lightingEffectValues(item,effect), showBpm=lightingShowBpm(project);
+  const disabled=item.enabled===false||item.bypassed===true, stopped=!!effect&&effect.enabled===false;
+  const open=lightingFxOpen.has(item.id), more=lightingFxMore.has(item.id);
+  const answers=!profile||lightingProfileAnswers(profile,values.attribute);
+  const attributeLabel=lightingAttributeLabel(profile,values.attribute);
+  const shape=(LIGHTING_FX_SHAPES.find(([key])=>key===values.waveform)||LIGHTING_FX_SHAPES[0])[1];
+  const linked=!!effect&&effect.id!==LIGHTING_FX_ANCHOR;
+  const title=!effect?'Missing effect':linked?String(effect.name||'Lighting Effect'):attributeLabel;
+  const detail=!effect?'Its show effect was removed in GSL5.'
+    :stopped?'Stopped in GSL5 › FX. Press Start there.'
+    :!answers?`This light has no ${attributeLabel} channel.`
+    :[linked?attributeLabel:'',shape,lightingEffectSpeedText(values,showBpm)].filter(Boolean).join(' · ');
+  const head=`<div class="lighting-effect-row">
+      <button type="button" class="lighting-effect-toggle" data-lighting-effect-toggle aria-pressed="${!disabled}" title="${disabled?'Turn this effect on':'Turn this effect off'}">FX</button>
+      <button type="button" class="lighting-effect-name" data-lighting-effect-open aria-expanded="${open}" ${effect?'':'disabled'}
+        title="${esc(stopped||!answers||!effect?detail:linked?`Uses the show effect “${title}”. Changes made here stay on this Clip.`:'Show or hide this effect\'s settings.')}"><strong>${esc(title)}</strong><small${stopped||!answers||!effect?' class="warn"':''}>${esc(detail)}</small></button>
+      <div class="lighting-effect-actions">
+        <button type="button" data-lighting-effect-move="up" ${index===0?'disabled':''} aria-label="Move effect up" title="Move up">↑</button>
+        <button type="button" data-lighting-effect-move="down" ${index===count-1?'disabled':''} aria-label="Move effect down" title="Move down">↓</button>
+        <button type="button" data-lighting-effect-remove aria-label="Remove effect" title="Remove">×</button>
+      </div></div>`;
+  if(!open||!effect) return `<div class="lighting-effect ${disabled?'bypassed':''}" data-lighting-effect-item="${id}">${head}</div>`;
+  const row=(key,label,tip,control)=>`<div class="prow lighting-fx-row" data-lighting-fx-row="${key}" title="${esc(tip)}"><div class="tw"></div><label>${label}</label><div class="lighting-fx-control" style="grid-column:3/8">${control}</div></div>`;
+  const segments=(key,label,options,current)=>`<div class="lighting-segments" role="radiogroup" aria-label="${label}">${options.map(([value,text])=>
+    `<button type="button" role="radio" aria-checked="${current===value}" data-lighting-fx-choice="${key}" data-value="${value}">${text}</button>`).join('')}</div>`;
+  const slider=(key,label,min,max,step,value,readout)=>`<div class="lighting-slider"><input type="range" min="${min}" max="${max}" step="${step}" value="${value}"
+      data-lighting-fx-range="${key}" aria-label="${label}"><output>${readout}</output></div>`;
+  const shapes=`<div class="lighting-segments lighting-fx-shapes" role="radiogroup" aria-label="Shape">${LIGHTING_FX_SHAPES.map(([key,label,path])=>
+    `<button type="button" role="radio" aria-checked="${values.waveform===key}" data-lighting-fx-shape="${key}" title="${label}" aria-label="${label}"><svg viewBox="0 0 24 14" aria-hidden="true"><path d="${path}"/></svg></button>`).join('')}</div>`;
+  const synced=values.rateSource==='bpm';
+  const speedValue=synced?lightingNumberText(Math.max(.01,Math.min(8,values.rateMultiplier))):lightingNumberText(Math.max(1,Math.min(480,values.speedBpm)),1);
+  const speedNote=synced?`${lightingNumberText(values.rateMultiplier*showBpm,1)} BPM`:`${(values.speedBpm/60).toFixed(2)} Hz`;
+  /* On and off through the dimmer more than four times a second is a strobe to the people in the room. The speed is
+     not limited (GSL5 allows eight a second); the readout turns amber and says why. */
+  const flashing=(values.waveform==='square'||values.waveform==='steps')&&['dimmer','intensity'].includes(values.attribute)&&
+    (synced?values.rateMultiplier*showBpm:values.speedBpm)>240;
+  const flashTip='More than four flashes a second. Fast flashing can affect people with photosensitive epilepsy: warn the audience, as for a strobe.';
+  const speed=`<div class="lighting-slider lighting-fx-speed${synced?' synced':''}"><input type="number" min="${synced?.25:1}" max="${synced?8:480}" step="${synced?.25:1}" value="${speedValue}"${flashing?' class="warn"':''}
+      data-lighting-fx-speed="${synced?'rateMultiplier':'speedBpm'}" aria-label="${synced?'Cycles for each beat':'Speed in cycles a minute'}"><span>${synced?`× ${lightingNumberText(showBpm,1)} BPM`:'BPM'}</span>
+      <button type="button" data-lighting-fx-speed-step="0.5" title="Half speed" aria-label="Half speed">÷2</button><button type="button" data-lighting-fx-speed-step="2" title="Double speed" aria-label="Double speed">×2</button>
+      <output${flashing?` class="warn" title="${esc(flashTip)}"`:''}>${speedNote}</output></div>`;
+  const chase=values.waveform==='steps', onTime=lightingChaseOnTime(values.steps);
+  const swing=chase
+    ?row('onTime','On time',LIGHTING_TIPS.onTime+(onTime==null?' This chase has its own step list; moving this replaces it.':''),
+      slider('onTime','On time',5,95,1,Math.round((onTime==null?.5:onTime)*100),onTime==null?'own':`${Math.round(onTime*100)}%`))
+    :row('size','Size',LIGHTING_TIPS.size,slider('size','Size',-100,100,1,Math.round(values.size*100),`${Math.round(values.size*100)}%`));
+  const options=lightingEffectAttributes(profile);
+  if(!options.some(option=>option.key===values.attribute))
+    options.unshift({key:values.attribute,label:answers?attributeLabel:`${attributeLabel} (not on this light)`,group:''});
+  const attribute=`<select class="lighting-fx-select" data-lighting-fx-select="attribute" aria-label="Attribute">${options.map(option=>
+    `<option value="${esc(option.key)}"${option.key===values.attribute?' selected':''}>${esc(option.label)}</option>`).join('')}</select>`;
+  const absolute=values.mode==='absolute';
+  const extra=`<details class="lighting-fx-more" data-lighting-fx-more${more?' open':''}><summary>More</summary>${
+    row('tempo','Tempo',LIGHTING_TIPS.tempo,segments('rateSource','Tempo',[['hz','Own speed'],['bpm','Lighting BPM']],values.rateSource))}${
+    row('mode','Mode',LIGHTING_TIPS.mode,segments('mode','Mode',[['relative','Relative'],['absolute','Absolute']],values.mode))}${
+    absolute?row('level','Level',LIGHTING_TIPS.level,slider('base','Level',0,100,1,Math.round(values.base*100),`${Math.round(values.base*100)}%`))
+      :row('offset','Offset',LIGHTING_TIPS.offset,slider('offset','Offset',-100,100,1,Math.round(values.offset*100),`${Math.round(values.offset*100)}%`))}${
+    row('phase','Phase',LIGHTING_TIPS.phase,slider('phase','Phase',0,360,1,Math.round(((values.phase%360)+360)%360),`${Math.round(((values.phase%360)+360)%360)}°`))}</details>`;
+  const body=row('shape','Shape',LIGHTING_TIPS.shape,shapes)+
+    row('speed','Speed',(synced?LIGHTING_TIPS.speedSync:LIGHTING_TIPS.speed)+(flashing?' '+flashTip:''),speed)+swing+
+    row('spread','Spread',LIGHTING_TIPS.spread,slider('spread','Spread',0,360,1,Math.round(Math.max(0,Math.min(360,values.spread))),`${Math.round(values.spread)}°`))+
+    row('direction','Direction',LIGHTING_TIPS.direction,segments('direction','Direction',LIGHTING_FX_DIRECTIONS,values.direction))+
+    row('attribute','Attribute',LIGHTING_TIPS.attribute,attribute)+extra;
+  return `<div class="lighting-effect open ${disabled?'bypassed':''}" data-lighting-effect-item="${id}">${head}<div class="lighting-effect-body">${body}</div></div>`;
+}
+/* ---- Step 4: colour and strobe ---- */
+function lightingClipSourceItem(asset){
+  return (asset&&asset.items||[]).find(item=>item&&String(item.kind||'').toLowerCase()==='source')||null;
+}
+/* What a Clip can set on this light. The same rule as describeSourceSettings in gsl5-engine.js, which this window does
+   not load: the engine decides the values, this only decides which controls to draw. */
+function lightingLookCaps(profile){
+  const channels=(profile&&profile.channels||[]).filter(Boolean), by=semantic=>channels.filter(channel=>(channel.semantic||channel.attribute)===semantic);
+  const flat=fn=>Number(fn.displayStart||0)===Number(fn.displayEnd||0), name=fn=>String(fn&&fn.name||'').trim();
+  const out={color:'',wheel:[],white:'',strobe:null};
+  if(by('red').length&&by('green').length&&by('blue').length) out.color='rgb';
+  else if(by('cyan').length&&by('magenta').length&&by('yellow').length) out.color='cmy';
+  else if(by('color-wheel').length){
+    const seen=new Set();
+    out.wheel=(by('color-wheel')[0].functions||[]).filter(flat).map(fn=>({id:String(fn.id||'').trim(),name:name(fn)}))
+      .filter(entry=>entry.name&&!/stop|rotat|scroll|spin|shake|random|reserved|no function/i.test(entry.name)&&!seen.has(entry.name.toLowerCase())&&seen.add(entry.name.toLowerCase()));
+    out.color=out.wheel.length?'wheel':'wheel-unnamed';
+  }
+  else if(by('cold-white').length&&by('warm-white').length){out.color='white';out.white='cold-warm';}
+  else if(by('cct').length){out.color='white';out.white='cct';}
+  const shutters=by('shutter');
+  for(const channel of shutters){
+    const functions=channel.functions||[];
+    const hz=functions.find(fn=>!flat(fn)&&String(fn.unit||'').toLowerCase()==='hz');
+    const fn=hz||functions.find(fn=>!flat(fn)&&/strob/i.test(name(fn))&&!/random|pulse|ramp|burst|lightning/i.test(name(fn)));
+    if(fn){const a=Number(fn.displayStart||0),b=Number(fn.displayEnd||0);out.strobe={unit:hz?'hz':'speed',slow:Math.min(a,b),fast:Math.max(a,b)};break;}
+  }
+  if(!out.strobe&&shutters.length) out.strobe={unit:'',slow:0,fast:0};
+  return out;
+}
+const lightingHex=rgb=>'#'+rgb.map(value=>Math.round(Math.max(0,Math.min(1,Number(value)||0))*255).toString(16).padStart(2,'0')).join('');
+const lightingRgb=hex=>{const match=/^#?([0-9a-f]{6})$/i.exec(String(hex||''));if(!match)return null;const n=parseInt(match[1],16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255].map(v=>Math.round(v*1000)/1000);};
+function lightingStrobeRateValue(strobe,speed){
+  const value=strobe.slow+(strobe.fast-strobe.slow)*speed;
+  return strobe.unit==='hz'?Math.round(value*2)/2:Math.max(1,Math.round(speed*100));
+}
+function lightingLookRows(model){
+  if(!model.profile) return '';                 // a Clip made from a group or chosen lights has no one mode to read
+  const caps=lightingLookCaps(model.profile), source=lightingClipSourceItem(model.asset)||{};
+  const color=source.color||null, strobe=source.strobe||null, preset=model.source.sourcePreset;
+  const idle=!['full','white'].includes(preset), idleTip=idle?' '+LIGHTING_LOOK_TIPS.idle:'';
+  const row=(key,label,tip,control)=>`<div class="prow lighting-look-row${idle?' idle':''}" data-lighting-look-row="${key}" title="${esc(tip+idleTip)}"><div class="tw"></div><label>${label}</label><div class="lighting-look-control" style="grid-column:3/8">${control}</div></div>`;
+  let colourRow='';
+  if(caps.color==='rgb'||caps.color==='cmy'){
+    const current=color&&color.mode==='rgb'?[color.r,color.g,color.b]:null;
+    const named=current&&LIGHTING_COLOURS.find(([,,rgb])=>rgb.every((value,index)=>Math.abs(value-current[index])<0.006));
+    const swatches=[`<button type="button" role="radio" class="white" aria-checked="${!color}" data-lighting-colour="none" aria-label="White, the Source's own" title="White: the Source's own, no colour set"></button>`]
+      .concat(LIGHTING_COLOURS.map(([key,label,rgb])=>`<button type="button" role="radio" aria-checked="${!!named&&named[0]===key}" data-lighting-colour="${key}" style="--swatch:${lightingHex(rgb)}" aria-label="${label}" title="${label}"></button>`))
+      .concat(`<label class="lighting-swatch-custom${current&&!named?' set':''}" role="radio" aria-checked="${!!current&&!named}" style="${current&&!named?`--swatch:${lightingHex(current)}`:''}" title="Your own colour"><input type="color" data-lighting-colour-custom value="${lightingHex(current||[1,1,1])}" aria-label="Your own colour"></label>`);
+    colourRow=row('colour','Colour',caps.color==='rgb'?LIGHTING_LOOK_TIPS.rgb:LIGHTING_LOOK_TIPS.cmy,`<div class="lighting-swatches" role="radiogroup" aria-label="Colour">${swatches.join('')}</div>`);
+  } else if(caps.color==='wheel'){
+    const chosen=color&&color.mode==='wheel'?color:null;
+    colourRow=row('colour','Colour',LIGHTING_LOOK_TIPS.wheel,`<select class="lighting-look-select" data-lighting-wheel aria-label="Colour wheel"><option value="">The Source's own</option>${
+      caps.wheel.map(entry=>`<option value="${esc(entry.id)}|${esc(entry.name)}"${chosen&&chosen.name===entry.name?' selected':''}>${esc(entry.name)}</option>`).join('')}</select>`);
+  } else if(caps.color==='wheel-unnamed'){
+    colourRow=row('colour','Colour',LIGHTING_LOOK_TIPS.wheelUnnamed,'<span class="lighting-row-note">Its colour wheel names no colours.</span>');
+  } else if(caps.color==='white'){
+    const value=color&&color.mode==='white'?color.value:.5;
+    colourRow=row('colour','White',caps.white==='cct'?LIGHTING_LOOK_TIPS.cct:LIGHTING_LOOK_TIPS.white,`<div class="lighting-slider lighting-white"><span>Warm</span><input type="range" min="0" max="100" step="1" value="${Math.round(value*100)}" data-lighting-white aria-label="Colour temperature, warm to cool"><span>Cool</span>${
+      color?'<button type="button" data-lighting-white-reset title="Back to the Source\'s own white" aria-label="Back to the Source\'s own white">↺</button>':''}</div>`);
+  }
+  let strobeRow='';
+  if(!caps.strobe) strobeRow=row('strobe','Strobe',LIGHTING_LOOK_TIPS.noShutter,'<span class="lighting-row-note">No shutter. Use the Flash effect.</span>');
+  else if(!caps.strobe.unit) strobeRow=row('strobe','Strobe',LIGHTING_LOOK_TIPS.noBand,'<span class="lighting-row-note">Its shutter states no strobe range.</span>');
+  else {
+    const on=!!strobe, speed=on?Math.max(0,Math.min(1,Number(strobe.speed)||0)):lightingStrobeMemory.get(model.asset.id);
+    const hz=caps.strobe.unit==='hz', rate=lightingStrobeRateValue(caps.strobe,speed==null?(hz?Math.max(0,Math.min(1,(10-caps.strobe.slow)/((caps.strobe.fast-caps.strobe.slow)||1))):.5):speed);
+    strobeRow=row('strobe','Strobe',(hz?LIGHTING_LOOK_TIPS.hz:LIGHTING_LOOK_TIPS.speed)+' '+LIGHTING_LOOK_TIPS.warn,`<div class="lighting-strobe">
+      <div class="lighting-segments" role="radiogroup" aria-label="Strobe"><button type="button" role="radio" aria-checked="${!on}" data-lighting-strobe="off">Off</button><button type="button" role="radio" aria-checked="${on}" data-lighting-strobe="on">On</button></div>
+      <input type="number" class="${on?'warn':''}" data-lighting-strobe-rate min="${hz?caps.strobe.slow:1}" max="${hz?caps.strobe.fast:100}" step="${hz?0.5:1}" value="${rate}" ${on?'':'disabled'} aria-label="${hz?'Strobe rate in hertz':'Strobe speed, slow to fast'}"><span class="${on?'warn':''}">${hz?'Hz':'% speed'}</span></div>`);
+  }
+  return colourRow+strobeRow;
+}
+/* The Show's preview of the selected Lighting Clip draws the Clip's own colour and strobe. This window has no lighting
+   engine, so GSL5 works out the values; the drawing gets them once they are here and the Source look until then. */
+let lightingPreviewLook=null, lightingPreviewWanted='';
+function showSelectedLightingClipPreview(clip){
+  const shown=showSelectedLightingClipPreviewOnly(clip);
+  lightingPreviewWanted='';
+  if(!shown) return shown;
+  const model=clipLightingComposerModel(clip,lightingProject()), source=model&&lightingClipSourceItem(model.asset);
+  lightingViewFollow(model);                     // the 3D view over the monitor follows this Clip (partslighting-view.js)
+  if(!source||!(source.color||source.strobe)) return shown;
+  const clipId=model.asset.id, key=clipId+'|'+JSON.stringify([source.preset||'full',source.color||null,source.strobe||null]);
+  lightingPreviewWanted=key;
+  if(!lightingPreviewLook||lightingPreviewLook.key!==key)
+    callGSL5Service('showaveLightingClipLook',clipId).then(look=>{
+      if(look&&look.values&&typeof look.values==='object') lightingPreviewLook={key,clipId,values:look.values};
+    }).catch(()=>{});
+  return shown;
+}
+function lightingPreviewLookOptions(preview){
+  const look=lightingPreviewLook;
+  return look&&lightingPreviewWanted===look.key&&preview&&preview.binding&&preview.binding.assetId===look.clipId
+    ?{values:look.values,provenance:'preset'}:{};
+}
+/* As for effects: GSL5 answers at once, this window's copy arrives a moment later. */
+function settleLightingLook(clipId,result,timeoutMs){
+  if(!result) return Promise.resolve(false);
+  const wanted=JSON.stringify([result.color||null,result.strobe||null]);
+  const current=()=>{const source=lightingClipSourceItem(lightingAsset(lightingProject(),'composer-clip',clipId))||{};return JSON.stringify([source.color||null,source.strobe||null]);};
+  if(current()===wanted) return Promise.resolve(true);
+  const deadline=performance.now()+(Number(timeoutMs)||1500);
+  return new Promise(resolve=>{
+    const poll=()=>{
+      if(current()===wanted) return resolve(true);
+      if(performance.now()>=deadline) return resolve(false);
+      setTimeout(poll,30);
+    };
+    setTimeout(poll,0);
+  });
+}
 function lightingClipPanel(clip){
   const project=lightingProject(), model=clipLightingComposerModel(clip,project); if(!model) return '';
   const requested=model.source.requested, available=model.source.availableCount, active=model.source.fixtureIds.length;
-  const profile=model.profile, targetName=profile
-    ? `${profile.manufacturer||'Fixture'} · ${profile.name||profile.id}` : model.source.label;
-  const patchState=available>=requested
-    ? `${active} of ${requested} patched fixtures active`
-    : `${requested} requested · ${available} patched · ${requested-available} still needs Patch`;
-  const quantity=`<div class="prow lighting-quantity-row"><div class="tw"></div><label for="lightingClipQuantity">Quantity</label>
-    <div class="lighting-quantity-control" style="grid-column:3/8">
+  const missing=Math.max(0,requested-available), profile=model.profile;
+  const name=String(profile?(profile.name||profile.id):model.source.label);
+  /* An ACME category already starts with the maker ("ACME · FOLLOWSPOT"): say the maker once. */
+  const maker=profile&&String(profile.manufacturer||'Fixture'), category=profile&&profile.source&&String(profile.source.category||'');
+  const family=profile?(category&&category.toLowerCase().startsWith(maker.toLowerCase())?category:[maker,category].filter(Boolean).join(' · ')):'Lighting fixtures';
+  const mode=lightingModeLabel(profile), footprint=profile?Math.max(1,Math.round(Number(profile.footprint)||1)):0;
+  const clipId=esc(model.asset.id), icons=window.OpenLiveControlIcons;
+  if(lightingPanelNotice&&lightingPanelNotice.clipId!==model.asset.id) lightingPanelNotice=null;
+  /* A refusal from GSL5 stays in the panel, in the section it belongs to, until the next change that goes through. */
+  const notice=where=>lightingPanelNotice&&lightingPanelNotice.where===where
+    ?`<div class="lighting-notice" role="alert" data-lighting-notice="${where}"><span>${esc(lightingPanelNotice.text)}</span><button type="button" data-lighting-notice-close aria-label="Dismiss this message" title="Dismiss">×</button></div>`:'';
+  const armed=lightingOutputArmed()
+    ?`<div class="lighting-notice" role="status" data-lighting-armed><span>Lighting output is armed. Disarm it in GSL5 to change the lights, the Source or the effects. Colour, Strobe, Intensity and Fade still work.</span></div>`:'';
+  const card=`<div class="lighting-card">
+    <span class="lighting-card-tile" aria-hidden="true">${icons&&icons.has('lighting')?icons.markup('lighting'):''}</span>
+    <div class="lighting-card-text"><strong title="${esc(name)}">${esc(name)}</strong><small title="${esc(family)}">${esc(family)}</small></div>
+    <div class="lighting-quantity-control" title="${esc(LIGHTING_TIPS.quantity)}">
       <button type="button" data-lighting-quantity-step="-1" aria-label="Remove one light">−</button>
       <input id="lightingClipQuantity" type="number" min="1" max="512" step="1" value="${requested}"
-        data-lighting-quantity data-lighting-clip-id="${esc(model.asset.id)}" aria-label="Number of lights in this Lighting Clip">
+        data-lighting-quantity data-lighting-clip-id="${clipId}" aria-label="Number of lights in this Lighting Clip">
       <button type="button" data-lighting-quantity-step="1" aria-label="Add one light">+</button>
     </div></div>`;
+  const chips=`<div class="lighting-chips">${mode?`<span class="lighting-chip" data-lighting-mode>Mode <b>${esc(mode)}</b></span>`:''}${
+    footprint?`<span class="lighting-chip" data-lighting-footprint><b>${footprint}</b> channel${footprint===1?'':'s'} each</span>`:''}<span class="lighting-chip ${missing?'warn':'ok'}" data-lighting-patch-state>${
+    missing?`${available} of ${requested} patched`:`Patched ${active} of ${requested}`}</span>${
+    missing&&profile?`<button type="button" class="lighting-chip-action" data-lighting-patch-now title="Adds ${missing} ${esc(name)} at the next free address${missing===1?'':'es'}. Lighting output must be disarmed.">Patch ${missing} more</button>`:''}</div>`;
+  /* Open Patch sits in the heading of the list of lights, where their addresses are. */
+  const patchLink=`<button type="button" class="lighting-chip-link" data-lighting-open-patch title="${esc(LIGHTING_TIPS.patch)}">Open Patch</button>`;
+  const source=`<div class="prow lighting-source-row" title="${esc(LIGHTING_TIPS.source)}"><div class="tw"></div><label>Source</label>
+    <div class="lighting-segments" style="grid-column:3/8" role="radiogroup" aria-label="Lighting Source">${LIGHTING_SOURCE_PRESETS.map(([key,label,short])=>
+      `<button type="button" role="radio" aria-checked="${model.source.sourcePreset===key}" data-lighting-source="${key}" aria-label="${label}"><span class="lighting-long">${label}</span><span class="lighting-short">${short}</span></button>`).join('')}</div></div>`;
   /* The engine honoured clip.level (an HTP intensity master) and clip.fadeMs
      (the crossfade into this look) all along; nothing in either window could
      set them, so every Lighting Clip ran at 100% with a 350 ms fade. */
   const levelPct=Math.round((model.asset.level==null?1:Number(model.asset.level))*100);
   const fadeS=(model.asset.fadeMs==null?350:Number(model.asset.fadeMs))/1000;
-  const performance=`<div class="prow lighting-level-row"><div class="tw"></div><label for="lightingClipLevel">Intensity</label>
-    <div class="lighting-quantity-control" style="grid-column:3/8">
+  const look=`<div class="prow lighting-level-row" title="${esc(LIGHTING_TIPS.intensity)}"><div class="tw"></div><label for="lightingClipLevel">Intensity</label>
+    <div class="lighting-slider" style="grid-column:3/8">
       <input id="lightingClipLevel" type="range" min="0" max="100" step="1" value="${levelPct}"
-        data-lighting-level data-lighting-clip-id="${esc(model.asset.id)}" aria-label="Lighting Clip intensity master">
+        data-lighting-level data-lighting-clip-id="${clipId}" aria-label="Lighting Clip intensity master">
       <output data-lighting-level-readout>${levelPct}%</output>
     </div></div>
-    <div class="prow lighting-fade-row"><div class="tw"></div><label for="lightingClipFade">Fade</label>
-    <div class="lighting-quantity-control" style="grid-column:3/8">
+    <div class="prow lighting-fade-row" title="${esc(LIGHTING_TIPS.fade)}"><div class="tw"></div><label for="lightingClipFade">Fade</label>
+    <div class="lighting-slider" style="grid-column:3/8">
       <input id="lightingClipFade" type="number" min="0" max="600" step="0.1" value="${fadeS}"
-        data-lighting-fade data-lighting-clip-id="${esc(model.asset.id)}" aria-label="Lighting Clip fade time in seconds"><span>s crossfade</span>
-    </div></div>
-    <div class="hint">Intensity commits when the fader is released. It scales the Clip's dimmer channels; a colour-only personality that states no dimmer - every pixel bar, tube and matrix - is dimmed through its colour emitters instead, the way a console's virtual dimmer does. Control channels are never scaled.</div>`;
-  const identity=`<div class="prow"><div class="tw"></div><label>Light</label><span class="val wide" style="grid-column:3/8">${esc(targetName)}</span></div>
-    <div class="prow"><div class="tw"></div><label>Source</label><span class="val wide" style="grid-column:3/8">${esc(lightingSourcePresetName(model.source.sourcePreset))}</span></div>
-    <div class="prow"><div class="tw"></div><label>Status</label><span class="val wide ${available<requested?'lighting-needs-patch':''}" style="grid-column:3/8">${esc(patchState)}</span></div>
-    <div class="lighting-clip-actions"><button type="button" data-lighting-open-patch>OPEN PATCH</button><span>Universe and address remain independent from this Clip.</span></div>`;
-  const stack=model.effects.length?model.effects.map(({item,index,effect})=>{
-    const disabled=item.enabled===false||item.bypassed===true;
-    const detail=effect?[effect.attribute,effect.waveform,effect.speedBpm!=null?`${Math.round(Number(effect.speedBpm))} BPM`:''].filter(Boolean).join(' · '):'Missing effect';
-    return `<div class="lighting-effect-row ${disabled?'bypassed':''}" data-lighting-effect-item="${esc(item.id)}">
-      <button type="button" class="lighting-effect-toggle" data-lighting-effect-toggle aria-pressed="${!disabled}" title="${disabled?'Enable':'Bypass'} effect">FX</button>
-      <span><strong>${esc(item.name||effect&&effect.name||'Lighting Effect')}</strong><small>${esc(detail)}</small></span>
-      <div class="lighting-effect-actions">
-        <button type="button" data-lighting-effect-move="up" ${index===0?'disabled':''} aria-label="Move effect up">↑</button>
-        <button type="button" data-lighting-effect-move="down" ${index===model.effects.length-1?'disabled':''} aria-label="Move effect down">↓</button>
-        <button type="button" data-lighting-effect-remove aria-label="Remove effect">×</button>
-      </div></div>`;
-  }).join(''):'<div class="hint">No Lighting Effects yet. Drag one from GSL5 → Effects onto this Clip Slot.</div>';
-  return ESECT('Lighting',identity+quantity+performance,false)+ESECT(`Lighting Effects · ${model.effects.length}`,stack,false,true);
+        data-lighting-fade data-lighting-clip-id="${clipId}" aria-label="Lighting Clip fade time in seconds"><span>s</span>
+    </div></div>`;
+  /* Add effect sits in the heading, like Open Patch. A Clip made from a group or from chosen fixtures has no single
+     mode to read the channels from, and GSL5's Clip services do not serve it, so it gets no button. */
+  const starters=profile?lightingEffectStarters(model):[], showEffects=profile?lightingShowEffects(model,project):[];
+  const addLink=!profile?'':`<button type="button" class="lighting-chip-link" data-lighting-effect-add aria-haspopup="menu" aria-expanded="false" ${starters.length||showEffects.length?'':'disabled'}
+    title="${esc(starters.length||showEffects.length?LIGHTING_TIPS.add:'This light\'s mode has no channel an effect can drive.')}">Add effect</button>`;
+  const stack=model.effects.length?model.effects.map(entry=>lightingEffectRow(model,project,entry,model.effects.length)).join('')
+    :`<div class="lighting-empty">${!profile?'No effects yet. Drag one here from GSL5 › Effects.':starters.length||showEffects.length?'No effects yet. Add effect gives these lights movement.':'No effects yet. This light\'s mode has no channel an effect can drive.'}</div>`;
+  const lights=lightingClipLights(model,project), shown=lights.slice(0,LIGHTING_LIST_LIMIT);
+  const rows=shown.map(light=>`<tr><td>${light.number}</td><td title="${esc(light.name)}">${esc(light.name)}</td><td class="lighting-address" title="Universe ${light.universe}, address ${light.address}">${light.universe}.${String(light.address).padStart(3,'0')}</td><td title="${esc(light.mode)}">${esc(light.mode)}</td><td>${light.footprint||''}</td></tr>`).join('');
+  const list=(shown.length?`<table class="lighting-lights"><thead><tr><th>No.</th><th>Name</th><th title="Universe . address">Address</th><th>Mode</th><th title="Channels">Ch</th></tr></thead><tbody>${rows}</tbody></table>`:'')+
+    (lights.length>shown.length?`<div class="lighting-list-note">${lights.length-shown.length} more in Patch.</div>`:'')+
+    (missing?`<div class="lighting-list-note lighting-needs-patch" data-lighting-missing>${missing} more light${missing===1?'':'s'} to patch.</div>`:'');
+  return ESECT('Lighting',armed+notice('lighting')+card+chips+source+lightingLookRows(model)+look,false)+
+    ESECT(`Lighting Effects · ${model.effects.length}`,notice('effects')+stack,false,addLink)+
+    ESECT(`Lights · ${active}`,notice('lights')+list,false,patchLink);
+}
+/* GSL5 answers a change at once, but this window's copy of the lighting show arrives a moment later. Wait for the
+   copy to hold what GSL5 returned before the panel is drawn again, so a control never jumps back to its old value. */
+function settleLightingEffects(clipId,result,timeoutMs){
+  const key=list=>JSON.stringify(list.map(entry=>[entry.id,entry.effectId||entry.refId,entry.enabled!==false,entry.bypassed===true,entry.parameters||{}]));
+  if(!result||!Array.isArray(result.effects)) return Promise.resolve(false);
+  const wanted=key(result.effects);
+  const current=()=>{
+    const asset=lightingAsset(lightingProject(),'composer-clip',clipId);
+    return key(((asset&&asset.items)||[]).filter(item=>item&&String(item.kind||'').toLowerCase()==='effect'));
+  };
+  if(current()===wanted) return Promise.resolve(true);
+  const deadline=performance.now()+(Number(timeoutMs)||1500);
+  return new Promise(resolve=>{
+    const poll=()=>{
+      if(current()===wanted) return resolve(true);
+      if(performance.now()>=deadline) return resolve(false);
+      setTimeout(poll,30);
+    };
+    setTimeout(poll,0);
+  });
 }
 function bindLightingClipControls(root){
   if(!root||S.live) return;
@@ -13477,12 +14205,20 @@ function bindLightingClipControls(root){
   };
   const finish=message=>{
     const selectedClip=EN.clip(S.selLayer,S.selCol);
+    lightingPanelNotice=null;
     if(S.browserPreview&&S.browserPreview.kind==='lighting'&&S.browserPreview.applied)
       showSelectedLightingClipPreview(selectedClip);
     render.grid();render.layers();render.panel();
     if(message)msg(message);
   };
-  const fail=error=>{render.panel();msg(error&&error.message||error);};
+  /* A refusal is said in the panel, not only in the status line that clears itself after two seconds. */
+  const fail=(error,where)=>{
+    const text=String(error&&error.message||error||'GSL5 could not make that change.'), model=selected().model;
+    lightingFxFocus=null;
+    lightingPanelNotice=model?{clipId:model.asset.id,where:where||'lighting',text}:null;
+    render.panel();msg(text);
+  };
+  root.querySelectorAll('[data-lighting-notice-close]').forEach(button=>button.addEventListener('click',()=>{lightingPanelNotice=null;render.panel();}));
   const quantity=root.querySelector('[data-lighting-quantity]');
   const commitQuantity=async value=>{
     const state=selected();if(!state.model)return;
@@ -13490,8 +14226,13 @@ function bindLightingClipControls(root){
     if(quantity)quantity.disabled=true;
     try{
       const result=await callGSL5Service('setShowaveLightingClipQuantity',state.model.asset.id,next);
-      finish(`${result.name||state.model.source.label} · Quantity ${next}${result.availableFixtureCount<next?' · open Patch to assign the remaining fixtures':''}`);
-    }catch(error){fail(error);}
+      /* The Clip was named "1 × LED PAR" when it was made. Keep that name in step with Quantity for as long as it
+         is still the made-up name; a name someone typed is left alone. No undo entry: Quantity has none here. */
+      const label=String(state.model.source.label||''), clip=state.clip;
+      if(clip&&clip.name&&label&&new RegExp('^\\d+ × '+label.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'$').test(String(EN.val(clip.name)||''))&&
+        String(EN.val(clip.name))!==`${next} × ${label}`) EN.setParam(clip.name,`${next} × ${label}`,{noUndo:true});
+      finish(`${result.name||state.model.source.label} · Quantity ${next}${result.availableFixtureCount<next?' · patch the remaining lights':''}`);
+    }catch(error){fail(error,'lighting');}
   };
   if(quantity){
     quantity.addEventListener('change',()=>commitQuantity(quantity.value));
@@ -13501,6 +14242,41 @@ function bindLightingClipControls(root){
     if(!quantity)return;quantity.value=String(Math.max(1,Math.min(512,Number(quantity.value||1)+Number(button.dataset.lightingQuantityStep||0))));
     commitQuantity(quantity.value);
   }));
+  /* The Lighting Source of this Clip: one of GSL5's four base states. */
+  const sourceButtons=[...root.querySelectorAll('[data-lighting-source]')];
+  sourceButtons.forEach(button=>button.addEventListener('click',async()=>{
+    const state=selected();if(!state.model||button.getAttribute('aria-checked')==='true')return;
+    sourceButtons.forEach(other=>{other.disabled=true;});
+    try{
+      const result=await callGSL5Service('setShowaveLightingClipSourcePreset',state.model.asset.id,button.dataset.lightingSource);
+      finish(`${result&&result.name||state.model.source.label} · Source ${button.getAttribute('aria-label')}`);
+    }catch(error){fail(error,'lighting');}
+  }));
+  /* Patch the lights this Clip is still missing, through the same GSL5 call the Stage uses to hang lights: next free
+     addresses, refused while physical output is armed, undone in GSL5. One light a call, so each gets its own number
+     in its name ("LED PAR 3") instead of several lights sharing one name. */
+  const patchNow=root.querySelector('[data-lighting-patch-now]');
+  if(patchNow)patchNow.addEventListener('click',()=>{
+    const model=selected().model;if(!model||!model.profile)return;
+    const have=model.source.availableCount, missing=Math.max(0,model.source.requested-have);if(!missing)return;
+    patchNow.disabled=true;
+    ensureGSL5Service(host=>{
+      try{
+        const api=host&&host.contentWindow&&host.contentWindow.ShowaveGSL5UI;
+        if(!api||!api.stage||typeof api.stage.patch!=='function')throw new Error('GSL5 cannot patch from here. Use Open Patch.');
+        const base=String(model.profile.name||'Light');
+        let done=0,problem='';
+        for(let index=0;index<missing;index++){
+          const result=api.stage.patch({profileId:model.profile.id,quantity:1,name:`${base} ${have+index+1}`});
+          if(!result||!result.ok){problem=result&&result.message||'GSL5 could not patch these lights.';break;}
+          done+=Number(result.count)||1;
+        }
+        if(!done)throw new Error(problem);
+        finish(`Patched ${done} light${done===1?'':'s'} at the next free address${done===1?'':'es'}${problem?`, then stopped: ${problem}`:''}. Undo in GSL5.`);
+        setTimeout(()=>render.panel(),350);
+      }catch(error){fail(error,'lighting');}
+    });
+  });
   /* Intensity commits on release, not on every input event, so a fader drag
      does not become a stream of cross-window calls; the readout tracks the
      drag locally. */
@@ -13512,7 +14288,7 @@ function bindLightingClipControls(root){
       const percent=Math.max(0,Math.min(100,Math.round(Number(levelInput.value)||0)));
       levelInput.disabled=true;
       try{const result=await callGSL5Service('setShowaveLightingClipLevel',state.model.asset.id,percent/100);finish(`${result.name||state.model.source.label} · Intensity ${percent}%`);}
-      catch(error){fail(error);}
+      catch(error){fail(error,'lighting');}
     });
   }
   const fadeInput=root.querySelector('[data-lighting-fade]');
@@ -13522,32 +14298,384 @@ function bindLightingClipControls(root){
       const seconds=Math.max(0,Math.min(600,Number(fadeInput.value)||0));
       fadeInput.disabled=true;
       try{const result=await callGSL5Service('setShowaveLightingClipFade',state.model.asset.id,Math.round(seconds*1000));finish(`${result.name||state.model.source.label} · Fade ${seconds}s`);}
-      catch(error){fail(error);}
+      catch(error){fail(error,'lighting');}
     };
     fadeInput.addEventListener('change',commitFade);
     fadeInput.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();commitFade();}});
   }
-  root.querySelector('[data-lighting-open-patch]')?.addEventListener('click',()=>openGSL5Workspace('patch'));
+  /* Colour and strobe (step 4). They stay live while output is armed, like Intensity. `keep` is the selector of the
+     control that should hold the keyboard after the panel is drawn again. */
+  const lookCall=async(changes,message,keep)=>{
+    const state=selected();if(!state.model)return;
+    const clipId=state.model.asset.id;
+    lightingFxFocus=keep?{item:'look',key:keep,until:performance.now()+2500}:null;
+    try{
+      const result=await callGSL5Service('setShowaveLightingClipLook',clipId,changes);
+      await settleLightingLook(clipId,result);
+      finish(message);
+    }catch(error){fail(error,'lighting');}
+  };
+  root.querySelectorAll('[data-lighting-colour]').forEach(button=>button.addEventListener('click',()=>{
+    if(button.getAttribute('aria-checked')==='true')return;
+    const key=button.dataset.lightingColour, entry=LIGHTING_COLOURS.find(([name])=>name===key);
+    lookCall({color:entry?{mode:'rgb',r:entry[2][0],g:entry[2][1],b:entry[2][2]}:null},
+      `Colour ${entry?entry[1]:'white, the Source\'s own'}`,`[data-lighting-colour="${key}"]`);
+  }));
+  root.querySelector('[data-lighting-colour-custom]')?.addEventListener('change',event=>{
+    const hex=event.currentTarget.value, rgb=lightingRgb(hex);if(!rgb)return;
+    lookCall({color:{mode:'rgb',r:rgb[0],g:rgb[1],b:rgb[2]}},`Colour ${hex}`,'[data-lighting-colour-custom]');
+  });
+  root.querySelector('[data-lighting-wheel]')?.addEventListener('change',event=>{
+    const value=event.currentTarget.value, at=value.indexOf('|');
+    lookCall({color:value?{mode:'wheel',functionId:value.slice(0,at),name:value.slice(at+1)}:null},
+      value?`Colour ${value.slice(at+1)}`:'Colour: the Source\'s own','[data-lighting-wheel]');
+  });
+  const whiteInput=root.querySelector('[data-lighting-white]');
+  whiteInput?.addEventListener('change',()=>lookCall({color:{mode:'white',value:Number(whiteInput.value)/100}},
+    `White ${whiteInput.value}% of the way to cool`,'[data-lighting-white]'));
+  root.querySelector('[data-lighting-white-reset]')?.addEventListener('click',()=>lookCall({color:null},'White: the Source\'s own','[data-lighting-white]'));
+  const strobeRate=root.querySelector('[data-lighting-strobe-rate]');
+  /* The number in the box as a share of the light's strobe range, slow to fast. */
+  const strobeSpeedOf=value=>{
+    const state=selected(), caps=state.model&&lightingLookCaps(state.model.profile).strobe;
+    if(!caps||!caps.unit||!Number.isFinite(Number(value)))return null;
+    return caps.unit==='hz'?Math.max(0,Math.min(1,(Number(value)-caps.slow)/((caps.fast-caps.slow)||1))):Math.max(0,Math.min(1,Number(value)/100));
+  };
+  const strobeUnit=()=>strobeRate&&strobeRate.nextElementSibling?strobeRate.nextElementSibling.textContent:'';
+  root.querySelectorAll('[data-lighting-strobe]').forEach(button=>button.addEventListener('click',()=>{
+    if(button.getAttribute('aria-checked')==='true')return;
+    const state=selected();if(!state.model)return;
+    if(button.dataset.lightingStrobe==='off'){
+      const source=lightingClipSourceItem(state.model.asset);
+      if(source&&source.strobe)lightingStrobeMemory.set(state.model.asset.id,Number(source.strobe.speed)||0);
+      lookCall({strobe:null},'Strobe off','[data-lighting-strobe="off"]');
+    } else {
+      const speed=strobeSpeedOf(strobeRate&&strobeRate.value);
+      lookCall({strobe:{speed:speed==null?.5:speed}},`Strobe on, ${strobeRate?strobeRate.value:''} ${strobeUnit()}`.trim(),'[data-lighting-strobe="on"]');
+    }
+  }));
+  if(strobeRate){
+    const commitRate=()=>{
+      const speed=strobeSpeedOf(strobeRate.value);if(speed==null)return;
+      strobeRate.disabled=true;
+      lookCall({strobe:{speed}},`Strobe ${strobeRate.value} ${strobeUnit()}`,'[data-lighting-strobe-rate]');
+    };
+    strobeRate.addEventListener('change',commitRate);
+    strobeRate.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();commitRate();}});
+  }
+  /* The link lives in a section heading; stop the click there so it opens Patch without folding the section. */
+  root.querySelector('[data-lighting-open-patch]')?.addEventListener('click',event=>{event.stopPropagation();openGSL5Workspace('patch');});
+
+  /* ---- Lighting Effects ---- */
+  /* One route for every effect change: the GSL5 service, then wait for this window's copy, then draw. `keep` names
+     the control that should hold the keyboard afterwards, because the redraw replaces it. */
+  const effectCall=async(method,args,message,keep)=>{
+    const state=selected();if(!state.model)return null;
+    const clipId=state.model.asset.id;
+    lightingFxFocus=keep?{item:keep.item,key:keep.key,until:performance.now()+2500}:null;
+    try{
+      const result=await callGSL5Service(method,clipId,...args);
+      await settleLightingEffects(clipId,result);
+      finish(typeof message==='function'?message(result):message);
+      return result;
+    }catch(error){fail(error,'effects');return null;}
+  };
+  const addEffects=(name,effects)=>effectCall('createShowaveLightingClipEffect',[effects],result=>{
+    /* Open what was just added, so its settings are there to change. */
+    const first=result&&Array.isArray(result.added)&&result.added[0];
+    if(first) lightingFxOpen.add(first);
+    return `Lighting Effect added: ${name}`;
+  });
+  const addShowEffect=effect=>effectCall('addShowaveLightingClipEffect',[effect.id],result=>{
+    const last=result&&Array.isArray(result.effects)&&result.effects[result.effects.length-1];
+    if(last&&last.id) lightingFxOpen.add(last.id);
+    return `Lighting Effect added: ${effect.name||'show effect'}`;
+  });
+  const addButton=root.querySelector('[data-lighting-effect-add]');
+  if(addButton){
+    const openMenu=focusLast=>{
+      const state=selected();if(!state.model||!state.model.profile)return;
+      const items=[];
+      lightingEffectStarters(state.model).forEach(group=>{
+        if(items.length) items.push({sep:true});
+        items.push({l:group.title,dis:1,className:'lighting-fx-menu-group'});
+        group.items.forEach(item=>items.push({l:item.name,title:item.tip,fn:()=>{addEffects(item.name,item.effects);}}));
+      });
+      const showEffects=lightingShowEffects(state.model,lightingProject());
+      if(showEffects.length){
+        if(items.length) items.push({sep:true});
+        items.push({l:'From this show',dis:1,className:'lighting-fx-menu-group'});
+        showEffects.slice(0,24).forEach(effect=>items.push({l:String(effect.name||'Lighting Effect'),
+          title:`${lightingAttributeLabel(state.model.profile,String(effect.attribute||''))} · made in GSL5 › FX. This Clip follows it until a setting is changed here.`,
+          fn:()=>{addShowEffect(effect);}}));
+      }
+      if(!items.length) return;
+      const box=addButton.getBoundingClientRect();
+      const menu=buildDD(items,Math.max(4,box.right-190),box.bottom+1,0,null,addButton);
+      addButton.classList.add('open');menu.classList.add('lighting-fx-menu');menu.setAttribute('aria-label','Add a Lighting Effect');
+      if(focusLast){
+        const rows=[...menu.querySelectorAll('[role^="menuitem"]')].filter(item=>item.getAttribute('aria-disabled')!=='true');
+        if(rows.length) rows[rows.length-1].focus({preventScroll:true});
+      }
+    };
+    /* The button lives in a section heading: its presses must neither fold the section nor close its own menu. */
+    addButton.addEventListener('mousedown',event=>event.stopPropagation());
+    addButton.addEventListener('click',event=>{
+      event.preventDefault();event.stopPropagation();
+      if(addButton.classList.contains('open')){closeDD();addButton.focus();}
+      else openMenu(false);
+    });
+    addButton.addEventListener('keydown',event=>{
+      if(event.key!=='ArrowDown'&&event.key!=='ArrowUp')return;
+      event.preventDefault();event.stopPropagation();openMenu(event.key==='ArrowUp');
+    });
+  }
   root.querySelectorAll('[data-lighting-effect-item]').forEach(row=>{
     const itemId=row.dataset.lightingEffectItem;
-    row.querySelector('[data-lighting-effect-toggle]')?.addEventListener('click',async button=>{
-      const state=selected();if(!state.model)return;
-      const current=state.model.effects.find(entry=>entry.item.id===itemId),disabled=current&&(current.item.enabled===false||current.item.bypassed===true);
-      button.currentTarget.disabled=true;
-      try{await callGSL5Service('updateShowaveLightingClipEffect',state.model.asset.id,itemId,{enabled:true,bypassed:!disabled});finish(disabled?'Lighting Effect enabled':'Lighting Effect bypassed');}
-      catch(error){fail(error);}
+    const current=()=>{
+      const state=selected(),entry=state.model&&state.model.effects.find(candidate=>candidate.item.id===itemId);
+      return entry?{state,entry,values:lightingEffectValues(entry.item,entry.effect)}:null;
+    };
+    /* One setting of this effect, kept on this Clip's own stack item. */
+    const change=(parameters,message,key)=>effectCall('updateShowaveLightingClipEffect',[itemId,{parameters}],message,key?{item:itemId,key}:null);
+    row.querySelector('[data-lighting-effect-open]')?.addEventListener('click',()=>{
+      if(lightingFxOpen.has(itemId)) lightingFxOpen.delete(itemId); else lightingFxOpen.add(itemId);
+      lightingFxFocus={item:itemId,key:'open',until:performance.now()+1000};
+      render.panel();
     });
-    row.querySelectorAll('[data-lighting-effect-move]').forEach(button=>button.addEventListener('click',async()=>{
-      const state=selected();if(!state.model)return;button.disabled=true;
-      try{await callGSL5Service('moveShowaveLightingClipEffect',state.model.asset.id,itemId,button.dataset.lightingEffectMove);finish('Lighting Effect stack reordered');}
-      catch(error){fail(error);}
+    row.querySelector('[data-lighting-effect-toggle]')?.addEventListener('click',event=>{
+      const now=current();if(!now)return;
+      const disabled=now.entry.item.enabled===false||now.entry.item.bypassed===true;
+      event.currentTarget.disabled=true;
+      effectCall('updateShowaveLightingClipEffect',[itemId,{enabled:true,bypassed:!disabled}],disabled?'Lighting Effect on':'Lighting Effect off',{item:itemId,key:'toggle'});
+    });
+    row.querySelectorAll('[data-lighting-effect-move]').forEach(button=>button.addEventListener('click',()=>{
+      button.disabled=true;
+      effectCall('moveShowaveLightingClipEffect',[itemId,button.dataset.lightingEffectMove],'Lighting Effect order changed',{item:itemId,key:'move-'+button.dataset.lightingEffectMove});
     }));
-    row.querySelector('[data-lighting-effect-remove]')?.addEventListener('click',async button=>{
-      const state=selected();if(!state.model)return;button.currentTarget.disabled=true;
-      try{await callGSL5Service('removeShowaveLightingClipEffect',state.model.asset.id,itemId);finish('Lighting Effect removed');}
-      catch(error){fail(error);}
+    row.querySelector('[data-lighting-effect-remove]')?.addEventListener('click',event=>{
+      event.currentTarget.disabled=true;
+      effectCall('removeShowaveLightingClipEffect',[itemId],()=>{lightingFxOpen.delete(itemId);lightingFxMore.delete(itemId);return 'Lighting Effect removed';});
+    });
+    row.querySelector('[data-lighting-fx-more]')?.addEventListener('toggle',event=>{
+      if(event.currentTarget.open) lightingFxMore.add(itemId); else lightingFxMore.delete(itemId);
+    });
+    row.querySelectorAll('[data-lighting-fx-shape]').forEach(button=>button.addEventListener('click',()=>{
+      const now=current(),shape=button.dataset.lightingFxShape;if(!now||now.values.waveform===shape)return;
+      /* A chase is on or off, so it needs its own level to be seen over a lit Source: it is made Absolute. It keeps
+         a step list the effect already has, the way GSL5 > FX does. */
+      const parameters=shape==='steps'?Object.assign({waveform:'steps',mode:'absolute',offset:0},now.values.steps.length?{}:{steps:lightingChaseSteps(.5)}):{waveform:shape};
+      change(parameters,`Shape ${button.getAttribute('aria-label')}`,'shape-'+shape);
+    }));
+    row.querySelectorAll('[data-lighting-fx-choice]').forEach(button=>button.addEventListener('click',()=>{
+      const key=button.dataset.lightingFxChoice,value=button.dataset.value;
+      if(button.getAttribute('aria-checked')==='true')return;
+      /* Level is the whole level in Absolute, so a leftover Offset is cleared when the mode changes. */
+      change(key==='mode'?{mode:value,offset:0}:{[key]:value},`${button.parentElement.getAttribute('aria-label')} ${button.textContent}`,key+'-'+value);
+    }));
+    row.querySelectorAll('[data-lighting-fx-range]').forEach(input=>{
+      const key=input.dataset.lightingFxRange,readout=input.parentElement.querySelector('output');
+      const unit=key==='spread'||key==='phase'?'°':'%';
+      input.addEventListener('input',()=>{if(readout)readout.textContent=`${input.value}${unit}`;});
+      input.addEventListener('change',()=>{
+        const value=Number(input.value)||0;
+        input.disabled=true;
+        change(key==='onTime'?{steps:lightingChaseSteps(value/100)}:key==='spread'||key==='phase'?{[key]:value}:{[key]:value/100},
+          `${input.getAttribute('aria-label')} ${value}${unit}`,key);
+      });
+    });
+    const speedInput=row.querySelector('[data-lighting-fx-speed]');
+    if(speedInput){
+      const key=speedInput.dataset.lightingFxSpeed,synced=key==='rateMultiplier';
+      const commitSpeed=raw=>{
+        const value=synced?Math.max(.01,Math.min(8,Number(raw)||1)):Math.max(1,Math.min(480,Number(raw)||60));
+        speedInput.disabled=true;
+        change({[key]:value},synced?`Speed ${lightingNumberText(value)} × lighting BPM`:`Speed ${lightingNumberText(value,1)} BPM`,'speed');
+      };
+      speedInput.addEventListener('change',()=>commitSpeed(speedInput.value));
+      speedInput.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();commitSpeed(speedInput.value);}});
+      row.querySelectorAll('[data-lighting-fx-speed-step]').forEach(button=>button.addEventListener('click',()=>{
+        const now=current();if(!now)return;
+        const from=synced?now.values.rateMultiplier:now.values.speedBpm, factor=Number(button.dataset.lightingFxSpeedStep)||1;
+        const value=synced?Math.max(.01,Math.min(8,from*factor)):Math.max(1,Math.min(480,from*factor));
+        if(value===from)return;
+        button.disabled=true;
+        change({[key]:value},synced?`Speed ${lightingNumberText(value)} × lighting BPM`:`Speed ${lightingNumberText(value,1)} BPM`,'speed-step-'+button.dataset.lightingFxSpeedStep);
+      }));
+    }
+    row.querySelector('[data-lighting-fx-select="attribute"]')?.addEventListener('change',event=>{
+      const select=event.currentTarget;select.disabled=true;
+      change({attribute:select.value},`Attribute ${select.options[select.selectedIndex].textContent}`,'attribute');
     });
   });
+  /* Give the keyboard back to the control that was in use: the panel has just been drawn again around it. */
+  if(lightingFxFocus&&lightingFxFocus.item==='look'&&performance.now()<lightingFxFocus.until){
+    const target=root.querySelector(lightingFxFocus.key), active=document.activeElement;
+    if(target&&(!active||active===document.body||!active.isConnected||root.contains(active))) target.focus({preventScroll:true});
+  }
+  else if(lightingFxFocus&&performance.now()<lightingFxFocus.until){
+    const item=[...root.querySelectorAll('[data-lighting-effect-item]')].find(row=>row.dataset.lightingEffectItem===lightingFxFocus.item);
+    const key=lightingFxFocus.key, active=document.activeElement;
+    const target=!item?null:key==='open'?item.querySelector('[data-lighting-effect-open]')
+      :key==='toggle'?item.querySelector('[data-lighting-effect-toggle]')
+      :key.startsWith('move-')?(item.querySelector(`[data-lighting-effect-move="${key.slice(5)}"]:not(:disabled)`)||item.querySelector('[data-lighting-effect-open]'))
+      :key.startsWith('shape-')?item.querySelector(`[data-lighting-fx-shape="${key.slice(6)}"]`)
+      :key==='speed'?item.querySelector('[data-lighting-fx-speed]')
+      :key.startsWith('speed-step-')?item.querySelector(`[data-lighting-fx-speed-step="${key.slice(11)}"]`)
+      :key==='attribute'?item.querySelector('[data-lighting-fx-select]')
+      :item.querySelector(`[data-lighting-fx-range="${key}"]`)||[...item.querySelectorAll('[data-lighting-fx-choice]')].find(button=>button.dataset.lightingFxChoice+'-'+button.dataset.value===key);
+    if(target&&(!active||active===document.body||!active.isConnected||root.contains(active))) target.focus({preventScroll:true});
+  }
+}
+/* ------------------------------------------------------------------------------------------------------------------
+   The lighting view (kit lighting-panel-20261126, step A, 2026-11-28).
+   A Lighting Clip in the Preview Monitor is drawn on the Stage's own 3D view: the same deck, trusses, screens and
+   lights as the Stage workspace, with its beams and haze, running only that Clip's look as GSL5 would play it.
+   ⧉ in the monitor's foot opens the same view in its own window (full screen with F).
+   - The flat drawing stays underneath while the 3D view starts, and stays on its own where WebGL 2 is missing or the
+     view cannot start. The routed Preview surface (Video Router) keeps the flat drawing.
+   - Nothing here reaches the output: GSL5 works out the Clip on a copy (showaveLightingClipFrame) about thirty times a
+     second, and the views draw what they are sent. The views change nothing (showave-stage-monitor.js).
+   - It costs nothing while unseen: the look is sent only while the 3D view is shown or the window is open, a hidden
+     view is paused by the Stage's own pause, and one not needed for twenty seconds is closed to free its memory.
+   ------------------------------------------------------------------------------------------------------------------ */
+const LIGHTING_VIEW_CHANNEL='showave-lighting-view-v1', LIGHTING_VIEW_URL='stage.html?view=monitor';
+const lightingView={clipId:'',name:'',startedAt:0,frame:null,frameAt:0,ready:false,failed:'',channel:null,watcher:0,
+  feeder:0,busy:false,popSeen:0,windowSeen:0,popWindow:null,hiddenSince:0,supported:null,lastSent:'',button:null,sent:0,fails:0};
+function lightingViewSupported(){
+  if(window.ShowaveLightingViewOff===true) return false;      // the flat drawing only (a setting for weak computers)
+  if(lightingView.supported!==null) return lightingView.supported;
+  let ok=false;
+  try{
+    const gl=document.createElement('canvas').getContext('webgl2');
+    ok=!!gl;
+    const lose=gl&&gl.getExtension('WEBGL_lose_context'); if(lose) lose.loseContext();
+  }catch(_){ ok=false; }
+  return lightingView.supported=ok;
+}
+function lightingViewChannel(){
+  if(lightingView.channel||typeof BroadcastChannel!=='function') return lightingView.channel;
+  try{ lightingView.channel=new BroadcastChannel(LIGHTING_VIEW_CHANNEL); }catch(_){ return null; }
+  lightingView.channel.onmessage=event=>{
+    const m=event.data||{};
+    /* A window in Preview needs the Clip's look; one in Live draws GSL5's own output and needs nothing from here. */
+    if(m.kind==='hello'&&m.pop){ lightingView.windowSeen=Date.now(); if(m.mode!=='live') lightingView.popSeen=Date.now(); lightingViewStart(); }
+    else if(m.kind==='ready'&&!m.pop){ lightingView.ready=true; lightingViewTick(); }
+    else if(m.kind==='failed'&&!m.pop){ lightingView.failed=m.message||'The 3D view could not start.'; lightingViewDrop(); lightingViewTick(); }
+  };
+  return lightingView.channel;
+}
+function lightingViewPost(message){
+  const channel=lightingViewChannel();
+  if(channel) try{ channel.postMessage(message); }catch(_){ /* closed */ }
+}
+/* Called by showSelectedLightingClipPreview: the view follows the previewed Clip. */
+function lightingViewFollow(model){
+  const clipId=model&&model.asset&&model.asset.id||'';
+  if(!clipId) return;
+  if(clipId!==lightingView.clipId){ lightingView.clipId=clipId; lightingView.startedAt=Date.now(); }
+  lightingView.name=(S.browserPreview&&S.browserPreview.name)||'';
+  lightingViewStart();
+}
+function lightingViewStart(){
+  lightingViewChannel();
+  if(!lightingView.watcher) lightingView.watcher=setInterval(lightingViewTick,250);
+  lightingViewTick();
+}
+function lightingViewWanted(){
+  const p=S.browserPreview;
+  return !!(p&&p.kind==='lighting'&&p.applied&&lightingView.clipId);
+}
+function lightingViewMonitor(){
+  const canvas=$('#monPreview');
+  return canvas&&canvas.isConnected&&canvas.getClientRects().length&&canvas.clientWidth>8&&canvas.clientHeight>8?canvas:null;
+}
+function lightingViewTick(){
+  const want=lightingViewWanted(), canvas=want?lightingViewMonitor():null, pop=Date.now()-lightingView.popSeen<2500;
+  const show=!!(canvas&&lightingViewSupported()&&!lightingView.failed);
+  lightingViewButton(want&&lightingViewSupported());
+  if(show){ lightingView.hiddenSince=0; lightingViewFrame(canvas); }
+  else{
+    if(!lightingView.hiddenSince) lightingView.hiddenSince=Date.now();
+    lightingViewHide();
+    if(lightingView.frame&&Date.now()-lightingView.hiddenSince>20000) lightingViewDrop();
+  }
+  const feed=want&&((show&&lightingView.ready)||pop);
+  if(feed&&!lightingView.feeder){ lightingView.feeder=setInterval(lightingViewFeed,33); lightingViewFeed(); }
+  else if(!feed&&lightingView.feeder){ clearInterval(lightingView.feeder); lightingView.feeder=0; }
+  /* A window left open hears that there is nothing to preview now. */
+  if(!want&&pop&&lightingView.lastSent!=='none'){ lightingViewPost({kind:'look',clipId:'',name:'',values:{}}); lightingView.lastSent='none'; }
+  if(!want&&!pop&&!lightingView.frame&&!lightingView.feeder&&lightingView.watcher){ clearInterval(lightingView.watcher); lightingView.watcher=0; }
+}
+function lightingViewFeed(){
+  if(lightingView.busy||!lightingViewWanted()) return;
+  const clipId=lightingView.clipId;
+  lightingView.busy=true;
+  callGSL5Service('showaveLightingClipFrame',clipId,lightingView.startedAt).then(frame=>{
+    if(!frame||!frame.values||clipId!==lightingView.clipId) return;
+    lightingView.fails=0; lightingView.sent++;
+    lightingViewPost({kind:'look',clipId,name:lightingView.name,values:frame.values,rigKey:frame.rigKey||''});
+    lightingView.lastSent=clipId;
+  }).catch(()=>{ lightingView.fails++; }).finally(()=>{ lightingView.busy=false; });
+}
+function lightingViewFrame(canvas){
+  const body=canvas.parentElement; if(!body) return;
+  let frame=lightingView.frame;
+  if(!frame||!frame.isConnected||frame.parentElement!==body){
+    if(frame) frame.remove();
+    frame=document.createElement('iframe');
+    frame.className='lighting-view-frame';
+    frame.title='The lighting on the stage, in 3D: drag to turn, wheel to zoom, double-click for front of house';
+    frame.src=LIGHTING_VIEW_URL;
+    lightingView.ready=false; lightingView.frame=frame; lightingView.frameAt=Date.now();
+    body.appendChild(frame);
+  }
+  if(!lightingView.ready&&Date.now()-lightingView.frameAt>15000){
+    lightingView.failed='The 3D view did not start in time, so the Preview shows the flat drawing.';
+    lightingViewDrop(); msg(lightingView.failed); return;
+  }
+  const box=`${canvas.offsetLeft}px|${canvas.offsetTop}px|${canvas.offsetWidth}px|${canvas.offsetHeight}px`;
+  if(frame.dataset.box!==box){
+    const [left,top,width,height]=box.split('|');
+    Object.assign(frame.style,{left,top,width,height}); frame.dataset.box=box;
+  }
+  frame.classList.toggle('on',lightingView.ready);
+  try{ const api=frame.contentWindow&&frame.contentWindow.ShowaveStageMonitor; if(api&&lightingView.ready&&!api.state.shown) api.setShown(true); }catch(_){ /* loading */ }
+}
+function lightingViewHide(){
+  const frame=lightingView.frame; if(!frame) return;
+  frame.classList.remove('on');
+  try{ const api=frame.contentWindow&&frame.contentWindow.ShowaveStageMonitor; if(api&&api.state.shown) api.setShown(false); }catch(_){ /* gone */ }
+}
+function lightingViewDrop(){
+  const frame=lightingView.frame;
+  lightingView.frame=null; lightingView.ready=false;
+  if(frame){ try{ frame.src='about:blank'; }catch(_){ /* gone */ } frame.remove(); }
+}
+function lightingViewButton(on){
+  let button=lightingView.button;
+  if(!on){ if(button) button.hidden=true; return; }
+  if(!button||!button.isConnected){
+    const label=$('#fPreview'), foot=label&&label.parentElement; if(!foot) return;
+    button=document.createElement('button');
+    button.type='button'; button.className='lighting-view-pop'; button.textContent='⧉';
+    button.title='Open the lighting view in its own window: the whole stage in 3D, full screen with F';
+    button.setAttribute('aria-label','Open the lighting view in its own window');
+    button.addEventListener('click',lightingViewPopOut);
+    const fit=$('#monFitPreview');
+    if(fit&&fit.parentElement===foot) foot.insertBefore(button,fit); else foot.appendChild(button);
+    lightingView.button=button;
+  }
+  button.hidden=false;
+}
+function lightingViewPopOut(){
+  const open=lightingView.popWindow;
+  if(open&&!open.closed){ try{ open.focus(); }catch(_){ /* another screen */ } return; }
+  let opened=null;
+  try{ opened=window.open(LIGHTING_VIEW_URL+'&pop=1','showaveLightingView','popup=yes,width=1280,height=760'); }catch(_){ opened=null; }
+  if(!opened){ msg('The browser blocked the lighting window. Allow pop-ups for SHOWAVE, then press ⧉ again.'); return; }
+  lightingView.popWindow=opened; lightingView.popSeen=Date.now();
+  lightingViewStart();
 }
 function preflightLightingDropOffline(layer,column,item){
   if(S.live) throw new Error('Lighting bindings cannot be authored while connected to Arena.');
@@ -14601,7 +15729,7 @@ function gsl5LightPayload(profile){
   return {schema:SHOWAVE_LIGHTING_PROFILE_TEMPLATE_SCHEMA,schemaVersion:1,
     kind:'lighting-profile-template',domain:'lighting',role:'source',
     personalityId:profile.id,quantity:1,id:profile.id,
-    name:(profile.manufacturer?profile.manufacturer+' · ':'')+(profile.name||profile.id)};
+    name:gsl5LightFullName(profile)};
 }
 function gsl5LightCaption(profile){
   /* Nearly every sample mode already states its own count - "RGBW + dim +
@@ -14610,7 +15738,7 @@ function gsl5LightCaption(profile){
      afford it, and repeating a number is not extra information. The footprint
      is appended ONLY when the mode text does not already state it, which is
      the case that matters: an imported D4 mode whose name says nothing. */
-  const footprint=Number(profile.footprint)||0, mode=String(profile.mode||'');
+  const footprint=Number(profile.footprint)||0, mode=gsl5CleanModeText(profile.mode);
   const stated=!!footprint&&new RegExp('(^|[^0-9])'+footprint+'\\s*(channel|ch\\b|slot)','i').test(mode);
   return [mode,(footprint&&!stated)?footprint+(footprint===1?' channel':' channels'):'']
     .filter(Boolean).join(' · ');
@@ -14629,7 +15757,7 @@ function gsl5LightTitle(profile){
   const origin=profile.sample?'Built-in local sample'
     :profile.authored?'Authored in GSL5'
     :format?'Imported '+format+' personality':'Imported personality';
-  return [(profile.manufacturer?profile.manufacturer+' · ':'')+(profile.name||profile.id),
+  return [gsl5LightFullName(profile),
     profile.mode||'',
     footprint?'DMX footprint: '+footprint+' slot'+(footprint===1?'':'s')+' (16-bit attributes take two)':'',
     origin,
@@ -14667,7 +15795,7 @@ function paintGSL5Lights(tree,rows,q){
   });
   groups.forEach((lights,categoryName)=>{
     const categoryKey=S.brTab+':category:'+categoryName;
-    const categoryOpen=q?true:browserTreeOpen(categoryKey,true);
+    const categoryOpen=q?true:browserTreeOpen(categoryKey,!gsl5AcmeCategory(categoryName));
     const category=document.createElement('div');
     category.className='tgroup tree-category'; category.tabIndex=0;
     category.setAttribute('role','treeitem'); category.setAttribute('aria-level','1');
@@ -14699,7 +15827,7 @@ function paintGSL5Lights(tree,rows,q){
          56 fixture names to pay for information the operator already had. It
          stays in the tooltip and in the drag payload, where it is identity
          rather than decoration. */
-      const label=profile.name||profile.id;
+      const label=gsl5LightLabel(profile);
       const mark=GSL5_SAFETY_MARKS[profile.safety];
       const node=document.createElement('div'); node.className='tree-node';
       const row=document.createElement('div'); row.className='titem tree-plugin tree-light';
@@ -14761,7 +15889,7 @@ function buildGSL5BrowserEntry(el){
   waiting.textContent='Reading GSL5 personalities…';
   el.appendChild(waiting);
   const ceiling=(library.limits&&library.limits.search)||200;
-  Promise.resolve(library.search(query,{limit:ceiling})).then(rows=>{
+  listGSL5Lights(library,query,ceiling).then(({rows,capped})=>{
     if(paint!==gsl5BrowserPaint||S.brTab!=='bGSL5') return;
     const list=Array.isArray(rows)?rows:[];
     paintGSL5Lights(el,list,query.toLowerCase());
@@ -14769,7 +15897,7 @@ function buildGSL5BrowserEntry(el){
        set is indistinguishable from a truncated one unless this says which.
        Showing 200 of an unknown number as if it were all of them is exactly
        the silent cap this codebase refuses. */
-    if(list.length>=ceiling){
+    if(capped){
       const capped=document.createElement('div'); capped.className='hint';
       capped.textContent='Showing the first '+ceiling+' - narrow the search to reach the rest';
       capped.title='ShowaveGSL5Personalities.search() is limited to '+ceiling+
@@ -14846,6 +15974,7 @@ async function importGSL5PersonalityFiles(fileList){
 })();
 
 function buildBrowser(){
+  window.OpenLiveShowCreative?.refresh();
   const el=$('#brTree'); el.innerHTML='';
   if(S.brTab==='bEffects' || S.brTab==='bSources') el.setAttribute('role','tree');
   else el.removeAttribute('role');
@@ -15440,6 +16569,56 @@ function openSourceBrowser(categoryId,{focus=true}={}){
   return sourceBrowserState();
 }
 window.OpenLiveSourceBrowser=Object.freeze({categories:sourceBrowserCategories,open:openSourceBrowser,state:sourceBrowserState});
+window.OpenLiveShowSourceHost=Object.freeze({
+ target:()=>S.live?null:EN.clip(S.selLayer,S.selCol),
+ contains:k=>!S.live&&EN.decks().some(deck=>[...deck.clips.values()].includes(k)),
+ emptyClipInLayer:layer=>{
+   if(S.live)throw Error('Disconnect the external Arena host to add local sources.');
+   if(!EN.layers().includes(layer))throw Error('That layer is no longer available.');
+   EN.assertLayerDomain(layer,'media','Adding a source');
+   for(const column of EN.columns()){
+     const clip=EN.clipSlot(layer.index,column.index);
+     if(clip&&!clip.filled&&EN.clip(layer.index,column.index)===clip)return clip;
+   }
+   throw Error('This layer has no empty clip slots. Choose another layer or add a cue.');
+ },
+ playing:k=>EN.layers().some(layer=>layer.playing?.clip===k),
+ label:k=>layerName(k.layer)+' / '+colName(k.column),
+ select:k=>selectClip(k.layer,k.column,String(EN.val(k.name)||'')),
+ refresh:()=>render.all(),message:msg,
+ generator:(k,name)=>{if(!SOURCES?.has(name))throw Error('This generator is unavailable.');const result=openSourceInSlot(k.layer,k.column,name,k);selectClip(k.layer,k.column,name);return result;}
+});
+window.OpenLiveShowSources?.install();
+/* Layer strips share the same explicit drop targets as the clip grid. */
+{
+ const box=$('#layers'),strip=event=>event.target.closest?.('.layer[data-layer]');
+ let nativeEffectDrag=false;
+ document.addEventListener('dragstart',event=>{try{nativeEffectDrag=JSON.parse(event.dataTransfer?.getData('text/plain')||'null')?.kind==='effect';}catch(_){nativeEffectDrag=false;}});
+ document.addEventListener('dragend',()=>{nativeEffectDrag=false;box.querySelectorAll('.drop,.drop-invalid').forEach(el=>el.classList.remove('drop','drop-invalid'));});
+ box.addEventListener('dragover',event=>{
+   const el=strip(event);if(!el||!box.contains(el))return;
+   const layer=EN.layer(+el.dataset.layer);
+   if(window.OpenLiveShowCreative?.dragOver(event,layer,el))return;
+   const types=Array.from(event.dataTransfer?.types||[]),source=types.includes(window.OpenLiveShowSources?.MIME);
+   if(!source&&!nativeEffectDrag)return;
+   event.preventDefault();event.stopPropagation();let valid=!S.live;
+   if(source)try{valid=valid&&!!window.OpenLiveShowSourceHost.emptyClipInLayer(layer);}catch(_){valid=false;}
+   event.dataTransfer.dropEffect=valid?'copy':'none';el.classList.toggle('drop',valid);el.classList.toggle('drop-invalid',!valid);
+ });
+ box.addEventListener('dragleave',event=>{const el=strip(event);if(el&&!el.contains(event.relatedTarget))el.classList.remove('drop','drop-invalid');});
+ box.addEventListener('drop',async event=>{
+   const el=strip(event);if(!el||!box.contains(el))return;el.classList.remove('drop','drop-invalid');
+   const layer=EN.layer(+el.dataset.layer);
+   if(window.OpenLiveShowCreative?.drop(event,layer)||window.OpenLiveShowSources?.dropOnLayer(event,layer))return;
+   let item;try{item=JSON.parse(event.dataTransfer?.getData('text/plain')||'null');}catch(_){return;}
+   if(item?.kind!=='effect')return;
+   event.preventDefault();event.stopPropagation();
+   if(S.live)return msg('Disconnect the external Arena host to edit local Show effects.');
+   if(item.domain==='lighting')return msg('Drop GSL5 lighting effects onto a Lighting Clip.');
+   try{const added=await addEffectItemOffline(layer,item,effectTrack(item.track),null,event.altKey);selectLayer(layer.index);render.all();msg(effectPresetNotice(added)||item.name+' added to '+layerName(layer.index));}
+   catch(error){msg(error.message);}
+ });
+}
 $('#brPreviewSelection')?.addEventListener('click',async()=>{
   const selection=browserWorkflowSelection;
   if(!selection||selection.tab!==S.brTab||!selection.row.isConnected||
@@ -15573,9 +16752,9 @@ function addSliceTransform(scope, d){
    canvases were promoted to 1920x1080 and their CPU effects/readbacks multiplied
    the cost of merely opening Advanced Output. */
 const programmeCanvas = document.createElement('canvas');
-programmeCanvas.width = 320; programmeCanvas.height = 180;
+programmeCanvas.width = 1920; programmeCanvas.height = 1080;
 const previewSourceCanvas = document.createElement('canvas');
-previewSourceCanvas.width = 320; previewSourceCanvas.height = 180;
+previewSourceCanvas.width = 1920; previewSourceCanvas.height = 1080;
 const M={ preview:$('#monPreview').getContext('2d'),
   previewSource:previewSourceCanvas.getContext('2d'),
   comp:programmeCanvas.getContext('2d'),
@@ -15760,7 +16939,7 @@ addEventListener('pagehide',()=>{
    input cannot also trigger unrelated Clips or move the selected control. The
    native helper alone routes the paired device to its exact presentation. */
 addEventListener('keydown',event=>{
-  if(window.OpenLiveCoverEditor?.isOpen?.()) return;
+  if((window.OpenLiveCoverEditor?.isOpen?.()||window.OpenLiveWorkspaceBrandingLayout?.isOpen?.())) return;
   const own=presentationPlayer;
   if(own&&own.client&&presentationPlayerCurrent(own)&&own.client.ownsKey(event)){
     event.preventDefault();event.stopImmediatePropagation();
@@ -15799,6 +16978,8 @@ function blitMonitor(dst, src, mode, ar, sourceWidth, sourceHeight){
   const sw=Math.max(1,Number(sourceWidth)||Number(src&&src.width)||dst.canvas.width);
   const sh=Math.max(1,Number(sourceHeight)||Number(src&&src.height)||dst.canvas.height);
   if(!(ar>0)) ar=sw/sh;
+  dst.imageSmoothingEnabled=true;
+  dst.imageSmoothingQuality='high';
   const [x,y,dw,dh] = monFitRect(mode||'Fit', dst.canvas.width, dst.canvas.height, ar,sw,sh);
   dst.drawImage(src, x, y, dw, dh);
 }
@@ -15905,8 +17086,22 @@ function paintSelectedScreenMonitor(monitorKey, ctx){
 
 function compactMonitorRaster(width,height,maxWidth,maxHeight){
   width=Math.max(1,Number(width)||1); height=Math.max(1,Number(height)||1);
-  const scale=Math.min(1,(maxWidth||320)/width,(maxHeight||180)/height);
+  const targetW=Math.max(width,Number(maxWidth)||width);
+  const targetH=Math.max(height,Number(maxHeight)||height);
+  const scale=Math.min(1,targetW/width,targetH/height);
   return [Math.max(1,Math.round(width*scale)),Math.max(1,Math.round(height*scale))];
+}
+function syncMonitorCanvasSizes(){
+  const dpr=Math.min(3,window.devicePixelRatio||1);
+  const comp=compPixelSize();
+  const minW=Math.min(1920,Math.max(640,comp[0]||1920));
+  const minH=Math.min(1080,Math.max(360,comp[1]||1080));
+  [M.preview&&M.preview.canvas, M.compView&&M.compView.canvas, M.layer&&M.layer.canvas].forEach(cv=>{
+    if(!cv) return;
+    const cw=Math.round((cv.clientWidth||0)*dpr), ch=Math.round((cv.clientHeight||0)*dpr);
+    const tw=Math.max(minW,cw), th=Math.max(minH,ch);
+    if(cv.width!==tw || cv.height!==th){ cv.width=tw; cv.height=th; }
+  });
 }
 
 function paintSelectedCoreMonitor(monitorKey,ctx,now){
@@ -16127,8 +17322,8 @@ function syncCompositionRenderSurface(){
        its own preview/output intent. It will resize before the next paint. */
     return changed;
   }
-  const uiScale=Math.min(1,320/cw,180/ch);
-  const previewScale=Math.min(1,640/cw,360/ch);
+  const uiScale=programmeRenderScale;
+  const previewScale=programmeRenderScale;
   /* Composition Size is the programme render resolution. An active output
      starts at that full raster; programmeRenderScale is the explicit adaptive
      safety valve, not a hidden 1920-wide ceiling. */
@@ -16211,7 +17406,7 @@ function paintBrowserPreview(now,paintMonitorUi,previewRouteActive){
     const profile=preview.profile||{name:preview.name,mode:String(binding.assetType||'GSL5 lighting binding').replace(/-/g,' '),
       footprint:1,channels:[],source:{category:'Lighting Binding',safety:'preview-only'}};
     GSL5FixturePreview.drawContext(pv,profile,vw,vh,(now-preview.started)/1000,
-      {quantity:preview.quantity||1,effectCount:preview.effectCount||0,sourcePreset:preview.sourcePreset||'full'});
+      Object.assign({quantity:preview.quantity||1,effectCount:preview.effectCount||0,sourcePreset:preview.sourcePreset||'full'},lightingPreviewLookOptions(preview)));
   }
   /* Video Router can select Preview as an input. Keep one completed frame in
      the offscreen Preview surface even when no external Preview output is
@@ -16262,10 +17457,11 @@ function releaseUnusedPreviewDecoder(){
     MEDIA.detach('preview');
 }
 function drawMonitors(now){
+  const paintMonitorUi=showMonitorUiVisible();
+  if(paintMonitorUi) syncMonitorCanvasSizes();
   const w=M.comp.canvas.width,h=M.comp.canvas.height;
   const pw=M.preview.canvas.width, ph=M.preview.canvas.height;
   const lw=M.layer.canvas.width, lh=M.layer.canvas.height;
-  const paintMonitorUi=showMonitorUiVisible();
   releaseUnusedPreviewDecoder();
   const previewRouteActive=routerPreviewPlaying();
   const feedbackActive = feedbackPlaying();
@@ -16444,6 +17640,7 @@ function drawMonitors(now){
       } else if(MEDIA){
         MEDIA.detach('preview');
       }
+      if(pvDrew&&!S.previewMedia&&!S.browserPreview&&window.OpenLiveShowCreative?.preview(pv,k,EN.layer(S.selLayer),now/1000,EN))pvVisual=null;
       /* A Video Router can consume Preview without an external Preview output.
          Keep this programme surface current whenever the selected-preview path
          runs. A Browser Preview wins and replaces it after Composition paint,
@@ -16748,10 +17945,6 @@ function drawMonitors(now){
     }
     /* progress bars follow the real playhead, in and out points included */
     if(paintMonitorUi){
-      $$('.clip.playing .progress').forEach(pr=>{
-        const id=pr.parentElement.dataset.id; if(!id) return;
-        const l=+id.split('l')[1].split('c')[0];
-        const LL=EN.layer(l); if(LL&&LL.playing) pr.style.width=(LL.playing.position*100)+'%'; });
       paintLiveThumbs();
     }
   }
@@ -16919,13 +18112,13 @@ function watchPlaying(){
   thumbCache.stamp = 0;                 // the cells just changed; re-scan now
 }
 
-let thumbCache = {layers:[], clips:[], stamp:0};
+let thumbCache = {layers:[], clips:[], stamp:0, lastPaintAt:0};
 function refreshThumbCache(){
   thumbCache.layers = $$('#layers .layer').map(el => ({n:+el.dataset.layer, cv:el.querySelector('canvas')}))
                         .filter(x => x.cv);
   thumbCache.clips = $$('#gridTable .clip.playing')
-    .map(el => ({l:+el.dataset.l, c:+el.dataset.c, cv:el.querySelector('canvas')}))
-    .filter(x => x.cv && x.l && x.c);
+    .map(el => ({l:+el.dataset.l, c:+el.dataset.c, cv:el.querySelector('canvas'), pr:el.querySelector('.progress')}))
+    .filter(x => (x.cv || x.pr) && x.l && x.c);
 }
 let posterMark = -1;
 let selectedClipMediaMark = '';
@@ -17012,6 +18205,9 @@ function paintLiveThumbs(){
        freeze with large local libraries; repaint only the canvases that are
        already mounted. */
     repaintMountedClipPosters();
+    /* That pass also repaints playing Clips with their static poster; let the
+       live paint below cover them in this same frame. */
+    thumbCache.lastPaintAt = 0;
     if(clipMediaMark!==selectedClipMediaMark){
       selectedClipMediaMark=clipMediaMark;
       if(S.pane==='pClip') render.panel();
@@ -17021,15 +18217,52 @@ function paintLiveThumbs(){
      rather than every frame */
   const now = performance.now();
   if(now - thumbCache.stamp > 250){ refreshThumbCache(); thumbCache.stamp = now; }
+  thumbCache.clips.forEach(({l, c, pr}) => {
+    if(!pr) return;
+    const LL = EN.layer(l);
+    if(LL && LL.playing && LL.playing.clip.column === c) pr.style.width = (LL.playing.position * 100) + '%';
+  });
+  /* Thumbnails are operator feedback. Every thumbnail canvas is rastered on the
+     GPU process thread that also submits every hardware decode and rasters the
+     programme, so their redraw interval grows with the number of playing
+     Layers: every 48 ms up to four, then 12 ms per playing Layer, at most every
+     250 ms (about 4 Hz at twenty-four Layers). */
+  let playingThumbLayers = 0;
+  for(const layer of EN.layers()) if(layer.playing) playingThumbLayers++;
+  const thumbInterval = Math.min(250, Math.max(48, 12 * playingThumbLayers));
+  /* The 250 ms rescan forces a paint only when it found different canvases
+     (a rebuilt grid must be filled at once); an unchanged rescan keeps the
+     interval. */
+  const thumbCanvases = thumbCache.layers.map(item => item.cv)
+    .concat(thumbCache.clips.map(item => item.cv).filter(Boolean));
+  const painted = thumbCache.paintedCanvases;
+  const canvasesChanged = thumbCache.stamp === now && (!painted || painted.length !== thumbCanvases.length ||
+    thumbCanvases.some((cv, index) => painted[index] !== cv));
+  if(!canvasesChanged && now - (thumbCache.lastPaintAt || 0) < thumbInterval) return;
+  thumbCache.lastPaintAt = now;
+  thumbCache.paintedCanvases = thumbCanvases;
 
-  thumbCache.layers.forEach(({n, cv}) => paintLayerThumb(cv, n));
+  const layerCanvasByIndex = new Map();
+  thumbCache.layers.forEach(({n, cv}) => {
+    paintLayerThumb(cv, n);
+    layerCanvasByIndex.set(n, cv);
+  });
   thumbCache.clips.forEach(({l, c, cv}) => {
+    if(!cv) return;
     const L = EN.layer(l); if(!L || !L.playing || L.playing.clip.column !== c) return;
     const x = cv.getContext('2d');
     x.clearRect(0, 0, cv.width, cv.height);
     const k = L.playing.clip;
     if(k.info && k.info.keyed){ x.fillStyle='#141414'; x.fillRect(0,0,cv.width,cv.height); }
-    const drew=drawClipContent(x, k, l, cv.width, cv.height, L.playing.position);
+    const layerCv = layerCanvasByIndex.get(l);
+    let drew = false;
+    if(layerCv && layerCv.width > 1 && layerCv.height > 1 && (!L.maskmode || EV(L.maskmode)==='Disabled') && !EV(L.lock)){
+      x.drawImage(layerCv, 0, 0, cv.width, cv.height);
+      drew = true;
+    } else {
+      drew = drawClipContent(x, k, l, cv.width, cv.height, L.playing.position);
+      if(drew)window.OpenLiveShowCreative?.preview(x,k,L,performance.now()/1000,EN);
+    }
     if(!drew && (k.media || k.sourceFile)){
       const visual=k.media&&k.media.nativePresentation?nativePresentationNotice(k.media.nativePresentation):MEDIA && MEDIA.visualState
         ? MEDIA.visualState(l,mediaRef(k)) : {state:'loading'};
@@ -17438,7 +18671,7 @@ function paintMonitorsScheduled(now,driver){
     : (programmeOutputActive ? 15 : 0);
   const minGap=Math.max(compositionPaintGap(baseGap),responsivePaintGap());
   const mode=compositionPaintMode(driver);
-  const signature=mode+'|'+String(minGap);
+  const signature=mode;
   if(signature!==compositionCadenceSignature){
     compositionCadenceSignature=signature;
     monitorPaintCadence.reset(); fpsEMA=0; fpsLastAt=0;
@@ -17446,7 +18679,8 @@ function paintMonitorsScheduled(now,driver){
   if(!monitorPaintCadence.due(now,minGap,mode)) return false;
   const started = performance.now();
   drawMonitors(now);
-  lastMonitorPaintCost = performance.now() - started;
+  const paintCost = performance.now() - started;
+  lastMonitorPaintCost = lastMonitorPaintCost ? lastMonitorPaintCost * 0.85 + paintCost * 0.15 : paintCost;
   if(fpsLastAt){
     const dt=now-fpsLastAt;
     if(dt>0) fpsEMA=fpsEMA ? fpsEMA+((1000/dt)-fpsEMA)*0.1 : (1000/dt);
@@ -17664,10 +18898,16 @@ function audioMixerRowModel(snapshot,forceAll){
   const layerSources=new Map((snapshot.sources||[]).filter(source=>source.layer!=null)
     .map(source=>[+source.layer,source]));
   if(S.live){
-    layerSources.forEach((source,index)=>{
-      if(!forceAll&&audioMixerScope==='active'&&source.active===false) return;
-      rows.push({key:'layer:'+index,layer:index,name:'Layer '+index,source:source.name||'Audio Clip',
-        levels:source.levels||empty,active:source.active!==false,status:source.active===false?'Inactive':'Active'});
+    /* showave-show-console-2026-11-30: connected to Arena, a channel for every Arena layer. SHOWAVE plays no local copy then, so rows
+       taken from the local media pool were always empty. Active = the layer's connected clip carries audio. */
+    AL.layers().forEach((liveLayer,offset)=>{
+      const index=offset+1,source=layerSources.get(index);
+      const clip=(liveLayer&&Array.isArray(liveLayer.clips)?liveLayer.clips:[]).find(c=>c&&connectedStateValue(AL.val(c.connected)));
+      const active=!!(clip&&clip.audio);
+      if(!forceAll&&audioMixerScope==='active'&&!active) return;
+      rows.push({key:'layer:'+index,layer:index,name:String(AL.val(liveLayer&&liveLayer.name)||'Layer #').replace(/#/g,String(index)),
+        source:active?String(AL.val(clip.name)||'Audio Clip'):'No connected audio Clip',
+        levels:source&&source.levels||empty,active,status:active?'Active':'Inactive'});
     });
   }else{
     EN.layers().forEach(layer=>{
@@ -18111,7 +19351,12 @@ function updateAudioMixer(now){
   const allModels=audioMixerRowModel(snapshot,true),models=audioMixerRowModel(snapshot,false);
   const signature=audioMixerLayout+'|'+models.map(model=>[model.key,model.displayName,model.status,
     model.active,model.ui.hidden,model.ui.locked].join('\u0000')).join('\u0001');
-  if(signature!==audioMixerSignature){ audioMixerSignature=signature; rebuildAudioMixerRows(models); }
+  /* showave-show-console-2026-11-30: the vertical layout is the channel-strip console when its files are loaded; the horizontal
+     layout keeps the compact rows. A console that fails falls back to the rows for the rest of this page. */
+  const showaveConsole=audioMixerLayout==='vertical'&&!showaveShowConsoleFailed&&window.ShowaveShowConsole&&window.ShowaveControls?window.ShowaveShowConsole:null;
+  if(audioMixerPopover.classList.contains('showave-console')!==!!showaveConsole) audioMixerPopover.classList.toggle('showave-console',!!showaveConsole);
+  if(showaveConsole) audioMixerSignature='showave-console';
+  else if(signature!==audioMixerSignature){ audioMixerSignature=signature; rebuildAudioMixerRows(models); }
   const sourceCount=Number.isFinite(+snapshot.sourceCount)?+snapshot.sourceCount:snapshot.sources.length;
   const micInputActive=audioGlobalCaptures.has('global:mic');
   const status=S.live ? 'CONNECTED ARENA | LOCAL METERS ONLY'
@@ -18127,7 +19372,11 @@ function updateAudioMixer(now){
   const hiddenCount=allModels.filter(model=>model.ui.hidden).length,hidden=$('#audioMixerHidden');
   hidden.textContent=hiddenCount+' hidden'; hidden.disabled=!hiddenCount;
   hidden.classList.toggle('on',audioMixerShowHidden&&hiddenCount>0);
-  models.forEach(model=>{
+  if(showaveConsole){
+    try{ showaveConsole.render(audioMixerRows,showaveShowAudio(),{models,allModels,snapshot,now}); }
+    catch(error){ showaveShowConsoleFailed=true; audioMixerSignature=''; console.error('Show audio console',error);
+      msg('The audio console stopped with an error; the compact mixer is shown instead.'); }
+  }else models.forEach(model=>{
     const row=audioMixerRows.querySelector('[data-audio-key="'+CSS.escape(model.key)+'"]'); if(!row) return;
     const parameter=audioParameterFor(model.layer),muteParameter=audioParameterFor(model.layer,'muted');
     const db=audioParameterDb(parameter),muted=!!(muteParameter&&audioParameterValue(muteParameter));
@@ -18148,6 +19397,78 @@ function updateAudioMixer(now){
   if(!audioAdvancedOverlay.hidden) renderAdvancedAudioProperties(allModels);
 }
 
+/* showave-show-console-2026-11-30: what the Show's audio console (showave-show-console.js) reads and writes. Every write takes the
+   mixer's own path: local Parameters with undo gestures, or Arena's websocket. Arena Parameters the console shows
+   but the main window does not subscribe (clip Audio Volume, EQ-3) are subscribed while the console draws them. */
+var showaveShowConsoleFailed=false;
+function showaveShowAudio(){
+  if(showaveShowAudio.api) return showaveShowAudio.api;
+  const subscribe=parameter=>{ if(S.live&&parameter&&parameter.id!=null&&AL.subs&&!AL.subs.has(parameter.id)) AL.subscribe(parameter.id); };
+  return showaveShowAudio.api=Object.freeze({
+    get live(){ return !!S.live; },
+    param:(layer,field)=>audioParameterFor(layer,field)||null,
+    db:parameter=>parameter?audioParameterDb(parameter):-60,
+    value:parameter=>audioParameterValue(parameter),
+    bounds:parameter=>audioParameterBounds(parameter),
+    writeDb:(parameter,db,opts)=>{
+      if(!parameter) return;
+      /* -inf is the Parameter's own minimum (Arena: -192 dB), not just the bottom of the -60 dB fader scale */
+      if(!(db>-59.95)) writeAudioValue(parameter,audioParameterBounds(parameter).min,opts);
+      else writeAudioFader(parameter,clamp((db+60)/60,0,1),opts);
+    },
+    writeValue:(parameter,value,opts)=>{ if(parameter) writeAudioValue(parameter,value,opts); },
+    begin:(parameter,label)=>parameter&&(parameter.globalKey||!S.live)&&EN.beginParamGesture?EN.beginParamGesture(parameter,label):null,
+    end:gesture=>{ if(gesture) EN.endParamGesture(gesture); },
+    menu:(event,button,model)=>openAudioChannelMenu(event,button,model),
+    paramMenu:(control,getParameter,label)=>bindAudioParameterContext(control,getParameter,label),
+    toggleMute:model=>toggleAudioMute(model),
+    effects:model=>openAudioEffectsFor(model),
+    clip:layer=>{
+      if(typeof layer!=='number'||!layer) return null;
+      if(S.live){
+        const liveLayer=AL.layer(layer),clips=liveLayer&&Array.isArray(liveLayer.clips)?liveLayer.clips:[];
+        const clip=clips.find(c=>c&&connectedStateValue(AL.val(c.connected)));
+        if(!clip||!clip.audio||!clip.audio.volume) return null;
+        subscribe(clip.audio.volume);
+        return {name:String(AL.val(clip.name)||'Clip'),volume:clip.audio.volume};
+      }
+      const owner=EN.layer(layer),k=owner&&owner.playing&&owner.playing.clip;
+      if(!k||!k.audio||!k.audio.volume||!clipTrackPresent(k,'audio')) return null;
+      return {name:String(EN.val(k.name)||'Clip'),volume:k.audio.volume};
+    },
+    audioFx:layer=>{
+      const owner=S.live?(layer?AL.layer(layer):AL.comp):(layer?EN.layer(layer):EN.comp());
+      const list=owner&&owner.audio&&Array.isArray(owner.audio.effects)?owner.audio.effects:[];
+      return list.map(fx=>{
+        const name=String(S.live?(fx.display_name||fx.name||''):(fx.name||''));
+        const param=n=>S.live?(fx.params&&fx.params[n]||null):((fx.params||[]).find(p=>p&&p.name===n)||null);
+        if(S.live&&name==='EQ-3') [fx.bypassed,param('Low'),param('Mid'),param('High')].forEach(subscribe);
+        return {name,bypassed:fx.bypassed||null,param};
+      });
+    },
+    addEq:layer=>{
+      const item={name:'EQ-3',track:'audio'};
+      if(S.live) return addEffectItemLive(layer?'/composition/layers/'+layer:'/composition',item,'audio').then(()=>AL.refresh&&AL.refresh());
+      const scope=layer?EN.layer(layer):EN.comp();
+      if(!scope) return Promise.reject(new Error('That Layer no longer exists.'));
+      return addEffectItemOffline(scope,item,'audio');
+    },
+    layerState:layer=>{
+      if(!layer){
+        const comp=S.live?AL.comp:EN.comp();
+        return comp?{bypassed:!!(S.live?AL.val(comp.bypassed):EN.val(comp.bypassed))}:null;
+      }
+      if(typeof layer!=='number') return null;
+      if(S.live){ const liveLayer=AL.layer(layer); return liveLayer?{bypassed:!!AL.val(liveLayer.bypassed),visible:!AL.val(liveLayer.bypassed)}:null; }
+      const owner=EN.layer(layer);
+      return owner?{bypassed:!!EN.val(owner.bypassed),visible:!!EN.layerVisible(owner),playing:!!owner.playing}:null;
+    },
+    micActive:()=>audioGlobalCaptures.has('global:mic'),
+    options:()=>({keepHiddenLast:audioMixerKeepHiddenLast,keepInactiveLast:audioMixerKeepInactiveLast}),
+    refresh:()=>updateAudioMixer(performance.now()),
+    msg:text=>msg(text)
+  });
+}
 function microphoneInputCaptureConstraints(){
   const selected=window.OpenLiveHub&&window.OpenLiveHub.get('preferences.audio.input.deviceId','input:default');
   if(!selected||selected==='none'||selected==='input:default') return {audio:true,video:false};
@@ -18267,12 +19588,39 @@ function setBpm(v,push){
    the autopilots, the beat-snap queue and the animated parameters all have to
    keep going. The render scheduler already makes this trade; the engine loop
    and the monitors need it too. */
+/* The desktop app keeps document.visibilityState 'visible' for a minimized
+   window (backgroundThrottling:false), yet Chromium then delivers
+   requestAnimationFrame about once a second: measured 0.9 fps, 192 of 201
+   decoded frames dropped. Every Programme projector and output copies this
+   page's canvas, so they froze with it. When display frames stop arriving the
+   hidden-page Worker clock (setBackgroundFramePump) drives the engine and the
+   paint instead; display frames take over again after two healthy intervals. */
+let lastDisplayFrameAt = performance.now(), healthyDisplayFrames = 0, displayClockStarved = false;
+function noteDisplayFrame(now){
+  const interval = now - lastDisplayFrameAt;
+  lastDisplayFrameAt = now;
+  healthyDisplayFrames = interval < 250 ? healthyDisplayFrames + 1 : 0;
+}
+function updateDisplayClockStarved(){
+  if(document.hidden){
+    /* The hidden-page path owns this case; keep the clock fresh so a page that
+       becomes visible again is not read as starved. */
+    displayClockStarved = false; lastDisplayFrameAt = performance.now(); healthyDisplayFrames = 0;
+  } else if(displayClockStarved) displayClockStarved = healthyDisplayFrames < 2;
+  else if(performance.now() - lastDisplayFrameAt > 600){
+    displayClockStarved = true; healthyDisplayFrames = 0;     // count only frames that arrive after starvation
+  }
+  return displayClockStarved;
+}
 function everyFrame(fn){
   let raf = 0;
   const run = () => {
     raf = 0;
     if(document.hidden) return;
-    try { fn(performance.now()); } catch(e){ console.error('frame', e); }
+    const now = performance.now();
+    noteDisplayFrame(now);
+    /* While starved the Worker clock owns the frame: one driver at a time. */
+    if(!displayClockStarved){ try { fn(now); } catch(e){ console.error('frame', e); } }
     raf = requestAnimationFrame(run);
   };
   const schedule = () => {
@@ -18399,6 +19747,7 @@ function audioFxState(list){
   }));
 }
 function syncMedia(){
+  window.OpenLiveShowSources?.sweep();
   if(!MEDIA || !MEDIA.ready) return;
   const comp=EN.comp();
   const transportState=EV(comp.tempo.state);
@@ -18417,12 +19766,21 @@ function syncMedia(){
     const pl = L.playing;
     if(!pl){ MEDIA.detach(L.index); MEDIA.detach('t'+L.index); return; }
     const k = pl.clip;
-    if(k.live){
+    if(window.OpenLiveShowSources?.is(k)){
+      const stream=window.OpenLiveShowSources.audio(k);
+      if(stream)MEDIA.attachLive(L.index,stream,String(EV(k.name)||'Source'));else MEDIA.detach(L.index);
+    }else if(k.live){
       const session=liveSessions.get(k);
       if(session&&session.stream) MEDIA.attachLive(L.index,session.stream,k.live.label);
       else MEDIA.detach(L.index);
     }else if(k.media&&k.media.nativePresentation)MEDIA.detach(L.index);
-    else MEDIA.attach(L.index, mediaRef(k));
+    else {
+      const m=MEDIA.attach(L.index, mediaRef(k));
+      if(m && k.media===m && (k._pendingNativeSize ||
+         (Number.isFinite(m.duration) && m.duration>0 && Math.abs(Number(EV(k.transport.duration))-8)<1e-6 && Math.abs(Number(m.duration)-8)>0.05))){
+        syncMediaMetadataIntoSlot(k,m);
+      }
+    }
     /* a running transition's outgoing clip gets its own decoder slot —
        the layer's slot already holds the incoming clip — parked silent and
        paused on the frame it was ejected at, and released when the blend
@@ -18468,7 +19826,8 @@ function syncMedia(){
       speed,transportDuration:EN.clipLength(k),volume:vol,pan,muted:!!EV(k.audio.muted)||!!EV(L.audio.muted),audioEnabled,videoEnabled,
       effects:audioEffects,group,composition:compositionAudio
     };
-    if(k.live) MEDIA.syncLive(L.index,mediaOptions);
+    if(window.OpenLiveShowSources?.is(k)){window.OpenLiveShowSources.sync(k,pl.position*EN.clipLength(k),mediaOptions);MEDIA.syncLive(L.index,{...mediaOptions,volume:mediaOptions.volume*window.OpenLiveShowSources.audioGain(k)});}
+    else if(k.live) MEDIA.syncLive(L.index,mediaOptions);
     else MEDIA.sync(L.index, pl.position,mediaOptions);
   });
   /* Global captures are application sources, not Composition Slots. Desktop
@@ -18885,7 +20244,7 @@ function arbitrateCompositionCommand(event){
   event.preventDefault(); act(action); return true;
 }
 addEventListener('keydown',event=>{
-  if(window.OpenLiveCoverEditor?.isOpen?.()||keyboardEventTargetsTextInput(event)||compositionReplacementModalActive()) return;
+  if((window.OpenLiveCoverEditor?.isOpen?.()||window.OpenLiveWorkspaceBrandingLayout?.isOpen?.())||keyboardEventTargetsTextInput(event)||compositionReplacementModalActive()) return;
   if(event.target?.closest?.('.presenter-web-dialog')) return;
   arbitrateCompositionCommand(event);
 },true);
@@ -19823,7 +21182,7 @@ async function openComposition(url){
     const mediaBase = cleanUrl.slice(0, cleanUrl.lastIndexOf('/') + 1);
     const text=await res.text(), doc=ArenaAVC.parse(text,{mediaBase});
     const name=decodeURIComponent(cleanUrl.slice(cleanUrl.lastIndexOf('/')+1))||doc.name||'Composition.avc';
-    const r=openCompositionText(text,name,null,{kind:'avc',payload:doc});
+    const r=await openCompositionText(text,name,null,{kind:'avc',payload:doc});
     if(r.warnings && r.warnings.length) console.warn('avc restore warnings', r.warnings);
     return doc;
   }catch(e){ msg('Open failed: ' + e.message); return null; }
@@ -20932,7 +22291,7 @@ function compositionSnapshot(){
        wants "the composition" rather than five loose fields. */
     comp: {
       name: EV(C.name), width: EV(C.video.width), height: EV(C.video.height),
-      description: EV(C.description), frameRate: EV(C.framerate), bitDepth: EV(C.bitdepth),
+      description: EV(C.description), eventTheme: EV(C.eventTheme), frameRate: EV(C.framerate), bitDepth: EV(C.bitdepth),
       bpm: EV(C.tempo.bpm), master: EV(C.master), bypassed: EV(C.bypassed),
       opacity: EV(C.video.opacity), blend: EV(C.video.blend),
       crossfader: EV(C.crossfader.phase)
@@ -21200,8 +22559,9 @@ if(BUS){
     });
     [...broadcastCanvas.keys()].forEach(k => { if(!next.has(k)) broadcastCanvas.delete(k); });
     if(!next.size){
-      setSourceRaster('composition', 320, 180);
-      setSourceRaster('preview', 320, 180);
+      const [cw, ch] = compPixelSize();
+      setSourceRaster('composition', cw, ch);
+      setSourceRaster('preview', cw, ch);
     }
   }
 
@@ -21233,7 +22593,7 @@ if(BUS){
     if(owner===window)return !window.closed;
     try{
       if(!owner||owner.closed||owner.location.origin!==window.location.origin||
-         !/\/broadcast\.html$/i.test(owner.location.pathname))return false;
+         !/\/(?:broadcast|stage)\.html$/i.test(owner.location.pathname))return false;
       if(owner.parent===window)
         return [...document.querySelectorAll('iframe')].some(frame=>frame.contentWindow===owner);
       return owner.opener===window;
@@ -21399,9 +22759,9 @@ if(BUS){
          programme output. Keeping those intents separate prevents a hidden or
          merely-open configuration window from promoting all monitor effects to
          full composition resolution. */
-      const previewScale = Math.min(1, 640 / cw, 360 / ch);
-      /* Output-ranked sources begin at the Composition's actual raster.
-         Preview-ranked sources below remain deliberately compact. */
+      const previewScale = programmeRenderScale;
+      /* Output-ranked and preview-ranked sources both render at the Composition's
+         full raster so SHOWAVE Map and monitor outputs never pixelate. */
       const outputScale = programmeRenderScale;
       const baseScaleFor = o => (o && o.intentRank === 2) ? outputScale : previewScale;
       /* renderSourceTo answers composition and preview out of the monitor
@@ -21415,7 +22775,7 @@ if(BUS){
       if(!S.live){
         const compDemand = needSources.get('composition');
         const previewDemand = needSources.get('preview');
-        const uiScale = Math.min(1, 320 / cw, 180 / ch);
+        const uiScale = programmeRenderScale;
         const compScale = compDemand ? baseScaleFor(compDemand) : uiScale;
         const previewRasterScale = previewDemand ? baseScaleFor(previewDemand) : uiScale;
         rasterChanged = setSourceRaster('composition', Math.round(cw * compScale), Math.round(ch * compScale)) || rasterChanged;
@@ -21438,12 +22798,6 @@ if(BUS){
          source at display cadence. */
       let batchRoutedStack=null;
       needSources.forEach((o, id) => {
-        /* Output-ranked sources run at display cadence. A source used only by
-           the selected editor Screen stays near 30 fps even while another
-           Screen is live; the output lease promotes only sources it actually
-           consumes. */
-        const sourceGap = o && o.intentRank === 2 ? 14 : 30;
-        if(tNow - (sourceRenderedAt.get(id) || -Infinity) < sourceGap) return;
         /* The retained Advanced Output reads this canvas synchronously. Its
            raster must never be reduced because a detached BroadcastChannel
            consumer is slow; frameScale applies only to the copied broadcast
@@ -21455,6 +22809,7 @@ if(BUS){
         if(!c){ c = document.createElement('canvas'); frameCanvas.set(id, c); }
         let sourceFresh = offlineBatchFresh;
         if(c.width !== fw || c.height !== fh){ c.width = fw; c.height = fh; sourceFresh = true; }
+        else if(!S.live && directFrameStamp.get(id) === batchSerial) return;
         const g = c.getContext('2d');
         let directStamp = batchSerial, directAt = tNow;
         if(S.live){
@@ -21577,12 +22932,12 @@ if(BUS){
     const t = performance.now();
     for(const lease of programmeCaptureLeases.values())if(lease.due(t))lease.refresh();
     sweepSourceRequests(t);
-    const minGap = sourceIntent === 'output' ? 15 : 30;
-    if(t - lastPump < minGap) return;
+    const minGap = document.hidden ? (sourceIntent === 'output' ? 15 : 25) : 0;
+    if(minGap > 0 && t - lastPump < minGap) return;
     lastPump = t;
     pumpFrames();
   }
-  (function frameLoop(){ if(!document.hidden) maybePump(); requestAnimationFrame(frameLoop); })();
+  (function frameLoop(){ if(!document.hidden && !displayClockStarved) maybePump(); requestAnimationFrame(frameLoop); })();
 
   /* rAF stops when the deck is hidden, which is normal while the operator works
      in Advanced Output. A Worker owns that case; an interval exists only as a
@@ -21609,8 +22964,15 @@ if(BUS){
     frameTicker = new Worker(URL.createObjectURL(new Blob([tickSrc], {type:'text/javascript'})));
     frameTicker.onmessage = backgroundFrameBeat;
   } catch(e){ /* hidden-page fallback is installed by setBackgroundFramePump */ }
-  const syncBackgroundFramePump = () => setBackgroundFramePump(document.hidden);
+  const syncBackgroundFramePump = () => setBackgroundFramePump(document.hidden || displayClockStarved);
   document.addEventListener('visibilitychange', syncBackgroundFramePump);
+  /* A minimized desktop window stays 'visible' but receives about one display
+     frame a second; hand the clock to the Worker until frames return. */
+  let starvedPumpState = false;
+  setInterval(() => {
+    const starved = updateDisplayClockStarved();
+    if(starved !== starvedPumpState){ starvedPumpState = starved; syncBackgroundFramePump(); }
+  }, 100);
   addEventListener('pagehide', () => {
     setBackgroundFramePump(false);
     if(frameTicker){ try { frameTicker.terminate(); } catch(e){} frameTicker = null; }
@@ -21724,6 +23086,33 @@ if(BUS){
   right.addEventListener('scroll', () => mirror(right, left), {passive:true});
 })();
 
+/* Main creative tools receive explicit host services, never closure guesses. */
+if(window.OpenLiveShowCreative){
+  const tree=$('#brTree'),root=document.createElement('section');root.id='showCreativeTools';tree.before(root);
+  window.OpenLiveShowCreative.mount({root,engine:EN,
+    getSelectedClip:()=>S.selClip?EN.clip(S.selLayer,S.selCol):null,
+    getSelectedLayer:()=>EN.layer(S.selLayer),
+    selectTarget:node=>node.kind==='layer'?selectLayer(node.index):selectClip(node.layer,node.column,String(EN.val(node.name)||'')),
+    message:msg,
+    isEditable:()=>!S.live,isVisible:()=>S.brTab==='bEffects',
+    showEffects:()=>activateBrowserTab($('#brTabs [data-b="bEffects"]'),false),
+    replaceClip:(clip,options)=>{if(!window.OpenLiveShowSources?.replaceClip)throw Error('Source replacement is unavailable.');return window.OpenLiveShowSources.replaceClip(clip,options);},
+    onChange:()=>{render.all();window.OpenLiveShowCreative.refresh();},
+    drawRaw:(canvas,node)=>{
+      const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,L=node.kind==='layer'?node:EN.layer(node.layer),
+        k=node.kind==='clip'?node:(L.playing?.clip||(S.selLayer===L.index?EN.clip(S.selLayer,S.selCol):null));
+      if(!k?.filled)return false;
+      const position=L.playing?.clip===k?L.playing.position:0;
+      if(!drawClipContent(ctx,k,k.layer,w,h,position))return false;
+      const clipEffects=(k.video.effects||[]).filter(effect=>node.kind==='layer'||effect.name!=='Creative Tools');
+      if(clipEffects.length)FX.apply(ctx,clipEffects,w,h,position,EN.clock.beats,EV);
+      if(node.kind==='layer')FX.apply(ctx,(L.video.effects||[]).filter(effect=>effect.name!=='Creative Tools'),w,h,position,EN.clock.beats,EV);
+      return true;
+    }
+  });
+  document.addEventListener('click',event=>{const button=event.target.closest('[data-show-creative-target]');if(!button)return;window.OpenLiveShowCreative.open({effect:'Edit',target:button.dataset.showCreativeTarget});});
+}
+
 /* ================= init ================= */
 /* Saved user Effect/Source presets are a catalogue layer. Refresh only the
    Browser inventory when that layer changes; existing applied instances are
@@ -21836,6 +23225,101 @@ if(startupProjectId){
       window.__showaveSkipStartupSplash=false;
       if(window.OpenLiveStartSplash) OpenLiveStartSplash.showSplash();
     });
+}
+
+/* Quit (desktop). The shell asks the Show before its window closes. Resolume's Quit! dialog (Quit / Cancel /
+   Save & Quit) appears only for unsaved Show changes; anything still going out (a stream, a recording, an output
+   destination) is named, because quitting stops it. */
+function showOutgoingActivity(){
+  const found=new Set(), seen=new Set();
+  const visit=(w,depth)=>{
+    if(!w||seen.has(w)||depth>3) return; seen.add(w);
+    try{
+      const streaming=w.OpenLiveStream&&w.OpenLiveStream.streaming;
+      const stream=streaming&&typeof streaming.getState==='function' ? streaming.getState() : null;
+      if(stream&&stream.onAir) found.add('streaming'+(stream.sources&&stream.sources.length?' ('+stream.sources.join(', ')+')':''));
+      else if(stream&&(stream.connecting||stream.uncertain)) found.add('a stream that is starting or not confirmed stopped');
+      if(w.OpenLiveStreamUI&&typeof w.OpenLiveStreamUI.isRecording==='function'&&w.OpenLiveStreamUI.isRecording()) found.add('recording');
+      const egress=w.__openliveOutput&&typeof w.__openliveOutput.egress==='function' ? w.__openliveOutput.egress() : null;
+      if(egress&&egress.open) found.add(egress.open+' output destination'+(egress.open===1?'':'s'));
+      for(const frame of w.document.querySelectorAll('iframe')) visit(frame.contentWindow,depth+1);
+    }catch(error){}
+  };
+  visit(window,0);
+  return [...found];
+}
+function showHasUnsavedChanges(){
+  if(S.live) return false; /* the connected Arena keeps its own Composition */
+  try{ return compositionJSON({recovery:true})!==showProjectBaselineText; }
+  catch(error){ return true; }
+}
+async function confirmShowQuit(){
+  const air=showOutgoingActivity(), dirty=showHasUnsavedChanges();
+  if(!dirty&&!air.length) return {decision:'quit',ending:'unchanged',projectId:openLiveProjectId||null};
+  const operation=compositionReplacementModalActive() ? null : acquireCompositionOperation('Quit');
+  if(!operation){ compositionOperationUnavailable('Quit'); return {decision:'cancel'}; }
+  try{
+    try{ if(window.OpenLiveWorkspaceHost) await OpenLiveWorkspaceHost.activate('show'); }catch(error){}
+    const decision=requestCompositionChangeDecision(dirty?'Quit':'Quit on air');
+    if(air.length) setNewCompositionDialogBusy(false,'On air: '+air.join(', ')+'. Quitting stops '+
+      (air.length===1?'it':'them')+' immediately.','error');
+    const choice=await decision;
+    if(choice==='save') return {decision:'quit',ending:'saved',projectId:openLiveProjectId||null};
+    if(choice==='discard') return {decision:'quit',ending:dirty?'discarded':'unchanged',projectId:openLiveProjectId||null};
+    return {decision:'cancel'};
+  }finally{ releaseCompositionOperation(operation); }
+}
+if(window.OpenLiveDesktop&&typeof OpenLiveDesktop.onQuitRequest==='function') OpenLiveDesktop.onQuitRequest(confirmShowQuit);
+
+/* Next start (desktop): reopen the last session. After a run that did not close normally, reopen its autosaved
+   Show; after a normal close, reopen the Show file that was open. New Show and Home stay one click away. */
+function showSessionNotice(text){
+  const old=document.getElementById('showaveSessionNotice'); if(old) old.remove();
+  if(!document.getElementById('showaveSessionNoticeStyle')){
+    const style=document.createElement('style'); style.id='showaveSessionNoticeStyle';
+    style.textContent='#showaveSessionNotice{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);z-index:9000;'+
+      'display:flex;align-items:center;gap:8px;max-width:min(720px,calc(100vw - 32px));padding:7px 8px 7px 12px;'+
+      'border:1px solid rgba(255,255,255,.14);border-radius:6px;background:rgba(24,27,33,.96);color:#e8ebf1;'+
+      'font:12px/1.35 Inter,"Segoe UI",system-ui,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.45)}'+
+      '#showaveSessionNotice span{flex:1;min-width:0}#showaveSessionNotice button{flex:none}';
+    document.head.append(style);
+  }
+  const bar=document.createElement('div'); bar.id='showaveSessionNotice'; bar.setAttribute('role','status');
+  const label=document.createElement('span'); label.textContent=text;
+  const button=(name,action)=>{
+    const element=document.createElement('button'); element.type='button'; element.className='btn'; element.textContent=name;
+    element.addEventListener('click',()=>{ bar.remove(); if(action) action(); }); return element;
+  };
+  bar.append(label,button('New Show',()=>newOpenLiveComposition()),
+    button('Home',()=>{ if(window.OpenLiveStartSplash) OpenLiveStartSplash.showSplash(); }),button('Dismiss'));
+  document.body.append(bar);
+  setTimeout(()=>bar.remove(),15000);
+}
+if(!startupProjectId&&window.OpenLiveDesktop&&typeof OpenLiveDesktop.lastSession==='function'&&window.OpenLiveProjects){
+  window.__showaveSkipStartupSplash=true;
+  const showHome=()=>{
+    window.__showaveSkipStartupSplash=false;
+    if(window.OpenLiveStartSplash) OpenLiveStartSplash.showSplash(); else window.__showaveSplashRequested=true;
+  };
+  OpenLiveDesktop.lastSession().then(async last=>{
+    const projects=window.OpenLiveProjects;
+    let record=null, text='', recovered=false;
+    if(last&&last.state==='running'){
+      const snapshot=await projects.getRecovery();
+      if(snapshot&&typeof snapshot.text==='string'){
+        record={name:'Recovered Show.openlive.json',text:snapshot.text,recoveryId:snapshot.recoveryId};
+        text='SHOWAVE did not close normally last time. Your autosaved Show has been reopened.'; recovered=true;
+      }
+    }else if(last&&last.state==='closed'&&last.projectId){
+      record=await projects.openRecent(last.projectId);
+      if(record) text='Reopened '+(String(record.name||'').replace(/\.openlive\.json$/i,'')||'your Show')+' from your last session.';
+    }
+    if(!record){ showHome(); return; }
+    if(!await openShowProjectRecord(record,true)){ showHome(); return; }
+    /* A recovered Show is not saved anywhere yet: keep it unsaved (Quit asks) and let autosave write it again. */
+    if(recovered){ showProjectBaselineText=null; lastRecoveryText=null; }
+    showSessionNotice(text);
+  }).catch(error=>{ msg('The last session could not be reopened: '+(error&&error.message||error)); showHome(); });
 }
 
 /* Recovery stores only the authored Show and Timeline document. It excludes

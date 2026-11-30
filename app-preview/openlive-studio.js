@@ -212,21 +212,24 @@ window.OpenLiveStudio = (() => {
 
   // Persist source descriptions, never browser handles. A restored capture is
   // a disconnected reusable source until the operator prepares it again.
-  const sourceKinds = Object.freeze({camera:'camera',screen:'screen',window:'screen',live:'showave',image:'image',media:'video',
-    color:'color',text:'text',present:'presentation',slideshow:'slideshow',browser:'browser',ndi:'ndi','audio-input':'audio','audio-output':'audio',
-    'lower-third':'text',ticker:'text',countdown:'text',qr:'text','product-card':'text',generator:'generator',sports:'text',audience:'text'});
-  const sourceConfigKeys = Object.freeze({camera:['device','resolution','fps','audio'],screen:['audio','fps'],window:['audio','fps'],live:['input'],
-    image:['fileName'],media:['fileName','loop','trimIn','trimOut','rate','replay','direction','mode','loopTransition','loopTransitionMs'],color:['color'],text:['text','color','size','fontFamily'],slideshow:['fileNames','seconds','loop'],
-    present:['mode','fileName','audio'],browser:['url','width','height'],ndi:['device','audioDevice','resolution','fps'],
-    'audio-input':['device','echoCancellation','noiseSuppression','autoGainControl'],'audio-output':[],
-    'lower-third':['templateId','line1','line2','color','background','accent','size','overflow','overflowSpeed'],ticker:['templateId','text','color','background','size','speed','overflow','overflowSpeed'],
+  const sourceKinds = Object.freeze({camera:'camera',screen:'screen',window:'screen',game:'screen',scene:'scene',live:'showave',image:'image',media:'video','video-slideshow':'video',
+    color:'color',text:'text',present:'presentation',slideshow:'slideshow',browser:'browser',html:'html',ndi:'ndi','application-audio':'audio','audio-input':'audio','audio-output':'audio',
+    'lower-third':'text',ticker:'text',countdown:'text',qr:'text','product-card':'text',generator:'generator',sports:'text',audience:'text',signing:'text','event-slide':'text'});
+  const sourceConfigKeys = Object.freeze({camera:['device','resolution','fps','audio'],screen:['audio','fps'],window:['audio','fps'],game:['audio','fps'],scene:['sceneId'],live:['input'],
+    image:['fileName'],media:['fileName','loop','trimIn','trimOut','rate','replay','direction','mode','loopTransition','loopTransitionMs'],color:['color'],text:['text','color','size','fontFamily'],slideshow:['fileNames','seconds','loop'],'video-slideshow':['fileNames','loop'],
+    present:['mode','fileName','audio'],browser:['url','width','height'],html:['fileName','width','height'],ndi:['device','audioDevice','resolution','fps'],
+    'application-audio':['suppressLocalAudioPlayback'],'audio-input':['device','echoCancellation','noiseSuppression','autoGainControl'],'audio-output':[],
+    'lower-third':['templateId','line1','line2','color','background','accent','size','overflow','overflowSpeed','ink','font','picture'],ticker:['templateId','text','color','background','size','speed','overflow','overflowSpeed'],
     countdown:['duration','color','background','size'],qr:['templateId','url','label','foreground','background','overflow','overflowSpeed'],
-    'product-card':['title','price','description','url','foreground','background','accent']});
+    'product-card':['title','price','description','url','foreground','background','accent'],
+    'event-slide':['look','shape','title','light','line','stop','ink','accent','paper','font','picture','logo','logoPlace','logoPlate','partner1','partner2','partner3']});
   function savedSourceConfig(type,raw={}) {
     if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Invalid saved source properties.');
+    if(type==='video-slideshow')return window.OpenLiveVideoSlideshow.normalize(raw);
     if(type==='generator')return effectsModule().normalizeGenerator(raw);
     if(type==='sports')return window.OpenLiveSportsSources.normalize(raw);
     if(type==='audience')return window.OpenLiveAudience.normalize(raw);
+    if(type==='signing'){if(!window.OpenLiveSigningSource?.normalize)throw Error('The Signing source renderer is unavailable.');return window.OpenLiveSigningSource.normalize(raw);}
     const allowed=sourceConfigKeys[type];if(!allowed)throw Error('Unknown saved source type.');
     const config={};
     for(const key of allowed){const value=raw[key];if(value===undefined)continue;
@@ -241,10 +244,10 @@ window.OpenLiveStudio = (() => {
         const ms=Number(value);if(!['number','string'].includes(typeof value)||String(value).trim()===''||!Number.isFinite(ms)||ms<0||ms>2000)throw Error('Loop transition must be between 0 and 2000 ms.');config[key]=ms;continue;
       }
       if(key==='fileNames'){
-        if(!Array.isArray(value)||value.length>32||value.some(name=>typeof name!=='string'||name.length>1024||/[\u0000-\u001f]/.test(name)))throw Error('Invalid saved slide show.');
+        if(!Array.isArray(value)||value.length>(type==='video-slideshow'?100:32)||value.some(name=>typeof name!=='string'||name.length>1024||/[\u0000-\u001f]/.test(name)))throw Error('Invalid saved slide show.');
         config[key]=value.slice();continue;
       }
-      if(['audio','loop','replay','echoCancellation','noiseSuppression','autoGainControl'].includes(key)){
+      if(['audio','loop','replay','echoCancellation','noiseSuppression','autoGainControl','suppressLocalAudioPlayback','stop'].includes(key)){
         if(typeof value!=='boolean')throw Error('Invalid saved source option.');config[key]=value;continue;
       }
       if(['size','seconds','width','height','fps','duration','speed','overflowSpeed'].includes(key)){
@@ -260,7 +263,7 @@ window.OpenLiveStudio = (() => {
     if(typeof source.id!=='string'||!/^src[1-9]\d{0,8}$/.test(source.id)||typeof source.label!=='string'||
        !source.label.trim()||source.label.length>120||/[\u0000-\u001f]/.test(source.label))throw Error('Invalid saved source.');
     return {id:source.id,sourceType:source.sourceType,kind:sourceKinds[source.sourceType],label:source.label,
-      audioOnly:source.audioOnly===true||['audio-input','audio-output'].includes(source.sourceType),config:savedSourceConfig(source.sourceType,source.config||{})};
+      audioOnly:source.audioOnly===true||['application-audio','audio-input','audio-output'].includes(source.sourceType),config:savedSourceConfig(source.sourceType,source.config||{})};
   }
   function restoreSourceDefinitions(definitions) {
     for(const raw of Array.isArray(definitions)?definitions:[]){
@@ -279,7 +282,7 @@ window.OpenLiveStudio = (() => {
       catch(error){source.reconnectReason=error.message;}
     }
     if(typeof provider?.restoreGenerated!=='function')return restored;
-    for(const source of sources.values())if(source.disconnected&&(['color','text'].includes(source.sourceType)||window.OpenLiveCreativeSources?.isCreative(source.sourceType))){
+    for(const source of sources.values())if(source.disconnected&&(['color','text','scene'].includes(source.sourceType)||window.OpenLiveCreativeSources?.isCreative(source.sourceType))){
       try{
         if(['color','text'].includes(source.sourceType)&&(typeof source.config.color!=='string'||source.sourceType==='text'&&
            (typeof source.config.text!=='string'||!Number.isFinite(source.config.size)))
@@ -325,6 +328,7 @@ window.OpenLiveStudio = (() => {
       };
     }
     attachMediaTransition(s);
+    attachPlaylistPersistence(s);
     return s;
   }
   /* Capture the file element's real tracks, not a second independent player.
@@ -436,6 +440,8 @@ window.OpenLiveStudio = (() => {
     if(sourceCleared(s))return {ok:false,state:'cleared',why:'Playback finished and ejected this source. Play it again to restore its picture and audio.'};
     if(s?.disconnected)return {ok:false,state:'disconnected',why:s.reconnectReason||
       'Reconnect “'+s.label+'” using Properties. Saved settings are kept; local files and captures need to be prepared again.'};
+    if(s?.sourceType==='video-slideshow'&&s.transport?.details?.().loading&&loopHeldPicture(s))
+      return {ok:true,state:'held',warning:'Preparing the next video; retaining the outgoing picture.'};
     if(typeof s?.runtimeStatus==='function'){
       try { const health=s.runtimeStatus();if(!health.ok)return health; }
       catch(error){return {ok:false,state:'failed',why:error.message||'The source provider failed.'};}
@@ -447,7 +453,7 @@ window.OpenLiveStudio = (() => {
     }
     if (!s || !s.el) return { ok:false, state:'missing', why:'The source has no drawable element.' };
     const el = s.el, size = sizeOf(s);
-    const heldMedia=s.sourceType==='media'&&el.ended===true;
+    const heldMedia=['media','video-slideshow'].includes(s.sourceType)&&el.ended===true;
     const tracks = s.stream && typeof s.stream.getVideoTracks === 'function'
       ? s.stream.getVideoTracks() : [];
     if (!heldMedia&&((tracks.length && !tracks.some(track => track.readyState === 'live')) ||
@@ -553,11 +559,13 @@ window.OpenLiveStudio = (() => {
     if(!doc.scenes.some(scene=>scene.id===doc.activeId))doc.activeId=starter.id;
   }
 
+  let hadSessionDocument=false;
   function load() {
     try {
       if (!STORE) throw new Error('The Studio draft context is invalid.');
       const j = JSON.parse(localStorage.getItem(STORE) || 'null');
       if (j && Array.isArray(j.scenes) && j.scenes.length) {
+        hadSessionDocument=true;
         doc = j;
         doc.version = 2;
         restoreDefaultScene();
@@ -598,8 +606,172 @@ window.OpenLiveStudio = (() => {
       localStorage.setItem(STORE, JSON.stringify({...doc,sourceDefinitions},
         (key, value) => key && key[0] === '_' ? undefined : value));
       doc.sourceDefinitions=sourceDefinitions;
+      if(playlistRecoveryComplete)persistPlaylists().catch(()=>{});
       return true;
     } catch (e) { return false; }
+  }
+
+
+  // Explicitly saved playlists are the narrow persistence exception to the
+  // session-only Studio. Store only video definitions and their placements;
+  // device handles, provider/account data and Programme state stay transient.
+  let playlistRecoveryComplete=false,playlistRecoveryPromise=null,playlistSaveError='';
+  let playlistWriteQueue=Promise.resolve();
+  const playlistPendingConfigs=new Map();
+  function playlistRecoveryDocument(override){
+    const definitions=[...sources.values()].filter(s=>s.sourceType==='video-slideshow'&&(!s._playlistGroupPending||override?.groupSource===s.id)).map(source=>{
+      const config=override?.id===source.id?override.config:playlistPendingConfigs.get(source.id)||source.config;
+      return sourceDefinition({...source,config});
+    }).filter(s=>s.config.items.every(item=>item.assetId));
+    const ids=new Set(definitions.map(s=>s.id));
+    const retained=doc.scenes.map(scene=>override?.sceneId===scene.id?override.scene:scene).filter(scene=>scene.slots?.some(slot=>ids.has(slot.sourceId))).map(scene=>{
+      const next=blankScene(String(scene.name||'Playlist').slice(0,200),LAYOUTS[scene.layout]?scene.layout:'solo');
+      next.id=scene.id;if(scene.sourceWorkflow==='obs')next.sourceWorkflow='obs';
+      next.slots=scene.slots.map(slot=>{
+        if(!ids.has(slot.sourceId))return {sourceId:null,mute:false,hidden:false,gain:1};
+        const value={sourceId:slot.sourceId,mute:slot.mute===true,hidden:slot.hidden===true,gain:clamp(slot.gain,0,2,1)};
+        if(slot.transform)value.transform=freeTransform(slot.transform);
+        if(typeof slot.label==='string')value.label=slot.label.slice(0,120);
+        if(slot.locked===true)value.locked=true;
+        return value;
+      });
+      if(Array.isArray(scene.freeOrder))next.freeOrder=scene.freeOrder.filter(key=>/^source:\d+$/.test(key)&&ids.has(next.slots[Number(key.slice(7))]?.sourceId));
+      return next;
+    });
+    const draft=draftContext?.id&&window.OpenLiveStudioDrafts?.createStore?.(localStorage).get(draftContext.id);
+    const playlistDraft=draft?{id:draft.id,title:draft.title,mode:draft.mode,createdAt:draft.createdAt}:undefined;
+    return {version:2,sourceDefinitions:definitions,scenes:retained,...(playlistDraft?{playlistDraft}:{}),
+      activeId:retained.some(s=>s.id===doc.activeId)?doc.activeId:retained[0]?.id||null,
+      defaultSceneId:retained.some(s=>s.id===doc.defaultSceneId)?doc.defaultSceneId:retained[0]?.id||null,title:''};
+  }
+  function persistPlaylists(override){
+    if(!STORE)return Promise.reject(Error('Open a valid Studio before saving this playlist.'));
+    const operation=playlistWriteQueue.catch(()=>{}).then(async()=>{
+      const storage=window.OpenLiveVideoPlaylistStore;
+      if(!storage?.saveDocument)throw Error('Local playlist storage is unavailable.');
+      override?.check?.();
+      await storage.saveDocument(STORE,playlistRecoveryDocument(override),{signal:override?.signal});
+      if(override?.id)playlistPendingConfigs.set(override.id,override.config);
+      playlistSaveError='';return true;
+    });
+    playlistWriteQueue=operation;
+    operation.catch(error=>{playlistSaveError=error.message||'The playlist could not be saved.';
+      window.dispatchEvent(new CustomEvent('showave:playlist-storage',{detail:{error:playlistSaveError}}));});
+    return operation;
+  }
+  function attachPlaylistPersistence(source){
+    if(source?.sourceType!=='video-slideshow'||source._playlistPersistenceAttached)return;
+    source._playlistPersistenceAttached=true;
+    const persist=async config=>{
+      if(sources.get(source.id)!==source)throw Error('This playlist is no longer in the Studio.');
+      try{await persistPlaylists({id:source.id,config});if(sources.get(source.id)!==source)throw Error('This playlist was removed while saving.');}
+      catch(error){playlistPendingConfigs.delete(source.id);throw error;}
+    };
+    (source.setPersistence||source.transport?.setPersistence)?.(persist);
+    const unsubscribe=source.transport?.subscribe?.(event=>{
+      if(event.type==='playlist'){
+        playlistPendingConfigs.delete(source.id);save();syncMix();
+      }
+    });
+    const dispose=source.dispose;
+    source.dispose=()=>{playlistPendingConfigs.delete(source.id);unsubscribe?.();dispose?.();};
+  }
+  function restorePlaylists(){
+    if(playlistRecoveryPromise)return playlistRecoveryPromise;
+    playlistRecoveryPromise=(async()=>{
+      if(!STORE){playlistRecoveryComplete=true;return 0;}
+      const storage=window.OpenLiveVideoPlaylistStore;
+      if(!storage?.readDocument){playlistRecoveryComplete=true;return 0;}
+      const saved=await storage.readDocument(STORE);
+      if(!hadSessionDocument&&saved&&Array.isArray(saved.scenes)&&saved.scenes.length){
+        // Reuse the regular document validator; never import saved Programme.
+        const recovery={...saved,programmeSnapshot:undefined,sourceDefinitions:(saved.sourceDefinitions||[]).filter(source=>source.sourceType==='video-slideshow')};
+        localStorage.setItem(STORE,JSON.stringify(recovery));load();
+      }
+      let restored=0;const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);
+      for(const source of sources.values()){
+        if(source.sourceType!=='video-slideshow'||!source.disconnected||!Array.isArray(source.config?.items)||source.config.items.some(item=>!item.assetId))continue;
+        try{
+          const runtime=await window.OpenLiveVideoSlideshow.acquire(source.config,controller.signal,{autoPlay:false,loadTimeoutMs:8000});
+          if(sources.get(source.id)!==source){runtime.dispose();continue;}
+          Object.assign(source,runtime,{id:source.id,label:source.label,disconnected:false});
+          attachMediaTransition(source);attachPlaylistPersistence(source);
+          const refresh=()=>syncMix();
+          source.stream?.addEventListener?.('addtrack',refresh);source.stream?.addEventListener?.('removetrack',refresh);
+          source._detachAudioEvents=()=>{source.stream?.removeEventListener?.('addtrack',refresh);source.stream?.removeEventListener?.('removetrack',refresh);};
+          restored++;
+        }catch(error){source.reconnectReason='The saved playlist could not be opened: '+error.message;}
+      }
+      clearTimeout(timeout);playlistRecoveryComplete=true;return restored;
+    })().catch(error=>{playlistRecoveryPromise=null;throw error;});
+    return playlistRecoveryPromise;
+  }
+
+
+  function canGroupSceneVideos(sceneId,indices){
+    const scene=doc.scenes.find(item=>item.id===sceneId);
+    const fail=why=>({ok:false,why});
+    if(!scene||scene.layoutPending)return fail('Choose a ready Preview scene.');
+    if(!Array.isArray(indices)||indices.length<2||new Set(indices).size!==indices.length)return fail('Select at least two different videos.');
+    if(indices.length>100)return fail('A playlist supports up to 100 videos.');
+    for(const index of indices){
+      const slot=scene.slots[index],source=sources.get(slot?.sourceId),file=source?._sourceConfig?.file||source?._sourceFile;
+      if(!Number.isInteger(index)||!slot)return fail('A selected video is no longer in this scene.');
+      if(slot.locked||sceneContents(scene).some(row=>row.index===index&&row.locked))return fail('Unlock the selected videos before grouping them.');
+      if(source?.sourceType!=='media'||source.audioOnly||source.el?.srcObject||source.disconnected||!(file instanceof Blob)||!window.OpenLiveVideoSlideshow?.isVideo(file))
+        return fail('Select individual local videos. Reconnect missing videos first; audio, captures and existing playlists stay separate.');
+      if(source.config?.direction==='reverse'||source.config?.mode==='pingpong')return fail('Set selected videos to forward playback before grouping them.');
+    }
+    return {ok:true,why:''};
+  }
+  async function groupSceneVideos(sceneId,indices,{isCurrent=()=>true,onProgress,signal}={}){
+    const eligibility=canGroupSceneVideos(sceneId,indices);if(!eligibility.ok)throw Error(eligibility.why);
+    const scene=doc.scenes.find(item=>item.id===sceneId),fingerprint=svgPartFingerprint(scene),selection=indices.slice();
+    const originals=selection.map(index=>{const slot=scene.slots[index],source=sources.get(slot.sourceId);return {index,slot,source,config:svgPartFingerprint(source.config||{})};});
+    const check=()=>{
+      if(signal?.aborted)throw Object.assign(Error('Video grouping cancelled. The original videos are unchanged.'),{name:'AbortError'});
+      if(!isCurrent()||doc.scenes.find(item=>item.id===sceneId)!==scene||svgPartFingerprint(scene)!==fingerprint||
+        originals.some(item=>sources.get(item.slot.sourceId)!==item.source||svgPartFingerprint(item.source.config||{})!==item.config))
+        throw Error('The scene or selected videos changed. Group them again in the current Preview.');
+    };
+    check();const items=originals.map(({slot,source})=>{
+      const config=source.config||{},file=source._sourceConfig?.file||source._sourceFile;
+      return {file,fileName:file.name,trimIn:config.trimIn||0,trimOut:config.trimOut??null,rate:config.rate||1,
+        volume:clamp(slot.gain,0,2,1),muted:slot.mute===true||config.replay===true,
+        transition:config.loopTransition==='dissolve'?'fade':'cut',transitionMs:config.loopTransitionMs??500};
+    });
+    let runtime=null,registered=null,committed=false,persisted=false;
+    try{
+      const acquire=window.OpenLiveSourceAcquisition?.create({document});if(!acquire)throw Error('Video preparation is unavailable.');
+      runtime=await acquire('video-slideshow',{items,loop:true,_onProgress:onProgress},signal);check();runtime.transport.pause();
+      const label=window.OpenLiveSourcePicker?.uniqueName?.({sources},'Video playlist')||'Video playlist';
+      registered=addMediaSource({...runtime,label});registered._playlistGroupPending=true;runtime=null;
+      const first=selection[0],selected=new Set(selection),mapping=new Map(),next={...scene,slots:[]};
+      scene.slots.forEach((slot,index)=>{
+        const bound=scene.svgParts?.some(part=>part.sourceSlot===index);
+        if(selected.has(index)&&index!==first&&scene.layout==='free'&&!bound)return;
+        mapping.set(index,next.slots.length);
+        if(index===first)next.slots.push({...slot,sourceId:registered.id,label,gain:1,mute:false});
+        else if(selected.has(index)){const empty={...slot,sourceId:null};delete empty.label;delete empty.effects;next.slots.push(empty);}
+        else next.slots.push(slot);
+      });
+      const index=mapping.get(first);
+      if(scene.layout==='free')next.freeOrder=freeLayers(scene).map(row=>row.key).flatMap(key=>{
+        if(!key.startsWith('source:'))return [key];const mapped=mapping.get(Number(key.slice(7)));return mapped===undefined?[]:['source:'+mapped];
+      });
+      if(scene.svgParts)next.svgParts=scene.svgParts.map(part=>Number.isInteger(part.sourceSlot)?{...part,sourceSlot:mapping.get(part.sourceSlot)}:part);
+      check();onProgress?.({phase:'saving',percent:99,message:'Saving the grouped playlist…'});
+      await persistPlaylists({sceneId,scene:next,groupSource:registered.id,signal,check});persisted=true;check();
+      commitSceneContent({scene,fingerprint,isCurrent:()=>{try{check();return true;}catch(_){return false;}}},next,'Group videos into playlist');
+      registered._playlistGroupPending=false;committed=true;syncMix();
+      // Original sources are retained for Undo, other scenes and held Programme.
+      registered.transport.play().catch(error=>{registered.reconnectReason=error.message;});
+      return {source:registered,index};
+    }catch(error){
+      if(!committed){if(registered)discardUnplacedSource(registered.id);else runtime?.dispose?.();
+        if(persisted)try{await persistPlaylists();}catch(_){/* The visible originals remain available; retain the storage error for retry. */}}
+      throw error;
+    }
   }
 
   const scenes = () => doc.scenes;
@@ -609,7 +781,7 @@ window.OpenLiveStudio = (() => {
 
   // Media has private clocks on each bus; capture devices remain shared live feeds.
   let programmeMediaSequence=0;
-  const isFileMedia=source=>!!source&&(source.sourceType==='media'||source._mediaAudio===true)&&!source.el?.srcObject;
+  const isFileMedia=source=>!!source&&(['media','video-slideshow'].includes(source.sourceType)||source._mediaAudio===true)&&!source.el?.srcObject;
   const mediaTransitions=new WeakMap(),MAX_LOOP_FRAME_EDGE=1920,MAX_LOOP_FRAME_PIXELS=1920*1080,MAX_LOOP_DECODE_MS=2000;
   function sourceCleared(source){try{return source?.transport?.details?.().cleared===true;}catch(_){return false;}}
   function mediaPlaying(source){try{const state=source?.transport?.details?.();return state?.playing===true&&!state.cleared;}catch(_){return false;}}
@@ -670,7 +842,7 @@ window.OpenLiveStudio = (() => {
           // that synchronous mutation, and do not resurrect it on late decode.
           Promise.resolve().then(()=>{if(!record.disposed&&!reversePlaying(source))resetDecodedPicture(record);});
         }
-        if(event?.type==='clear')syncMix();return;
+        if(['clear','gain','playlist'].includes(event?.type))syncMix();return;
       }
       const size=sizeOf(source),details=source.transport.details?.()||{},
         range=Number(details.out)-Number(details.in),rate=Number(details.rate)||1,
@@ -731,6 +903,17 @@ window.OpenLiveStudio = (() => {
   // changing the document, or borrowing Programme's independently owned clocks.
   const preparedSceneSources=new WeakMap();
   function sceneSource(scene,id){const prepared=scene&&preparedSceneSources.get(scene);return prepared?.has(id)?prepared.get(id):scene?._programmeSources?.has(id)?scene._programmeSources.get(id):sources.get(id);}
+  function sceneSourceStatus(scene,id){
+    const source=sceneSource(scene,id);
+    if(!source&&scene?._programmeSources?.has(id)){
+      const original=sources.get(id),status=sourceStatus(original);
+      // Reopening retains the composition, but does not start a second media
+      // clock. Distinguish this deliberate pause from a missing source file.
+      if(original&&status.ok)return {ok:false,state:'not-prepared',why:'Programme media is waiting to be prepared. Select the scene in Preview, then use Cut/Fade to restore its picture and sound.'};
+      return status;
+    }
+    return sourceStatus(source);
+  }
   function programmeMedia(id){return active()?._programmeSources?.get(id)||null;}
   function releaseSceneMedia(scene){
     if(!scene?._programmeSources)return;
@@ -747,14 +930,20 @@ window.OpenLiveStudio = (() => {
     if(transition?.manual)finishProgrammeTransition();
     return transitionState();
   }
+  const playbackConfigFingerprint=source=>{const config={...(source.config||{})};
+    if(source.sourceType==='video-slideshow')delete config.currentItemId;return svgPartFingerprint(config);};
   async function prepareProgrammeMedia(scene,request){
+    const required=new Set(sceneContents(scene).filter(row=>row.included&&!row.boundHidden).map(row=>row.sourceId).filter(Boolean));
     const map=new Map();scene._programmeSources=map;
     for(const id of new Set((scene.slots||[]).map(slot=>slot.sourceId).filter(Boolean))){
-      const source=sources.get(id);if(!needsProgrammeFork(source))continue;
+      const source=sources.get(id);
+      if(required.has(id)&&(!source||source.disconnected||!source.el&&!source.audioOnly))
+        throw Error((sourceStatus(source).why||'Prepare the selected source again.')+' Programme is unchanged.');
+      if(!needsProgrammeFork(source))continue;
       map.set(id,null);if(!source.el||source.disconnected)continue;
-      const fork=source.sourceType==='present'?window.OpenLivePresentationSource?.fork:isCreativeSource(source)?window.OpenLiveCreativeSources?.fork:window.OpenLiveSourceAcquisition?.forkMedia;
+      const fork=source.sourceType==='video-slideshow'?window.OpenLiveVideoSlideshow?.fork:source.sourceType==='present'?window.OpenLivePresentationSource?.fork:isCreativeSource(source)?window.OpenLiveCreativeSources?.fork:window.OpenLiveSourceAcquisition?.forkMedia;
       if(typeof fork!=='function')throw Error('The independent source renderer is unavailable. Programme is unchanged.');
-      const fingerprint=svgPartFingerprint(source.config||{}),url=source.el.currentSrc||source.el.src,
+      const fingerprint=playbackConfigFingerprint(source),url=source.el.currentSrc||source.el.src,
         controlRevision=sourceControlRevision(source);
       const runtime=await request.wait(fork(source,{signal:request.signal}),late=>late?.dispose?.());map.set(id,runtime);request.check();
       Object.assign(runtime,{id,label:source.label,mirror:source.mirror,_programmeGeneration:++programmeMediaSequence});map.set(id,runtime);
@@ -768,8 +957,8 @@ window.OpenLiveStudio = (() => {
   }
   function programmeMediaCurrent(scene){
     for(const [id,runtime] of scene._programmeSources||[]){if(!runtime)continue;const source=sources.get(id);
-      if(source!==runtime._previewOwner||svgPartFingerprint(source.config||{})!==runtime._previewConfigFingerprint||
-        (source.el.currentSrc||source.el.src)!==runtime._previewUrl||
+      if(source!==runtime._previewOwner||playbackConfigFingerprint(source)!==runtime._previewConfigFingerprint||
+        (source.sourceType!=='video-slideshow'&&(source.el.currentSrc||source.el.src)!==runtime._previewUrl)||
         sourceControlRevision(source)!==runtime._previewControlRevision)return false;}
     return true;
   }
@@ -877,6 +1066,65 @@ window.OpenLiveStudio = (() => {
     } finally { if(!published){request.abort();releaseSceneMedia(next);}request.finish(); }
   }
   function takePreviewScene(sceneId,options={}){return preparePreviewTake(sceneId,options,false);}
+  function isPreviewWorkflow(){return previewWorkflow;}
+  let initialProgrammePreparation = null;
+  function initialProgrammeAvailability(aspects = ['16x9'], sceneId) {
+    const rasters = [...new Set((aspects.length ? aspects : ['16x9']).map(aspect => aspect === '9x16' ? '9x16' : '16x9'))];
+    const current = active(), checks = rasters.map(aspect => visualStatus(current, aspect));
+    if (checks.every(check => check.ok)) return checks[0];
+    // A ready existing picture belongs to the operator. A portrait failure
+    // must never replace an otherwise ready landscape Programme (or vice versa).
+    if (!previewWorkflow || hasVisual(current, '16x9') || hasVisual(current, '9x16'))
+      return checks.find(check => !check.ok);
+    if (transition || takingPreview && !initialProgrammePreparation)
+      return {ok:false, why:'Wait for the current Preview transition to finish before starting.'};
+    const source=doc.scenes.find(scene=>scene.id===(sceneId || initialProgrammePreparation?.sceneId))||
+      doc.scenes.find(scene=>scene.id===widgetPreviewSceneId)||
+      doc.scenes.find(scene=>hasVisual(scene,'16x9')||hasVisual(scene,'9x16'))||doc.scenes[0];
+    if (!source) return checks.find(check => !check.ok);
+    if (source.layoutPending) return {ok:false, why:'Choose the Preview scene layout before starting.'};
+    const previewChecks = rasters.map(aspect => visualStatus(source, aspect));
+    const blocked = previewChecks.find(check => !check.ok);
+    if (blocked) return blocked;
+    return {ok:true, via:'preview', pendingTake:true, sceneId:source.id, name:source.name,
+      why:'The selected Preview will be prepared for Programme before output starts.'};
+  }
+  async function prepareInitialProgramme(aspects = ['16x9'], options = {}) {
+    const current = () => !options.signal?.aborted && (!options.isCurrent || options.isCurrent());
+    if (!current()) throw new Error('Programme preparation cancelled before output started.');
+    if (initialProgrammePreparation) {
+      await initialProgrammePreparation.promise;
+      if (!current()) throw new Error('Programme preparation cancelled before output started.');
+      const remaining = aspects.map(aspect => visualStatus(active(), aspect)).find(check => !check.ok);
+      if (remaining) throw new Error(remaining.why);
+      return false;
+    }
+    const readiness = initialProgrammeAvailability(aspects, options.sceneId);
+    if (!readiness.ok) throw new Error(readiness.why);
+    if (!readiness.pendingTake) return false;
+    const preparation = {sceneId:readiness.sceneId, promise:null};
+    // Reuse the normal Take's media ownership, font/artwork preparation,
+    // bounded deadline, snapshot validation and rollback. A ready Preview
+    // alone is not yet a usable Programme capture.
+    preparation.promise = takePreviewScene(readiness.sceneId, {...options, duration:0,
+      isCurrent:() => current() && !hasVisual(active(),'16x9') && !hasVisual(active(),'9x16')
+    }).then(() => {
+      const blocked = aspects.map(aspect => visualStatus(active(),aspect)).find(check => !check.ok);
+      if (blocked) throw new Error(blocked.why);
+      return true;
+    }).finally(() => { if (initialProgrammePreparation === preparation) initialProgrammePreparation = null; });
+    initialProgrammePreparation = preparation;
+    return preparation.promise;
+  }
+  function cancelInitialProgramme() {
+    if (!initialProgrammePreparation) return false;
+    cancelTransition(); return true;
+  }
+  function cutPreview(sceneId) {
+    // Existing source-admission callers do not await this optional handoff.
+    // Go Live joins the same owned preparation and reports a real failure.
+    return prepareInitialProgramme(['16x9'], {sceneId}).catch(() => false);
+  }
   function beginManualTransition(sceneId,options={}){return preparePreviewTake(sceneId,options,true);}
   function setManualTransition(value){
     const progress=Number(value);
@@ -1097,7 +1345,7 @@ window.OpenLiveStudio = (() => {
     if (!validFullTemplate(record) || !LAYOUTS[templateId] || !module || typeof module.status !== 'function')
       throw new Error('Choose an available full SHOWAVE template.');
     if((scene.fullTemplateId!==templateId||scene.layout!==templateId)&&scene.slots.some(slot=>
-      ['lower-third','ticker','countdown','qr','product-card','sports','audience'].includes(sources.get(slot.sourceId)?.sourceType)))
+      ['lower-third','ticker','countdown','qr','product-card','sports','audience','signing','event-slide'].includes(sources.get(slot.sourceId)?.sourceType)))
       throw new Error('This scene has creative source layers. Applying a full template would replace or rebind them. Use native artwork pieces or apply the template in a separate scene.');
     const canonicalStyle = fullTemplateStyle(templateId,style), key = fullTemplateKey(templateId,canonicalStyle);
     if ((module.status(templateId,canonicalStyle) || {}).state !== 'ready')
@@ -2850,7 +3098,7 @@ window.OpenLiveStudio = (() => {
     const templateReady = !!fullTemplate||!!(parts&&parts.visible);
     const usedParts=new Set((scene.svgParts||[]).map(part=>part.sourceSlot));
     const sourceStates = (scene.svgPartsMode==='parts-only'?[]:(scene.slots || []).slice(0, sceneRects(scene, raster).length))
-      .filter((slot,index) => !usedParts.has(index)&&slot && !slot.hidden && !slot.arrangementUnplaced && slot.sourceId && !sceneSource(scene,slot.sourceId)?.audioOnly).map(slot => sourceStatus(sceneSource(scene,slot.sourceId)));
+      .filter((slot,index) => !usedParts.has(index)&&slot && !slot.hidden && !slot.arrangementUnplaced && slot.sourceId && !sceneSource(scene,slot.sourceId)?.audioOnly).map(slot => sceneSourceStatus(scene,slot.sourceId));
     const local = sourceStates.some(status => status.ok), overlay = hasOverlay(scene);
     const extras = sceneExtrasEnabled(scene), graphics = window.OpenLiveGraphics;
     const assets = extras && graphics && typeof graphics.activeRenderInfo === 'function'
@@ -2895,14 +3143,18 @@ window.OpenLiveStudio = (() => {
   const transitionCanvases = new Map();
   let transition = null;
   let widgetPreviewSceneId = null;
+  // Each independent monitor retains only its own visible scenes.
+  const sceneMonitorOwners = new Map();
   let sceneMonitorIds = new Set();
   let raf = 0, running = false, drawn = 0, lastAt = 0, fps = 0;
 
   function setWidgetPreviewScene(id) {
     widgetPreviewSceneId = doc.scenes.some(scene => scene.id === id) ? id : null;
   }
-  function setSceneMonitorScenes(ids) {
-    sceneMonitorIds = new Set((ids || []).filter(id => doc.scenes.some(scene => scene.id === id)));
+  function setSceneMonitorScenes(ids, owner = 'scene-rail') {
+    const valid = (ids || []).filter(id => doc.scenes.some(scene => scene.id === id));
+    if (valid.length) sceneMonitorOwners.set(owner, valid); else sceneMonitorOwners.delete(owner);
+    sceneMonitorIds = new Set([...sceneMonitorOwners.values()].flat());
   }
   function reconcileWidgets() {
     const widgets = window.OpenLiveWidgets;
@@ -3663,7 +3915,7 @@ window.OpenLiveStudio = (() => {
     try {
       if (!previewMonitorGain) {
         const gain = ctx.createGain(); gain.gain.value = 0;
-        try { gain.connect(outputRoute?.speaker || ctx.destination); }
+        try { gain.connect(consoleDuck(ctx)); } /* showave-audio-console-2026-11-30: held while a channel is listened to */
         catch (error) { try { gain.disconnect(); } catch (_) {} throw error; }
         previewMonitorGain = gain;
       }
@@ -3717,13 +3969,14 @@ window.OpenLiveStudio = (() => {
     try {
       if (!monitorGain) {
         const gain = actx.createGain(); gain.gain.value = 0;
-        try { gain.connect(outputRoute?.speaker || actx.destination); }
+        try { gain.connect(consoleDuck(actx)); } /* showave-audio-console-2026-11-30: held while a channel is listened to */
         catch (error) { try { gain.disconnect(); } catch (_) {} throw error; }
         monitorGain = gain;
       }
       // Reconnecting the same nodes is idempotent, including when a failed
       // output route is retried. This branch never touches the encoder bus.
-      mixNodes.forEach(rec => (rec.programmeInput || rec.gain).connect(monitorGain));
+      if (consoleRt().masterOut) consoleRt().masterOut.connect(monitorGain); /* showave-audio-console-2026-11-30 */
+      else mixNodes.forEach(rec => (rec.programmeInput || rec.gain).connect(monitorGain));
       monitorGain.gain.value = monitorVolume;
     } catch (error) {
       if (monitorGain) monitorGain.gain.value = 0;
@@ -3731,7 +3984,7 @@ window.OpenLiveStudio = (() => {
     }
   }
   function setAudioMonitorVolume(value) {
-    monitorVolume = normalizedMonitorVolume(value);
+    monitorVolume = normalizedMonitorVolume(value); applyConsoleListen(); /* showave-audio-console-2026-11-30 */
     if (monitorGain && !monitoringError) monitorGain.gain.value = monitoringEnabled ? monitorVolume : 0;
     if (monitoringEnabled && actx) resumeAudio(true);
     return audioMonitoringStatus();
@@ -3762,7 +4015,7 @@ window.OpenLiveStudio = (() => {
   /* Read-only inspection: never creates/resumes WebAudio or captures a device.
      Ready means a live contributor is routed, not that sound was measured. */
   function audioStatus(scene) {
-    return busAudioStatus(scene || active(),mixNodes,'Programme',transition&&(!scene||scene===active())?programmeContributors():null);
+    return consoleMasterStatus(busAudioStatus(scene || active(),mixNodes,'Programme',transition&&(!scene||scene===active())?consoleContributors(programmeContributors()):null), scene); /* showave-audio-console-2026-11-30 */
   }
   function previewAudioStatus() {
     return busAudioStatus(previewAudioScene(),previewMixNodes,'Preview');
@@ -3770,7 +4023,7 @@ window.OpenLiveStudio = (() => {
   function busAudioStatus(sc,nodes,bus,expected=null) {
     const wanted = new Map();
     if(expected)expected.forEach(({source,gain},key)=>wanted.set(key,{sourceId:source.id,gain}));
-    else (sc && sc.slots || []).forEach(slot => { if (slot.sourceId) wanted.set(slot.sourceId, slot); });
+    else consoleWanted(sc, nodes, wanted); /* showave-audio-console-2026-11-30 */
     let liveSources = 0, eligible = 0, contributors = 0, pausedSources = 0, knownSources = 0, pausedKnown = 0, endedKnown = 0;
     wanted.forEach((slot, id) => {
       const s = expected?expected.get(id)?.source:sceneSource(sc,id);
@@ -3837,11 +4090,21 @@ window.OpenLiveStudio = (() => {
       actx = new C(window.OpenLiveAudioOutput?.contextOptions());
       outputRoute = window.OpenLiveAudioOutput?.create(actx) || null;
       mixDest = actx.createMediaStreamDestination();
+      /* silent-audio-keepalive: with nothing connected Chromium delivers no audio frames
+         from this destination, and MediaRecorder waits for audio before it
+         emits anything, so a silent show sent 0 bytes and every Go Live
+         destination failed at startup. A zero-offset ConstantSource keeps the
+         bus rendering digital silence; real sources still sum in unchanged. */
+      try {
+        const keepAlive = actx.createConstantSource();
+        keepAlive.offset.value = 0; keepAlive.connect(mixDest); keepAlive.start();
+      } catch (_) {}
       if(outputRoute)window.OpenLiveAudioOutput.markMasterDelay(mixDest.stream);
       analyser = actx.createAnalyser();
       analyser.fftSize = 2048;
       mixBuf = new Float32Array(analyser.fftSize);
       programmeMeter = createStereoMeter(actx); previewMeter = createStereoMeter(actx);
+      buildConsoleMaster(actx); /* showave-audio-console-2026-11-30: master fader + limiter before the encoder bus */
       if (typeof actx.addEventListener === 'function')
         actx.addEventListener('statechange', updateProgrammeAudio);
       connectAudioMonitor();
@@ -3888,11 +4151,320 @@ window.OpenLiveStudio = (() => {
     return pending;
   }
 
+  /* ---- showave-audio-console-2026-11-30: Broadcast's audio console -------------------------------------------
+     One channel per source, kept in the Studio document (doc.audioConsole.channels[sourceId]): input level (trim,
+     -24..+24 dB), fader (-inf..+10 dB), balance and mode. AFV follows the scene on Programme exactly as before, and
+     the Slot's own level stays as that scene's level; ON keeps the source in Programme whatever scene is up; OFF keeps
+     it out of Programme and Preview. Programme passes one master stage before the encoder bus: the master fader, then
+     a peak limiter at -1 dBFS (on unless switched off) whose automatic make-up gain is cancelled, so a show below the
+     threshold sounds exactly as before. Programme meters, the silence check and Programme listening read after the
+     master. Listen sends a channel BEFORE its fader to local listening only (speakers or headphones), never to the
+     stream, and holds the other local listening meanwhile. Console meters use their own taps, which exist only while
+     the console is shown or a channel is listened to. State lives in one lazily made object (no temporal dead zone
+     when another part of the Studio mixes before this block has run). */
+  var consoleRuntime = null;
+  function consoleRt() {
+    return consoleRuntime || (consoleRuntime = { taps: new Map(), listen: new Set(), metering: false, saveTimer: 0,
+      masterIn: null, limiter: null, masterOut: null, overTap: null, overBuf: null, overAt: -1e9, overPeakDb: -Infinity,
+      listenBus: null, duck: null });
+  }
+  function consoleDb(db) { return !(db > -60) ? 0 : Math.pow(10, db / 20); }
+  function consoleNumber(value, min, max, fallback, step) {
+    if (value === -Infinity) return min;
+    if (value === null || value === undefined || typeof value === 'boolean' || (typeof value === 'string' && !value.trim())) return fallback;
+    const n = Number(value);
+    if (!Number.isFinite(n)) return fallback;
+    const c = Math.max(min, Math.min(max, n));
+    return step ? Number((Math.round(c / step) * step).toFixed(2)) : c;
+  }
+  function consoleDoc() {
+    let c = doc.audioConsole;
+    if (!c || typeof c !== 'object' || Array.isArray(c)) c = doc.audioConsole = {};
+    if (!c.channels || typeof c.channels !== 'object' || Array.isArray(c.channels)) c.channels = {};
+    if (!c.master || typeof c.master !== 'object' || Array.isArray(c.master)) c.master = {};
+    return c;
+  }
+  function audioChannel(sourceId) {
+    const all = doc && doc.audioConsole && doc.audioConsole.channels;
+    const raw = all && typeof all === 'object' && all[sourceId] && typeof all[sourceId] === 'object' ? all[sourceId] : {};
+    return { mode: ['afv', 'on', 'off'].includes(raw.mode) ? raw.mode : 'afv',
+      trim: consoleNumber(raw.trim, -24, 24, 0, .1), fader: consoleNumber(raw.fader, -60, 10, 0, .1),
+      pan: consoleNumber(raw.pan, -1, 1, 0, .01) };
+  }
+  function audioMasterSettings() {
+    const raw = doc && doc.audioConsole && doc.audioConsole.master && typeof doc.audioConsole.master === 'object' ? doc.audioConsole.master : {};
+    return { fader: consoleNumber(raw.fader, -60, 10, 0, .1), limit: raw.limit !== false };
+  }
+  function consoleChannelGain(sourceId) { const ch = audioChannel(sourceId); return consoleDb(ch.trim) * consoleDb(ch.fader); }
+  /* The level a scene Slot gives its source on a bus: AFV = the Slot's own level (mute, 0-200 %) times the channel;
+     ON = the channel alone (the scene does not matter); OFF = nothing. */
+  function consoleSlotLevel(sourceId, slot) {
+    const mode = audioChannel(sourceId).mode;
+    if (mode === 'off') return 0;
+    if (mode === 'on') return consoleChannelGain(sourceId);
+    return (slot && slot.mute ? 0 : Math.max(0, Math.min(2, Number.isFinite(slot && slot.gain) ? slot.gain : 1))) * consoleChannelGain(sourceId);
+  }
+  function consoleSlotView(slot) { return { sourceId: slot.sourceId, mute: false, gain: consoleSlotLevel(slot.sourceId, slot) }; }
+  /* Programme contributors after the console: AFV entries are scaled by their channel, ON and OFF entries leave, and
+     every ON channel joins once at its channel level (the T-bar does not fade it). */
+  function consoleContributors(contributors) {
+    for (const [key, entry] of [...contributors]) {
+      const id = entry && entry.source && entry.source.id;
+      if (!id) continue;
+      if (audioChannel(id).mode === 'afv') entry.gain *= consoleChannelGain(id);
+      else contributors.delete(key);
+    }
+    const sc = active();
+    for (const id of sources.keys()) {
+      if (audioChannel(id).mode !== 'on') continue;
+      const s = sceneSource(sc, id);
+      if (!s || !s.stream || sourceCleared(s)) continue;
+      contributors.set(id, { source: s, gain: consoleChannelGain(id), always: true });
+    }
+    return contributors;
+  }
+  /* What a bus status expects: each Slot as the console plays it, and on Programme every ON channel too. */
+  function consoleWanted(sc, nodes, wanted) {
+    (sc && sc.slots || []).forEach(slot => { if (slot.sourceId) wanted.set(slot.sourceId, consoleSlotView(slot)); });
+    if (nodes !== mixNodes || sc !== active()) return;
+    for (const id of sources.keys()) if (audioChannel(id).mode === 'on') wanted.set(id, { sourceId: id, mute: false, gain: consoleChannelGain(id) });
+  }
+  function consoleMasterStatus(status, scene) {
+    if (!status || (scene && scene !== active()) || !consoleRt().masterIn || audioMasterSettings().fader > -60) return status;
+    if (!['ready', 'waiting'].includes(status.state)) return status;
+    return Object.assign({}, status, { state: 'muted', label: 'Muted', included: false,
+      reason: 'The Programme master fader is at −∞, so the stream carries no sound. Raise it in the audio console.' });
+  }
+  /* Balance: the input is first made stereo the way the encoder bus would (mono plays in both sides), so the centre
+     is exactly the old sound; turning left lowers the right side and turning right lowers the left side. */
+  function consoleBalance(ctx) {
+    const nodes = [];
+    try {
+      const input = ctx.createGain(); nodes.push(input);
+      input.channelCount = 2; input.channelCountMode = 'explicit'; input.channelInterpretation = 'speakers';
+      const split = ctx.createChannelSplitter(2), left = ctx.createGain(), right = ctx.createGain(), merge = ctx.createChannelMerger(2);
+      nodes.push(split, left, right, merge);
+      input.connect(split); split.connect(left, 0); split.connect(right, 1); left.connect(merge, 0, 0); right.connect(merge, 0, 1);
+      return { input, output: merge, left, right, nodes, pan: 0 };
+    } catch (_) { nodes.forEach(node => { try { node.disconnect(); } catch (_) {} }); return null; }
+  }
+  function setConsoleBalance(bal, pan) {
+    if (!bal) return;
+    const p = Math.max(-1, Math.min(1, Number(pan) || 0));
+    if (bal.pan === p) return;
+    bal.pan = p; bal.left.gain.value = p > 0 ? 1 - p : 1; bal.right.gain.value = p < 0 ? 1 + p : 1;
+  }
+  /* DynamicsCompressorNode adds make-up gain, (1 / curve(0 dBFS)) ^ 0.6 in the Web Audio algorithm. With knee 0 the
+     curve above the threshold is T + (x - T) / R in dB; this returns 1 / make-up, which cancels it. */
+  function consoleMakeupCancel(threshold, ratio) { return Math.pow(10, (threshold + (0 - threshold) / ratio) * .6 / 20); }
+  function buildConsoleMaster(ctx) {
+    const rt = consoleRt();
+    if (rt.masterIn || !mixDest) return;
+    const made = [];
+    try {
+      const input = ctx.createGain(), out = ctx.createGain(); made.push(input, out);
+      let limiter = null;
+      try { limiter = typeof ctx.createDynamicsCompressor === 'function' ? ctx.createDynamicsCompressor() : null; } catch (_) { limiter = null; }
+      if (limiter) { made.push(limiter); input.connect(limiter); limiter.connect(out); } else input.connect(out);
+      out.connect(mixDest);
+      const over = ctx.createAnalyser(); over.fftSize = 2048; made.push(over); input.connect(over);
+      Object.assign(rt, { masterIn: input, limiter, masterOut: out, overTap: over, overBuf: new Float32Array(over.fftSize) });
+      if (analyser) out.connect(analyser);
+      if (programmeMeter) out.connect(programmeMeter.input);
+      applyConsoleMaster();
+    } catch (_) {
+      made.forEach(node => { try { node.disconnect(); } catch (_) {} });
+      Object.assign(rt, { masterIn: null, limiter: null, masterOut: null, overTap: null, overBuf: null });
+    }
+  }
+  function applyConsoleMaster() {
+    const rt = consoleRt(), m = audioMasterSettings();
+    if (rt.masterIn) rt.masterIn.gain.value = consoleDb(m.fader);
+    if (rt.limiter) {
+      const c = rt.limiter;
+      c.knee.value = 0; c.threshold.value = m.limit ? -1 : 0; c.ratio.value = m.limit ? 20 : 1;
+      c.attack.value = m.limit ? .001 : .003; c.release.value = m.limit ? .12 : .25;
+    }
+    if (rt.masterOut) rt.masterOut.gain.value = rt.limiter && m.limit ? consoleMakeupCancel(-1, 20) : 1;
+  }
+  /* Programme and Preview listening pass through this gain; it is held at zero while a channel is listened to. */
+  function consoleDuck(ctx) {
+    const rt = consoleRt();
+    if (!rt.duck) {
+      const duck = ctx.createGain(); duck.gain.value = 1;
+      duck.connect(outputRoute && outputRoute.speaker || ctx.destination);
+      rt.duck = duck; applyConsoleListen();
+    }
+    return rt.duck;
+  }
+  function consoleListenInput(ctx) {
+    const rt = consoleRt();
+    if (!rt.listenBus) {
+      const bus = ctx.createGain(); bus.gain.value = 0;
+      bus.connect(outputRoute && outputRoute.speaker || ctx.destination);
+      rt.listenBus = bus;
+    }
+    return rt.listenBus;
+  }
+  function applyConsoleListen() {
+    const rt = consoleRt(), on = [...rt.listen].some(id => rt.taps.has(id));
+    if (rt.listenBus) rt.listenBus.gain.value = on ? (monitorVolume > 0 ? monitorVolume : .5) : 0;
+    if (rt.duck) rt.duck.gain.value = on ? 0 : 1;
+  }
+  function makeConsoleTap(ctx, stream, trackKey) {
+    const nodes = [];
+    try {
+      const node = ctx.createMediaStreamSource(stream); nodes.push(node);
+      const trim = ctx.createGain(), fader = ctx.createGain(), send = ctx.createGain(); nodes.push(trim, fader, send);
+      send.gain.value = 0;
+      const bal = consoleBalance(ctx); if (bal) nodes.push(...bal.nodes);
+      node.connect(trim);
+      let post = trim;
+      if (bal) { trim.connect(bal.input); post = bal.output; }
+      post.connect(fader); post.connect(send); send.connect(consoleListenInput(ctx));
+      const meter = createStereoMeter(ctx);
+      if (meter) { fader.connect(meter.input); nodes.push(...meter.nodes); }
+      return { node, trim, bal, fader, send, meter, nodes, stream, trackKey };
+    } catch (_) { nodes.forEach(node => { try { node.disconnect(); } catch (_) {} }); return null; }
+  }
+  function dropConsoleTap(tap) { for (const node of tap && tap.nodes || []) try { node.disconnect(); } catch (_) {} }
+  function syncConsoleTaps() {
+    const rt = consoleRt();
+    if (!actx || actx.state === 'closed') {
+      for (const tap of rt.taps.values()) dropConsoleTap(tap);
+      rt.taps.clear(); return;
+    }
+    const seen = new Set();
+    for (const [id, s] of sources) {
+      if (!(rt.metering || rt.listen.has(id)) || !s || !s.stream || typeof s.stream.getAudioTracks !== 'function' || sourceCleared(s)) continue;
+      let tracks = [];
+      try { tracks = s.stream.getAudioTracks().filter(track => track.readyState !== 'ended'); } catch (_) { tracks = []; }
+      if (!tracks.length) continue;
+      const trackKey = tracks.map(track => track.id).join('|');
+      let tap = rt.taps.get(id);
+      if (tap && (tap.stream !== s.stream || tap.trackKey !== trackKey)) { dropConsoleTap(tap); rt.taps.delete(id); tap = null; }
+      if (!tap) { tap = makeConsoleTap(actx, s.stream, trackKey); if (!tap) continue; rt.taps.set(id, tap); }
+      seen.add(id);
+      const ch = audioChannel(id);
+      tap.trim.gain.value = consoleDb(ch.trim); setConsoleBalance(tap.bal, ch.pan); tap.fader.gain.value = consoleDb(ch.fader);
+      tap.send.gain.value = rt.listen.has(id) ? 1 : 0;
+    }
+    for (const [id, tap] of rt.taps) if (!seen.has(id)) { dropConsoleTap(tap); rt.taps.delete(id); }
+    for (const id of [...rt.listen]) if (!sources.has(id)) rt.listen.delete(id);
+    applyConsoleListen();
+  }
+  function consoleSaveSoon() {
+    const rt = consoleRt();
+    clearTimeout(rt.saveTimer);
+    rt.saveTimer = setTimeout(() => { rt.saveTimer = 0; save(); }, 300);
+  }
+  if (typeof window.addEventListener === 'function') window.addEventListener('pagehide', () => {
+    const rt = consoleRt();
+    if (rt.saveTimer) { clearTimeout(rt.saveTimer); rt.saveTimer = 0; save(); }
+  });
+  function audioListenStatus() {
+    const rt = consoleRt(), routed = [...rt.listen].filter(id => rt.taps.has(id));
+    const status = (state, reason) => ({ count: rt.listen.size, routed: routed.length, ids: [...rt.listen], state, reason });
+    if (!rt.listen.size) return status('off', 'No channel is being listened to.');
+    if (!actx || !rt.listenBus) return status('unavailable', 'Listening needs Web Audio and a system audio output.');
+    const route = outputRoute && outputRoute.status();
+    if (route && !route.enabled) return status(route.pending ? 'waiting' : 'muted', route.reason || 'Local listening is off in Audio Preferences. The stream is unchanged.');
+    if (actx.state === 'suspended') return status('suspended', 'Audio is suspended. Click in Broadcast to resume listening.');
+    if (actx.state !== 'running') return status('unavailable', 'Audio is not running (' + actx.state + ').');
+    if (!routed.length) return status('waiting', 'The channel you listen to has no live audio right now.');
+    return status('running', 'Listening to ' + routed.length + ' channel' + (routed.length === 1 ? '' : 's') +
+      ' before the fader, on this computer only. Other listening is held meanwhile; the stream is unchanged.');
+  }
+  function audioConsoleState(controlSceneId) {
+    const programme = active(), control = doc.scenes.find(sc => sc.id === controlSceneId) || null, preview = previewAudioScene();
+    const channels = [];
+    for (const [id, s] of sources) {
+      if (!s || !s.stream || typeof s.stream.getAudioTracks !== 'function' || sourceCleared(s)) continue;
+      let tracks = [];
+      try { tracks = s.stream.getAudioTracks().filter(track => track.readyState !== 'ended'); } catch (_) { tracks = []; }
+      if (!tracks.length && !audioStreamsWithEvidence.has(s.stream) && s._mediaAudio !== true) continue;
+      const ch = audioChannel(id), index = control ? control.slots.findIndex(sl => sl.sourceId === id) : -1, slot = index >= 0 ? control.slots[index] : null;
+      const onAir = [...mixNodes].some(([key, rec]) => (key === id || key.startsWith(id + '@')) && rec.gain.gain.value > 0);
+      channels.push({ id, label: String(s.label || 'Source'), kind: String(s.kind || ''), mode: ch.mode, trim: ch.trim, fader: ch.fader, pan: ch.pan,
+        live: tracks.length > 0, listen: consoleRt().listen.has(id), onAir,
+        inProgramme: !!(programme && programme.slots && programme.slots.some(sl => sl.sourceId === id)),
+        inPreview: !!(preview && preview.slots && preview.slots.some(sl => sl.sourceId === id)),
+        slot: slot ? { sceneId: control.id, sceneName: String(control.name || ''), index, mute: !!slot.mute,
+          gain: Math.max(0, Math.min(2, Number.isFinite(slot.gain) ? slot.gain : 1)) } : null,
+        note: tracks.length ? '' : s._mediaAudio ? 'Play the media to hear and meter it.' : 'No live audio track right now.' });
+    }
+    const m = audioMasterSettings(), rt = consoleRt();
+    return { channels, master: { fader: m.fader, limit: m.limit, available: !!rt.masterIn, limiter: !!rt.limiter },
+      listen: audioListenStatus(), metering: rt.metering, contextState: actx ? (actx.state || 'running') : 'none' };
+  }
+  function audioConsoleMeters() {
+    const rt = consoleRt(), out = { channels: {}, programme: audioMeter(), over: false, overPeakDb: -Infinity, reduction: 0 };
+    for (const [id, tap] of rt.taps) out.channels[id] = readStereoMeter(tap.meter, rt.taps);
+    if (rt.overTap && actx && actx.state === 'running' && mixNodes.size) {
+      rt.overTap.getFloatTimeDomainData(rt.overBuf);
+      let peak = 0;
+      for (const sample of rt.overBuf) { const a = Math.abs(sample); if (a > peak) peak = a; }
+      if (peak >= 1) { rt.overAt = performance.now(); rt.overPeakDb = decibels(peak); }
+    }
+    out.over = performance.now() - rt.overAt < 2000;
+    out.overPeakDb = out.over ? rt.overPeakDb : -Infinity;
+    if (rt.limiter && audioMasterSettings().limit) {
+      const r = rt.limiter.reduction;
+      out.reduction = Number(typeof r === 'number' ? r : r && r.value) || 0;
+    }
+    return out;
+  }
+  function setAudioChannel(sourceId, patch) {
+    if (!sources.has(sourceId) || !patch || typeof patch !== 'object') return null;
+    const c = consoleDoc(), now = audioChannel(sourceId), next = Object.assign({}, now);
+    if ('mode' in patch && ['afv', 'on', 'off'].includes(patch.mode)) next.mode = patch.mode;
+    if ('trim' in patch) next.trim = consoleNumber(patch.trim, -24, 24, now.trim, .1);
+    if ('fader' in patch) next.fader = consoleNumber(patch.fader, -60, 10, now.fader, .1);
+    if ('pan' in patch) next.pan = consoleNumber(patch.pan, -1, 1, now.pan, .01);
+    c.channels[sourceId] = next;
+    const ids = Object.keys(c.channels);
+    if (ids.length > 64) ids.filter(id => !sources.has(id)).slice(0, ids.length - 64).forEach(id => { delete c.channels[id]; });
+    consoleSaveSoon(); syncMix();
+    return audioChannel(sourceId);
+  }
+  function setAudioMaster(patch) {
+    if (!patch || typeof patch !== 'object') return audioMasterSettings();
+    const c = consoleDoc(), now = audioMasterSettings(), next = Object.assign({}, now);
+    if ('fader' in patch) next.fader = consoleNumber(patch.fader, -60, 10, now.fader, .1);
+    if ('limit' in patch) next.limit = patch.limit !== false;
+    c.master = next; applyConsoleMaster(); consoleSaveSoon(); updateProgrammeAudio();
+    return audioMasterSettings();
+  }
+  function setAudioListen(sourceId, on) {
+    const rt = consoleRt();
+    if (on && sources.has(sourceId)) rt.listen.add(sourceId); else rt.listen.delete(sourceId);
+    const ctx = audioContext();
+    if (ctx && ctx.state !== 'closed') { syncConsoleTaps(); if (on) resumeAudio(true); }
+    else applyConsoleListen();
+    return audioListenStatus();
+  }
+  function clearAudioListen() {
+    consoleRt().listen.clear();
+    if (actx && actx.state !== 'closed') syncConsoleTaps(); else applyConsoleListen();
+    return audioListenStatus();
+  }
+  function setChannelMetering(on) {
+    const rt = consoleRt();
+    rt.metering = !!on;
+    if (rt.metering) {
+      const ctx = audioContext();
+      if (ctx && ctx.state !== 'closed') { syncConsoleTaps(); if (rt.taps.size) resumeAudio(); }
+    } else syncConsoleTaps();
+    return rt.metering;
+  }
+  /* ---- end showave-audio-console-2026-11-30 ------------------------------------------------------------------- */
+
   function disconnectAudioRecord(rec) {
     try { rec.node.disconnect(); } catch (_) {}
     try { rec.gain.disconnect(); } catch (_) {}
     if(rec.programmeInput)outputRoute?.releaseInput(rec.programmeInput);
     for(const node of rec.meter?.nodes||[])try{node.disconnect();}catch(_){}
+    for(const node of rec.bal?.nodes||[])try{node.disconnect();}catch(_){} /* showave-audio-console-2026-11-30 */
   }
   function syncPreviewMix() {
     const scene = previewAudioScene(), wanted = new Set();
@@ -3911,15 +4483,16 @@ window.OpenLiveStudio = (() => {
         disconnectAudioRecord(rec); previewMixNodes.delete(source.id); rec = null;
       }
       if (!rec) {
-        let node, gain;
+        let node, gain, bal;
         try {
           // Captured media tracks are shared safely. Do not create a
           // MediaElementAudioSource or alter the original player's mute.
-          node = ctx.createMediaStreamSource(stream); gain = ctx.createGain(); node.connect(gain);
+          node = ctx.createMediaStreamSource(stream); gain = ctx.createGain(); bal = consoleBalance(ctx); /* showave-audio-console-2026-11-30 */
+          if (bal) { node.connect(bal.input); bal.output.connect(gain); } else node.connect(gain);
           if (previewMeter) gain.connect(previewMeter.input);
           const meter=createStereoMeter(ctx);if(meter)gain.connect(meter.input);
-          rec = {node,gain,stream,trackKey,meter}; previewMixNodes.set(source.id,rec);
-        } catch (_) { if (node) try { node.disconnect(); } catch (_) {} if (gain) try { gain.disconnect(); } catch (_) {} continue; }
+          rec = {node,gain,stream,trackKey,meter,bal}; previewMixNodes.set(source.id,rec);
+        } catch (_) { if (node) try { node.disconnect(); } catch (_) {} if (gain) try { gain.disconnect(); } catch (_) {} for (const n of bal?.nodes || []) try { n.disconnect(); } catch (_) {} continue; }
         if (previewMonitorGain) {
           try { gain.connect(previewMonitorGain); }
           catch (error) {
@@ -3928,7 +4501,7 @@ window.OpenLiveStudio = (() => {
           }
         }
       }
-      rec.gain.gain.value = slot.mute ? 0 : Math.max(0,Math.min(2,Number.isFinite(slot.gain) ? slot.gain : 1));
+      rec.gain.gain.value = consoleSlotLevel(source.id, slot) * playlistAudioGain(source); setConsoleBalance(rec.bal, audioChannel(source.id).pan); /* showave-audio-console-2026-11-30 */
     }
     for (const [id,rec] of previewMixNodes) {
       if (wanted.has(id)) continue;
@@ -3955,10 +4528,12 @@ window.OpenLiveStudio = (() => {
     }
     return contributors;
   }
+  function playlistAudioGain(source){try{return typeof source?.audioGain==='function'?Math.max(0,Math.min(2,Number(source.audioGain())||0)):1;}catch(_){return 0;}}
   function syncMix() {
     const ctx = audioContext();
     if (!ctx) return null;
     const contributors=programmeContributors(),wanted = new Set();
+    consoleContributors(contributors); /* showave-audio-console-2026-11-30: AFV x channel, ON always, OFF out */
     contributors.forEach(({source:s,gain:level},key) => {
       if (!s || !s.stream||sourceCleared(s)) return;
       const captured = s.stream.getAudioTracks();
@@ -3980,14 +4555,17 @@ window.OpenLiveStudio = (() => {
           const node = ctx.createMediaStreamSource(s.stream);
           const gain = ctx.createGain();
           const programmeInput=outputRoute?.programmeInput(s.stream) || null;
-          node.connect(gain); gain.connect(programmeInput || mixDest);
-          if(programmeInput)programmeInput.connect(mixDest);
-          gain.connect(analyser);
-          if (programmeMeter) gain.connect(programmeMeter.input);
+          /* showave-audio-console-2026-11-30: source -> balance -> Slot and channel level -> (master delay) -> master stage. The
+             Programme meters and listening read after the master; without it, as before. */
+          const bal = consoleBalance(ctx), master = consoleRt().masterIn, bus = master || mixDest;
+          if (bal) { node.connect(bal.input); bal.output.connect(gain); } else node.connect(gain);
+          gain.connect(programmeInput || bus);
+          if(programmeInput)programmeInput.connect(bus);
+          if (!master) { gain.connect(analyser); if (programmeMeter) gain.connect(programmeMeter.input); }
           const meter=createStereoMeter(ctx);if(meter)gain.connect(meter.input);
-          rec = { node, gain, stream:s.stream, trackKey,meter,programmeInput };
+          rec = { node, gain, stream:s.stream, trackKey,meter,programmeInput,bal };
           mixNodes.set(key, rec);
-          if (monitorGain) {
+          if (monitorGain && !master) {
             try { (programmeInput || gain).connect(monitorGain); }
             catch (error) {
               monitorGain.gain.value = 0;
@@ -3996,7 +4574,7 @@ window.OpenLiveStudio = (() => {
           }
         } catch (e) { return; }
       }
-      rec.gain.gain.value = level;
+      rec.gain.gain.value = level * playlistAudioGain(s); setConsoleBalance(rec.bal, audioChannel(s.id).pan); /* showave-audio-console-2026-11-30 */
     });
     /* Anything no longer in the active scene is disconnected, so a source left
        bound in another scene cannot keep leaking into the mix. */
@@ -4007,6 +4585,7 @@ window.OpenLiveStudio = (() => {
       mixNodes.delete(id);
     });
     syncPreviewMix();
+    syncConsoleTaps(); /* showave-audio-console-2026-11-30 */
     updateProgrammeAudio();
     /* Preserve the contributor-oriented mixer contract: callers still receive
        null when no source is routed. Programme captures separately reserve a
@@ -4122,6 +4701,8 @@ window.OpenLiveStudio = (() => {
     audioOutputStatus:()=>outputRoute?.status() || null,
     setPreviewAudioScene, previewAudioStatus, previewAudioMeter, previewAudioMonitoringStatus, setPreviewAudioMonitoring, setPreviewAudioMonitorVolume,
     programSource, releaseProgram, resumeAudio,
+    audioConsoleState, audioConsoleMeters, audioChannel, setAudioChannel, audioMasterSettings, setAudioMaster,
+    setAudioListen, clearAudioListen, audioListenStatus, setChannelMetering, /* showave-audio-console-2026-11-30 */
     get program() {
       return [...programs.values()].find(src => src._aspect === '16x9') ||
              programs.values().next().value || null;
@@ -4135,9 +4716,11 @@ window.OpenLiveStudio = (() => {
     updateSourceItem,duplicateSourceItem,reorderSourceItems,
     creativeLayer,editCreativeLayer,creativeHistory,stepCreativeHistory,renderCreativeLayer,
     addSourceEffect,updateSourceEffect,removeSourceEffect,moveSourceEffect,sourceEffectStatus,addGeneratorSource,updateGeneratorSource,addLibrarySource,updateSportsSource,updateAudienceSource,createAudienceGraphicScene,
+    canGroupSceneVideos,groupSceneVideos,restorePlaylists, persistPlaylists, playlistPersistenceStatus:()=>({ready:playlistRecoveryComplete,error:playlistSaveError}),
     sources, programmeMedia, addSource, addMediaSource, removeSource, sizeOf, sourceStatus, restoreSourceRuntimes, replaceSceneSource,
     sourceUsage, sourceInUse, removeUnusedSource,
-    doc: () => doc, scenes, active, defaultScene, setActive, transitionTo, enablePreviewWorkflow, takePreviewScene,
+    doc: () => doc, scenes, active, defaultScene, setActive, transitionTo, enablePreviewWorkflow, isPreviewWorkflow, cutPreview, takePreviewScene,
+    initialProgrammeAvailability, prepareInitialProgramme, cancelInitialProgramme,
     beginManualTransition,setManualTransition,cancelTransition,transitionState,
     captureSceneRenderState, saveSceneRenderState,
     addScene, createScene, prepareSportsTemplateScene,createSportsTemplateScene,createSportsTemplatePack,sportsTemplateInfo, importSceneFile, exportSceneSettings, duplicateScene, removeScene, renameScene, setLayout, applySceneTemplate, clearSceneTemplate, setSceneTemplateExtras, bind, setSlotGain, setSlotMute, save,

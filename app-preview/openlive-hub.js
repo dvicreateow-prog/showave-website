@@ -728,7 +728,6 @@
   }
 
   function mountRelay() {
-    if (global.OpenLiveWebsitePreview) { queueMicrotask(settleReady); return; }
     if (document.getElementById('openlive-relay')) return;
     relay = document.createElement('iframe');
     relay.id = 'openlive-relay';

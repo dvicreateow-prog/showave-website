@@ -1,0 +1,49 @@
+/* SHOWAVE wolf: wake motion (showave-wolf-eyes-2026-11-18). Loaded by showave-wolf-motion.js, which adds .is-awake
+   to a wolf for 2.8 seconds at a time; nothing here moves on its own. The open eyes at rest are in the wolf images.
+   ::after is the light in the eyes (every wolf in the menu bars, title bars and on Home); ::before is the light
+   that crosses the facets (Home only), kept inside the wolf by using the wolf image as its mask. Only opacity and
+   a background position change. */
+#showaveHomeButton .showave-mark,
+.showave-brand-lockup:not(.showave-about-lockup) .showave-mark,
+.home-brand .showave-mark,
+.showave-start-mark{ position:relative; }
+#showaveHomeButton .showave-mark::after,
+.showave-brand-lockup:not(.showave-about-lockup) .showave-mark::after,
+.home-brand .showave-mark::after,
+.showave-start-mark::after{
+  content:""; position:absolute; inset:0; opacity:0; pointer-events:none;
+  background:url("assets/brand/showave-prism-wolf-eyes-small.svg") no-repeat center/contain;
+}
+.showave-start-mark::after{ background-image:url("assets/brand/showave-prism-wolf-eyes.svg"); }
+.home-brand .showave-mark::before,
+.showave-start-mark::before{
+  content:""; position:absolute; inset:0; opacity:0; pointer-events:none;
+  background:linear-gradient(115deg,rgba(255,255,255,0) 44.5%,rgba(255,255,255,.62) 50%,rgba(255,255,255,0) 55.5%) no-repeat 130% 0/320% 100%;
+  -webkit-mask:url("assets/brand/showave-prism-wolf-small.svg") no-repeat center/contain;
+  mask:url("assets/brand/showave-prism-wolf-small.svg") no-repeat center/contain;
+}
+.showave-start-mark::before{
+  -webkit-mask-image:url("assets/brand/showave-prism-wolf.svg");
+  mask-image:url("assets/brand/showave-prism-wolf.svg");
+}
+.showave-mark.is-awake::after,
+.showave-start-mark.is-awake::after{ animation:showave-wolf-eyes 2.6s linear 1 both; }
+.showave-mark.is-awake::before,
+.showave-start-mark.is-awake::before{ animation:showave-wolf-light 2.6s linear 1 both; }
+@keyframes showave-wolf-eyes{
+  0%{ opacity:0; } 6%{ opacity:1; } 9%{ opacity:.7; } 12%,52%{ opacity:1; } 100%{ opacity:0; }
+}
+@keyframes showave-wolf-light{
+  0%,13%{ opacity:0; background-position:130% 0; }
+  14%{ opacity:1; background-position:130% 0; }
+  50%{ opacity:1; background-position:-30% 0; }
+  51%,100%{ opacity:0; background-position:-30% 0; }
+}
+@media (prefers-reduced-motion:reduce){
+  .showave-mark.is-awake::after,.showave-mark.is-awake::before,
+  .showave-start-mark.is-awake::after,.showave-start-mark.is-awake::before{ animation:none; }
+}
+html[data-showave-logo-motion="off"] .showave-mark.is-awake::after,
+html[data-showave-logo-motion="off"] .showave-mark.is-awake::before,
+html[data-showave-logo-motion="off"] .showave-start-mark.is-awake::after,
+html[data-showave-logo-motion="off"] .showave-start-mark.is-awake::before{ animation:none; }

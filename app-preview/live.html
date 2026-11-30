@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 'unsafe-inline'; img-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'self'; form-action 'none'"><script src="demo-guard.js?v=actual-14-1"></script><script src="demo-data.js?v=actual-14-1"></script><link rel="stylesheet" href="demo-boundary.css?v=actual-14-1">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 'unsafe-inline'; img-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'self'; form-action 'none'"><script src="demo-guard.js?v=release-24"></script><script src="demo-data.js?v=release-24"></script><link rel="stylesheet" href="demo-boundary.css?v=release-24">
+<!-- Start cover (2026-11-17): first in the head, so the page stays covered with real start progress until it is ready. -->
+<script src="showave-boot.js?v=start-ready-1"></script>
 <script src="openlive-session-policy.js?v=session-only-1"></script>
 <script src="openlive-control-icons.js?v=vector-2"></script>
 <link rel="stylesheet" href="openlive-icon-polish.css?v=vector-2">
@@ -8,7 +10,7 @@
 <script src="openlive-projects.js"></script>
 <meta charset="utf-8">
 <title>SHOWAVE Live: Afro Unity Group</title>
-<link rel="icon" type="image/svg+xml" href="assets/brand/showave-mark.svg">
+<link rel="icon" type="image/svg+xml" href="assets/brand/showave-prism-wolf-small.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="showave-brand.js?v=home-info-4"></script>
 <script src="openlive-interface-typography.js?v=interface-fonts-1"></script>
@@ -22,11 +24,26 @@ document.write(['arena.css','nocturne.css','openlive-appearance.css','presenter.
 <link rel="stylesheet" href="openlive-start-splash.css">
 <link rel="stylesheet" href="openlive-cover-editor.css">
 <link rel="stylesheet" href="openlive-areas.css">
+<link rel="stylesheet" href="openlive-signal-graph.css">
+<link rel="stylesheet" href="openlive-parameter-bank.css">
+<link rel="stylesheet" href="openlive-pro-shell.css">
+<link rel="stylesheet" href="openlive-workspace-branding.css">
+<link rel="stylesheet" href="openlive-source-picker.css">
+<link rel="stylesheet" href="openlive-show-sources.css">
 <link rel="stylesheet" href="openlive-phone-mirror.css">
 <link rel="stylesheet" href="openlive-source-rail.css">
+<link rel="stylesheet" href="openlive-workspace-tools.css">
+<link rel="stylesheet" href="openlive-creative-toolbar.css">
+<link rel="stylesheet" href="openlive-show-creative.css">
 <link rel="stylesheet" href="openlive-performance.css?v=status-panel-1">
 <noscript><link rel="stylesheet" href="arena.css"><link rel="stylesheet" href="nocturne.css"><link rel="stylesheet" href="openlive-appearance.css?v=appearance-home-2"></noscript>
+<link rel="stylesheet" href="openlive-depth-polish.css?v=depth-2">
+<!-- showave-show-console-2026-11-30: shared SHOWAVE controls and the Show's audio console -->
+<link rel="stylesheet" href="showave-controls.css?v=controls-1">
+<link rel="stylesheet" href="showave-show-console.css?v=show-console-1">
+<script src="openlive-depth-polish.js?v=depth-1" defer></script>
 <style> #app{ display:flex; flex-direction:column; height:100vh; } </style>
+<script src="showave-output-checker.js?v=pixel-map-1"></script>
 </head>
 <body>
 <div id="app">
@@ -884,6 +901,7 @@ document.write(['arena.css','nocturne.css','openlive-appearance.css','presenter.
       <button type="button" class="x" data-close="dlgSettings" aria-label="Close Show Settings">&times;</button></div>
     <div class="fw-body">
       <div class="formrow"><label for="setName">Name</label><input id="setName" type="text" autocomplete="off"></div>
+      <div class="formrow"><label for="setEventTheme">Event theme</label><input id="setEventTheme" type="text" autocomplete="off" title="Production theme, separate from interface Appearance"></div>
       <div class="formrow formrow-description"><label for="setDescription">Description</label>
         <textarea id="setDescription" rows="3"></textarea></div>
       <div class="formrow"><label for="setWidth">Size</label>
@@ -902,7 +920,7 @@ document.write(['arena.css','nocturne.css','openlive-appearance.css','presenter.
       <div class="formrow"><label for="setBitDepth">Color Depth</label><select id="setBitDepth"
         aria-describedby="compositionSettingsStatus">
         <option value="8">8 bit per channel</option><option value="16" disabled>16 bit per channel</option></select></div>
-      <p class="composition-settings-owner">Name and Description save as you type across linked views. Apply saves Size and FrameRate; closing keeps live metadata changes.</p>
+      <p class="composition-settings-owner">Name, Description and Event theme save as you type across linked views. Apply saves Size and FrameRate; closing keeps metadata changes.</p>
       <p class="composition-settings-status" id="compositionSettingsStatus" role="status" aria-live="polite"></p>
     </div>
     <div class="btnrow"><button type="button" class="btn" id="compositionSettingsCancel" data-close="dlgSettings">Cancel</button>
@@ -943,7 +961,7 @@ document.write(['arena.css','nocturne.css','openlive-appearance.css','presenter.
     <div class="fw-title"><span class="rlogo">◆</span> <span id="panelTitle">Panel</span>
       <button type="button" class="panel-pop" id="panelPop"
         title="Detach this into its own window for a second monitor.">Open in window</button>
-      <span class="x" data-close="dlgPanel" title="Close (Esc)">✕</span></div>
+      <button type="button" class="x" data-close="dlgPanel" title="Close (Esc)" aria-label="Close panel">✕</button></div>
     <div class="panel-body">
       <iframe id="panelFrame" title="Panel"></iframe>
       <!-- Advanced Output owns live presentation windows. Keep its browsing
@@ -980,25 +998,26 @@ document.write(['arena.css','nocturne.css','openlive-appearance.css','presenter.
      without the module it had no way to know what is plugged in, so it listed
      three displays from a data file instead. */
   ['openlive-hub.js','openlive-audio-output.js','openlive-midi-runtime.js','arena-bus.js','arena-data.js','arena-engine.js','arena-avc.js','arena-wire-presets.js','arena-presets.js','arena-shortcuts.js',
-   'arena-fx.js','openlive-transform3d.js','arena-catalog.js','arena-source-params.js','arena-wired-params.js','arena-plugin-catalog.js',
+   'arena-fx.js','openlive-creative.js','openlive-creative-toolbar.js','openlive-show-creative.js','openlive-transform3d.js','arena-catalog.js','arena-source-params.js','arena-wired-params.js','arena-plugin-catalog.js',
    /* openlive-dxv.js loads BEFORE arena-media.js and arena-files.js because
       both consult it when deciding whether a .mov can be played: DXV is the
       codec every Resolume pack ships in, and the decode tier is what turns it
       into pixels at native resolution. */
-   'openlive-dxv.js','openlive-chaser.js','openlive-timeline.js','arena-sources.js','openlive-performance.js','arena-media.js','vendor/fflate/fflate.min.js','openlive-powerpoint-player.js','openlive-documents.js','arena-files.js','openlive-content-player.js','openlive-content-player-view.js','openlive-presenter.js','openlive-presenter-native.js',
+   'openlive-dxv.js','openlive-chaser.js','openlive-timeline.js','arena-sources.js','openlive-performance.js','arena-media.js','vendor/fflate/fflate.min.js','openlive-powerpoint-player.js','openlive-documents.js','openlive-show-media-store.js','arena-files.js','openlive-content-player.js','openlive-content-player-view.js','openlive-presenter.js','openlive-presenter-native.js',
    'arena-rulers.js','arena-live.js','openlive-displays.js','openlive-routing.js',
    /* Streaming is an EXTENSION beyond Arena — streaming.htm's first sentence is
       that Resolume cannot stream itself. It lives on the deck because the
       Output menu is where an operator reaches for it, and it reads its pixels
       from the Advanced Output iframe, which is same-origin. */
-   'openlive-stream.js','openlive-stream-ui.js','openlive-speed-test.js','network-speed-ui.js','gsl5-samples.js','gsl5-preview.js','gsl5-personalities.js','openlive-show-settings.js','openlive-show-info.js','openlive-photo-library.js','openlive-design-library.js','openlive-workspace-host.js','app.js','openlive-record-panel.js','openlive-broadcast-ui.js',
+   'openlive-stream.js','openlive-stream-ui.js','openlive-speed-test.js','network-speed-ui.js','gsl5-samples.js','gsl5-preview.js','showave-stage-gl.js','gsl5-preview-3d.js','gsl5-acme-index.js','showave-equipment-data.js','showave-equipment.js','gsl5-personalities.js','openlive-show-settings.js','openlive-show-info.js','showave-show-header.js','openlive-photo-library.js','openlive-design-library.js','openlive-workspace-host.js',"openlive-video-playlist-store.js","openlive-video-slideshow.js","openlive-font-catalog.js","openlive-font-assets.js","openlive-qrcode.js","openlive-full-template-catalog.js","openlive-full-templates.js","openlive-commerce.js","openlive-template-sources.js","openlive-signing-source.js","openlive-creative-sources.js","openlive-powerpoint-source.js","openlive-presentation-source.js","openlive-source-acquisition.js","openlive-source-picker.js","openlive-show-source-runtime.js","openlive-show-sources.js",'showave-controls.js','showave-show-console.js'/* showave-show-console-2026-11-30 */,'app.js','openlive-record-panel.js','openlive-broadcast-ui.js',
    /* AFTER app.js, because it delegates to #gridCol and #layers and reads no
       app.js symbol at all. It is the pointer half of the HOVER BLOOM block at
       the end of arena.css; the two are separable on purpose. */
-   'openlive-hover-bloom.js','openlive-phone-mirror.js','openlive-areas.js','openlive-splash-cover.js','openlive-cover-editor.js','openlive-start-splash.js','openlive-source-icons.js','openlive-source-rail.js'].forEach(src => {
+   'openlive-hover-bloom.js','openlive-phone-mirror.js','openlive-areas.js','openlive-splash-cover.js','openlive-cover-editor.js','openlive-workspace-fonts.js','openlive-workspace-branding.js','openlive-start-splash.js','openlive-source-icons.js','openlive-source-rail.js','openlive-workspace-tools.js','openlive-signal-graph.js','openlive-parameter-bank.js','openlive-pro-shell.js'].forEach(src => {
     const s = document.createElement('script');
     s.src = src + '?v=' + stamp;
     s.async = false;
+    if (window.__showaveBoot) window.__showaveBoot.add(s); // start cover: counts each start script as it loads
     document.body.appendChild(s);
   });
 })();

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 'unsafe-inline'; img-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'self'; form-action 'none'"><script src="demo-guard.js?v=actual-14-1"></script><script src="demo-data.js?v=actual-14-1"></script><link rel="stylesheet" href="demo-boundary.css?v=actual-14-1">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 'unsafe-inline'; img-src 'self' https://showave.afrounity.club http://127.0.0.1:8182 data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'self'; form-action 'none'"><script src="demo-guard.js?v=release-24"></script><script src="demo-data.js?v=release-24"></script><link rel="stylesheet" href="demo-boundary.css?v=release-24">
 <script src="openlive-session-policy.js?v=session-only-1"></script>
 <script src="openlive-control-icons.js?v=vector-2"></script>
 <link rel="stylesheet" href="openlive-icon-polish.css?v=vector-2">
@@ -8,7 +8,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SHOWAVE Preferences</title>
-<link rel="icon" type="image/svg+xml" href="assets/brand/showave-mark.svg">
+<link rel="icon" type="image/svg+xml" href="assets/brand/showave-prism-wolf-small.svg">
 <!-- Synchronous first-paint bootstrap: installs the saved palette tokens before
      either historical Preferences stylesheet can paint its fixed dark defaults. -->
 <script src="openlive-mobile-host.js?v=preferences-qr-2" data-showave-mobile-host defer></script>
@@ -536,6 +536,85 @@
   .mobile-pairing-qr img{ display:block; width:260px; max-width:100%; margin:12px auto; image-rendering:pixelated; }
   .mobile-pairing-qr a{ display:block; color:var(--a200); word-break:break-all; font-size:10px; }
 
+  /* ---- Interface design selector (2026-11-12) ----
+     One tile per design: a miniature of a workspace drawn in that design's own
+     colours and edges, its name and one line. The tiles are native radios, so
+     arrow keys move between them and the choice applies as it moves. The tile
+     chrome reads the active palette; the miniature inside never does. */
+  .appearance-design-panel{ width:auto; max-width:none; }
+  .appearance-design-fieldset{ margin:0; padding:0; border:0; min-width:0; }
+  .appearance-design-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(196px,1fr)); gap:10px; max-width:1120px; margin:8px 0 6px; }
+  .appearance-design-choice{ position:relative; display:block; min-width:0; cursor:pointer; }
+  .appearance-design-input{ position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+  .appearance-design-card{ position:relative; display:grid; grid-template-columns:minmax(0,1fr) 16px; grid-template-rows:auto auto auto 1fr; align-items:center; gap:2px 8px; height:100%; box-sizing:border-box;
+    padding:8px 8px 9px; border:1px solid var(--n800); border-radius:6px; background:var(--panel); color:var(--n300); pointer-events:none; }
+  .appearance-design-choice:hover .appearance-design-card{ border-color:var(--n600); }
+  .appearance-design-input:checked + .appearance-design-card{ border-color:var(--color-accent); box-shadow:0 0 0 1px var(--color-accent); }
+  .appearance-design-input:focus-visible + .appearance-design-card{ outline:2px solid var(--theme-focus,var(--n100)); outline-offset:2px; }
+  .appearance-design-name{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--n100); font-size:12px; font-weight:600; line-height:1.3; }
+  .appearance-design-tag{ grid-column:1 / -1; color:var(--n500); font-size:9.5px; font-weight:600; letter-spacing:.05em; line-height:1.3; text-transform:uppercase; white-space:nowrap; }
+  .appearance-design-choice[data-my-default] .appearance-design-tag{ color:var(--n200); }
+  .appearance-design-desc{ grid-column:1 / -1; align-self:start; margin-top:4px; color:var(--n500); font-size:10.5px; line-height:1.45; }
+  .appearance-design-check{ visibility:hidden; display:grid; place-items:center; width:16px; height:16px; border-radius:50%;
+    background:var(--color-accent); color:var(--appearance-on-accent,#fff); font-size:10px; font-weight:700; line-height:1; }
+  .appearance-design-input:checked + .appearance-design-card .appearance-design-check{ visibility:visible; }
+  .appearance-design-status{ margin:4px 0 0; color:var(--n500); font-size:10.5px; line-height:1.5; max-width:820px; }
+  .appearance-design-status:empty{ display:none; }
+  /* The miniature: top bar, a list, two monitors, a key row and an inspector. */
+  .appearance-design-mini{ grid-column:1 / -1; display:flex; flex-direction:column; height:94px; margin-bottom:6px; overflow:hidden; box-sizing:border-box;
+    border:1px solid var(--m-rim); border-radius:var(--m-rw); background:var(--m-bg); }
+  .adm-bar{ display:flex; align-items:center; gap:4px; flex:0 0 11px; padding:0 5px; background:var(--m-chrome); box-shadow:var(--m-baredge); }
+  .adm-bar i{ display:block; width:13px; height:2px; border-radius:1px; background:var(--m-ink); opacity:.6; }
+  .adm-bar b{ display:block; margin-left:auto; width:17px; height:5px; border-radius:var(--m-r); background:var(--m-pgm); }
+  .adm-body{ display:flex; flex:1 1 auto; gap:var(--m-gap); min-height:0; padding:var(--m-pad); }
+  .adm-col,.adm-insp{ display:flex; flex-direction:column; flex:0 0 22%; gap:3px; padding:4px; border-radius:var(--m-ra); background:var(--m-panel); box-shadow:var(--m-edge); }
+  .adm-col i{ display:block; height:7px; border-radius:var(--m-r); background:var(--m-tile); }
+  .adm-col i.on{ background:var(--m-sel); box-shadow:var(--m-selmark); }
+  .adm-main{ display:flex; flex-direction:column; flex:1 1 auto; gap:var(--m-gap); min-width:0; }
+  .adm-mons{ display:flex; flex:1 1 auto; gap:var(--m-gap); min-height:0; }
+  .adm-mons i{ display:block; flex:1 1 0; border-radius:var(--m-ra); background:#050505; box-shadow:inset 0 0 0 1px var(--m-pvw); }
+  .adm-mons i.pgm{ box-shadow:inset 0 0 0 1px var(--m-pgm); }
+  .adm-keys{ display:flex; align-items:center; flex:0 0 17px; gap:3px; padding:0 4px; border-radius:var(--m-ra); background:var(--m-panel); box-shadow:var(--m-edge); }
+  .adm-keys i{ display:block; flex:1 1 0; height:9px; border-radius:var(--m-r); background-color:var(--m-key); background-image:var(--m-keyimg); box-shadow:var(--m-keyedge); }
+  .adm-keys i.on{ background-color:var(--m-on); background-image:none; }
+  .adm-insp i{ display:block; height:4px; border-radius:1px; background:var(--m-tile); }
+  .adm-insp i.fill{ background:linear-gradient(90deg,var(--m-acc) 62%,var(--m-tile) 62%); }
+  .adm-insp b{ display:block; margin-top:auto; height:9px; border-radius:var(--m-r); background-color:var(--m-key); background-image:var(--m-keyimg); box-shadow:var(--m-keyedge); }
+  .appearance-design-choice[data-design-choice="studio"] .appearance-design-mini{
+    --m-bg:#000000; --m-chrome:#151515; --m-panel:#121313; --m-tile:#1e1e1f; --m-key:#232324; --m-rim:#2c2c2d; --m-ink:#cccdcf; --m-acc:#0a84ff; --m-on:#0a84ff; --m-sel:#17334f; --m-selmark:inset 0 0 0 1px #0a84ff;
+    --m-pvw:#30d158; --m-pgm:#ff453a; --m-r:2px; --m-ra:2px; --m-rw:3px; --m-gap:1px; --m-pad:1px;
+    --m-keyimg:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,0) 50%,rgba(0,0,0,.35)); --m-keyedge:0 0 0 1px #050505; --m-edge:inset 0 1px 0 rgba(255,255,255,.05); --m-baredge:inset 0 -1px 0 #000; }
+  .appearance-design-choice[data-design-choice="tessera"] .appearance-design-mini{
+    --m-bg:#171718; --m-chrome:#19191a; --m-panel:#2e2e30; --m-tile:#3b3b3d; --m-key:#525254; --m-rim:#3b3b3d; --m-ink:#e6e6e6; --m-acc:#2b6cd4; --m-on:#2b6cd4; --m-sel:#2d4d82; --m-selmark:none;
+    --m-pvw:#53992e; --m-pgm:#ff3352; --m-r:2px; --m-ra:4px; --m-rw:5px; --m-gap:2px; --m-pad:2px;
+    --m-keyimg:none; --m-keyedge:0 1px 0 rgba(0,0,0,.25); --m-edge:inset 0 0 0 1px rgba(255,255,255,.06); --m-baredge:none; }
+  .appearance-design-choice[data-design-choice="cinder"] .appearance-design-mini{
+    --m-bg:#0f0f11; --m-chrome:#141517; --m-panel:#26262b; --m-tile:#1f1f24; --m-key:#2e2f34; --m-rim:#0f0f11; --m-ink:#cfcfd3; --m-acc:#e9733a; --m-on:#e9733a; --m-sel:#18181c; --m-selmark:inset 0 0 0 1px #f5f5f7;
+    --m-pvw:#26c653; --m-pgm:#f2382c; --m-r:1px; --m-ra:0px; --m-rw:2px; --m-gap:1px; --m-pad:1px 0 0;
+    --m-keyimg:none; --m-keyedge:inset 0 1px 0 rgba(255,255,255,.07); --m-edge:none; --m-baredge:none; }
+  .appearance-design-choice[data-design-choice="burnish"] .appearance-design-mini{
+    --m-bg:#0b0a09; --m-chrome:#080706; --m-panel:#161412; --m-tile:#1b1916; --m-key:#24211d; --m-rim:#2a2622; --m-ink:#e3dccd; --m-acc:#c8a15a; --m-on:#0e0d0b; --m-sel:#2f281c; --m-selmark:inset 2px 0 0 #c8a15a;
+    --m-pvw:#58b368; --m-pgm:#e0442e; --m-r:2px; --m-ra:3px; --m-rw:5px; --m-gap:3px; --m-pad:3px;
+    --m-keyimg:none; --m-keyedge:inset 0 1px 0 rgba(255,244,228,.08),0 1px 0 rgba(0,0,0,.7); --m-edge:inset 0 1px 0 rgba(255,240,220,.06),inset 0 -1px 0 #060504; --m-baredge:none; }
+  .appearance-design-choice[data-design-choice="lattice"] .appearance-design-mini{
+    --m-bg:#18191a; --m-chrome:#26272a; --m-panel:#26272a; --m-tile:#2c2d30; --m-key:#36383b; --m-rim:#0e0f10; --m-ink:#c4c6c9; --m-acc:#0a84ff; --m-on:#5aa9ff; --m-sel:#2d4866; --m-selmark:inset 0 0 0 1px #0a84ff;
+    --m-pvw:#34c77b; --m-pgm:#e5322d; --m-r:1px; --m-ra:2px; --m-rw:3px; --m-gap:2px; --m-pad:2px;
+    --m-keyimg:none; --m-keyedge:0 0 0 1px #0e0f10; --m-edge:none; --m-baredge:none; }
+  :root[data-appearance-mode="light"] .appearance-design-choice[data-design-choice="studio"] .appearance-design-mini{
+    --m-bg:#e5e5ea; --m-chrome:#d9d9de; --m-panel:#eaeaee; --m-tile:#dcdce1; --m-key:#d8d8dd; --m-rim:#b2b2b7; --m-ink:#2a2b2f; --m-acc:#007aff; --m-on:#007aff; --m-sel:#cfe2f9; --m-selmark:inset 0 0 0 1px #007aff;
+    --m-keyimg:linear-gradient(180deg,rgba(255,255,255,.8),rgba(255,255,255,0) 55%,rgba(0,0,0,.08)); --m-keyedge:0 0 0 1px #b2b2b7; --m-edge:inset 0 1px 0 rgba(255,255,255,.7); --m-baredge:inset 0 -1px 0 #b2b2b7; }
+  :root[data-appearance-mode="light"] .appearance-design-choice[data-design-choice="tessera"] .appearance-design-mini{
+    --m-bg:#b7b7ba; --m-chrome:#c0c0c3; --m-panel:#d5d5d8; --m-tile:#e0e0e3; --m-key:#ececef; --m-rim:#a2a2a5; --m-ink:#1b1c20; --m-acc:#2b62c4; --m-on:#2b62c4; --m-sel:#b9c8e6;
+    --m-keyedge:0 0 0 1px #a2a2a5; --m-edge:inset 0 0 0 1px rgba(0,0,0,.06); }
+  :root[data-appearance-mode="light"] .appearance-design-choice[data-design-choice="cinder"] .appearance-design-mini{
+    --m-bg:#a9aab0; --m-chrome:#c2c3c8; --m-panel:#d9dade; --m-tile:#cdced3; --m-key:#e6e7ea; --m-rim:#a9aab0; --m-ink:#1b1c20; --m-acc:#b04a14; --m-on:#b04a14; --m-sel:#c6c7cc; --m-selmark:inset 0 0 0 1px #0b0c10;
+    --m-keyedge:inset 0 1px 0 rgba(255,255,255,.7); }
+  :root[data-appearance-mode="light"] .appearance-design-choice[data-design-choice="burnish"] .appearance-design-mini{
+    --m-bg:#d0ccc4; --m-chrome:#cac6be; --m-panel:#e6e2da; --m-tile:#dfdbd2; --m-key:#cfcac1; --m-rim:#b9b3a8; --m-ink:#1e1c19; --m-acc:#6a5020; --m-on:#bcb7ad; --m-sel:#d9cfbb; --m-selmark:inset 2px 0 0 #6a5020;
+    --m-keyedge:inset 0 1px 0 rgba(255,255,255,.55),0 1px 0 rgba(0,0,0,.18); --m-edge:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(0,0,0,.12); }
+  :root[data-appearance-mode="light"] .appearance-design-choice[data-design-choice="lattice"] .appearance-design-mini{
+    --m-bg:#bdbec1; --m-chrome:#d5d6d9; --m-panel:#d5d6d9; --m-tile:#dedfe1; --m-key:#e9eaec; --m-rim:#8f9093; --m-ink:#0a0b0c; --m-acc:#0a6bd6; --m-on:#0a6bd6; --m-sel:#b9cfea; --m-selmark:inset 0 0 0 1px #0a6bd6;
+    --m-keyedge:0 0 0 1px #8f9093; }
   .appearance-type-panel,.appearance-library-panel{ width:auto; max-width:none; }
   .appearance-section-note{ margin:5px 0 10px; color:var(--n500); font-size:10.5px; line-height:1.55; max-width:720px; }
   .appearance-scale-row{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:4px 0; }
@@ -660,6 +739,107 @@
 
       <section data-tab="appearance" data-appearance-managed hidden>
         <h2>Appearance</h2>
+        <div class="formgroup appearance-design-panel">
+          <div class="appearance-toolbar-copy">
+            <h3 id="appearanceDesignTitle">Interface design</h3>
+            <p>Choose how SHOWAVE draws every window: panels, keys, edges and type. A design comes with its own colours; any palette below, Dark or Light and your fonts still apply on top. Outputs, streams and recordings are never restyled.</p>
+          </div>
+          <fieldset class="appearance-design-fieldset">
+            <legend class="appearance-visually-hidden">Interface design choices</legend>
+            <div class="appearance-design-grid" id="appearanceDesignGrid" role="radiogroup" aria-labelledby="appearanceDesignTitle">
+              <label class="appearance-design-choice" data-design-choice="studio">
+                <input class="appearance-design-input" type="radio" name="appearanceDesign" value="studio" aria-label="SHOWAVE Studio" aria-describedby="appearanceDesignDescStudio">
+                <span class="appearance-design-card">
+                  <span class="appearance-design-mini" aria-hidden="true"><span class="adm-bar"><i></i><i></i><i></i><b></b></span><span class="adm-body"><span class="adm-col"><i></i><i class="on"></i><i></i><i></i></span><span class="adm-main"><span class="adm-mons"><i></i><i class="pgm"></i></span><span class="adm-keys"><i></i><i class="on"></i><i></i><i></i></span></span><span class="adm-insp"><i></i><i class="fill"></i><i></i><b></b></span></span></span>
+                  <span class="appearance-design-name">SHOWAVE Studio</span>
+                  <span class="appearance-design-check" aria-hidden="true">✓</span>
+                  <span class="appearance-design-tag">SHOWAVE default</span>
+                  <span class="appearance-design-desc" id="appearanceDesignDescStudio">Black chassis, machined keys and a blue accent. The design SHOWAVE ships with.</span>
+                </span>
+              </label>
+              <label class="appearance-design-choice" data-design-choice="tessera">
+                <input class="appearance-design-input" type="radio" name="appearanceDesign" value="tessera" aria-label="Tessera" aria-describedby="appearanceDesignDescTessera">
+                <span class="appearance-design-card">
+                  <span class="appearance-design-mini" aria-hidden="true"><span class="adm-bar"><i></i><i></i><i></i><b></b></span><span class="adm-body"><span class="adm-col"><i></i><i class="on"></i><i></i><i></i></span><span class="adm-main"><span class="adm-mons"><i></i><i class="pgm"></i></span><span class="adm-keys"><i></i><i class="on"></i><i></i><i></i></span></span><span class="adm-insp"><i></i><i class="fill"></i><i></i><b></b></span></span></span>
+                  <span class="appearance-design-name">Tessera</span>
+                  <span class="appearance-design-check" aria-hidden="true">✓</span>
+                  <span class="appearance-design-tag">Tiled editors</span>
+                  <span class="appearance-design-desc" id="appearanceDesignDescTessera">Soft grey tiles with rounded corners. Every control is lighter than the panel it sits on.</span>
+                </span>
+              </label>
+              <label class="appearance-design-choice" data-design-choice="cinder">
+                <input class="appearance-design-input" type="radio" name="appearanceDesign" value="cinder" aria-label="Cinder" aria-describedby="appearanceDesignDescCinder">
+                <span class="appearance-design-card">
+                  <span class="appearance-design-mini" aria-hidden="true"><span class="adm-bar"><i></i><i></i><i></i><b></b></span><span class="adm-body"><span class="adm-col"><i></i><i class="on"></i><i></i><i></i></span><span class="adm-main"><span class="adm-mons"><i></i><i class="pgm"></i></span><span class="adm-keys"><i></i><i class="on"></i><i></i><i></i></span></span><span class="adm-insp"><i></i><i class="fill"></i><i></i><b></b></span></span></span>
+                  <span class="appearance-design-name">Cinder</span>
+                  <span class="appearance-design-check" aria-hidden="true">✓</span>
+                  <span class="appearance-design-tag">Finishing suite</span>
+                  <span class="appearance-design-desc" id="appearanceDesignDescCinder">Blue-tinted graphite, flush panels, recessed wells and an ember accent.</span>
+                </span>
+              </label>
+              <label class="appearance-design-choice" data-design-choice="burnish">
+                <input class="appearance-design-input" type="radio" name="appearanceDesign" value="burnish" aria-label="Burnish" aria-describedby="appearanceDesignDescBurnish">
+                <span class="appearance-design-card">
+                  <span class="appearance-design-mini" aria-hidden="true"><span class="adm-bar"><i></i><i></i><i></i><b></b></span><span class="adm-body"><span class="adm-col"><i></i><i class="on"></i><i></i><i></i></span><span class="adm-main"><span class="adm-mons"><i></i><i class="pgm"></i></span><span class="adm-keys"><i></i><i class="on"></i><i></i><i></i></span></span><span class="adm-insp"><i></i><i class="fill"></i><i></i><b></b></span></span></span>
+                  <span class="appearance-design-name">Burnish</span>
+                  <span class="appearance-design-check" aria-hidden="true">✓</span>
+                  <span class="appearance-design-tag">Classic luxury</span>
+                  <span class="appearance-design-desc" id="appearanceDesignDescBurnish">Warm black modules with engraved seams, ivory type, and brass for selection only.</span>
+                </span>
+              </label>
+              <label class="appearance-design-choice" data-design-choice="lattice">
+                <input class="appearance-design-input" type="radio" name="appearanceDesign" value="lattice" aria-label="Lattice" aria-describedby="appearanceDesignDescLattice">
+                <span class="appearance-design-card">
+                  <span class="appearance-design-mini" aria-hidden="true"><span class="adm-bar"><i></i><i></i><i></i><b></b></span><span class="adm-body"><span class="adm-col"><i></i><i class="on"></i><i></i><i></i></span><span class="adm-main"><span class="adm-mons"><i></i><i class="pgm"></i></span><span class="adm-keys"><i></i><i class="on"></i><i></i><i></i></span></span><span class="adm-insp"><i></i><i class="fill"></i><i></i><b></b></span></span></span>
+                  <span class="appearance-design-name">Lattice</span>
+                  <span class="appearance-design-check" aria-hidden="true">✓</span>
+                  <span class="appearance-design-tag">Performance grid</span>
+                  <span class="appearance-design-desc" id="appearanceDesignDescLattice">Flat and dense. Graphite slabs, square keys in a dark frame, lit colour for state.</span>
+                </span>
+              </label>
+              <label class="appearance-design-choice" data-design-choice="charter">
+                <input class="appearance-design-input" type="radio" name="appearanceDesign" value="charter" aria-label="Charter" aria-describedby="appearanceDesignDescCharter">
+                <span class="appearance-design-card">
+                  <span class="appearance-design-mini" aria-hidden="true"><span class="adm-bar"><i></i><i></i><i></i><b></b></span><span class="adm-body"><span class="adm-col"><i></i><i class="on"></i><i></i><i></i></span><span class="adm-main"><span class="adm-mons"><i></i><i class="pgm"></i></span><span class="adm-keys"><i></i><i class="on"></i><i></i><i></i></span></span><span class="adm-insp"><i></i><i class="fill"></i><i></i><b></b></span></span></span>
+                  <span class="appearance-design-name">Charter</span>
+                  <span class="appearance-design-check" aria-hidden="true">&#10003;</span>
+                  <span class="appearance-design-tag">Enterprise control room</span>
+                  <span class="appearance-design-desc" id="appearanceDesignDescCharter">Calm and corporate. Files on the left, Properties full height on the right, square panels on a grey ladder, one signal blue.</span>
+                </span>
+              </label>
+              <label class="appearance-design-choice" data-design-choice="atelier">
+                <input class="appearance-design-input" type="radio" name="appearanceDesign" value="atelier" aria-label="Atelier" aria-describedby="appearanceDesignDescAtelier">
+                <span class="appearance-design-card">
+                  <span class="appearance-design-mini" aria-hidden="true"><span class="adm-bar"><i></i><i></i><i></i><b></b></span><span class="adm-body"><span class="adm-col"><i></i><i class="on"></i><i></i><i></i></span><span class="adm-main"><span class="adm-mons"><i></i><i class="pgm"></i></span><span class="adm-keys"><i></i><i class="on"></i><i></i><i></i></span></span><span class="adm-insp"><i></i><i class="fill"></i><i></i><b></b></span></span></span>
+                  <span class="appearance-design-name">Atelier</span>
+                  <span class="appearance-design-check" aria-hidden="true">&#10003;</span>
+                  <span class="appearance-design-tag">Finishing suite</span>
+                  <span class="appearance-design-desc" id="appearanceDesignDescAtelier">High-end and quiet. Files and viewers on top, the Show Grid below like a timeline, Inspector on the right, rounded graphite panes.</span>
+                </span>
+              </label>
+              <label class="appearance-design-choice" data-design-choice="gallery">
+                <input class="appearance-design-input" type="radio" name="appearanceDesign" value="gallery" aria-label="Gallery" aria-describedby="appearanceDesignDescGallery">
+                <span class="appearance-design-card">
+                  <span class="appearance-design-mini" aria-hidden="true"><span class="adm-bar"><i></i><i></i><i></i><b></b></span><span class="adm-body"><span class="adm-col"><i></i><i class="on"></i><i></i><i></i></span><span class="adm-main"><span class="adm-mons"><i></i><i class="pgm"></i></span><span class="adm-keys"><i></i><i class="on"></i><i></i><i></i></span></span><span class="adm-insp"><i></i><i class="fill"></i><i></i><b></b></span></span></span>
+                  <span class="appearance-design-name">Gallery</span>
+                  <span class="appearance-design-check" aria-hidden="true">&#10003;</span>
+                  <span class="appearance-design-tag">Production desk</span>
+                  <span class="appearance-design-desc" id="appearanceDesignDescGallery">A broadcast desk. A monitor wall across the top, faceplate modules, backlit keys and condensed engraved legends.</span>
+                </span>
+              </label>
+              <label class="appearance-design-choice" data-design-choice="conduit">
+                <input class="appearance-design-input" type="radio" name="appearanceDesign" value="conduit" aria-label="Conduit" aria-describedby="appearanceDesignDescConduit">
+                <span class="appearance-design-card">
+                  <span class="appearance-design-mini" aria-hidden="true"><span class="adm-bar"><i></i><i></i><i></i><b></b></span><span class="adm-body"><span class="adm-col"><i></i><i class="on"></i><i></i><i></i></span><span class="adm-main"><span class="adm-mons"><i></i><i class="pgm"></i></span><span class="adm-keys"><i></i><i class="on"></i><i></i><i></i></span></span><span class="adm-insp"><i></i><i class="fill"></i><i></i><b></b></span></span></span>
+                  <span class="appearance-design-name">Conduit</span>
+                  <span class="appearance-design-check" aria-hidden="true">&#10003;</span>
+                  <span class="appearance-design-tag">Viewport first</span>
+                  <span class="appearance-design-desc" id="appearanceDesignDescConduit">The picture comes first. One large monitor in the centre, details and files docked on the right, stepped graphite.</span>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+        </div>
         <div class="formgroup appearance-panel">
           <div class="appearance-toolbar">
             <div class="appearance-toolbar-copy">
@@ -870,7 +1050,7 @@
               </div>
             </div>
             <div class="appearance-custom-actions">
-              <p class="appearance-custom-help">Preview changes immediately. Save appearance to keep them after restarting.</p>
+              <p class="appearance-custom-help">Preview changes immediately. Set as my default to open SHOWAVE with them on this PC.</p>
               <button class="tb-btn" id="appearanceCustomReset" type="button">Reset Custom</button>
             </div>
             <!-- The derivation solves the neutral ramp and the chrome ink for WCAG
@@ -909,9 +1089,9 @@
           <div class="appearance-library-tags"><span>Offline shapes</span><span>Online elements</span><span>Shared design fonts</span></div>
         </div>
         <div class="appearance-savebar">
-          <div><strong id="appearanceSaveLabel">Appearance preview</strong><p id="appearanceSaveStatus" role="status" aria-live="polite">Save your palette and text size for this browser.</p></div>
-          <button class="tb-btn" id="appearanceRestoreDefault" type="button">Dark default</button>
-          <button class="tb-btn appearance-save-button" id="appearanceSave" type="button">Save appearance</button>
+          <div><strong id="appearanceSaveLabel">Appearance preview</strong><p id="appearanceSaveStatus" role="status" aria-live="polite">Set as my default keeps your palette and fonts on this PC for the desktop and browser apps.</p></div>
+          <button class="tb-btn" id="appearanceRestoreDefault" type="button" title="Use the SHOWAVE design in every window and remove your default from this PC">Restore SHOWAVE default</button>
+          <button class="tb-btn appearance-save-button" id="appearanceSave" type="button" title="Open SHOWAVE with this look on this PC, in the desktop and browser apps">Set as my default</button>
         </div>
       </section>
 
@@ -1157,8 +1337,8 @@
         </div>
         <div class="formgroup"><h3>Streaming Setup</h3>
           <div class="formrow"><label for="streamTransport">Preferred Transport</label><select id="streamTransport"><option value="WHIP">WHIP / WebRTC</option><option value="RTMPS">RTMPS via native egress</option><option value="OBS">OBS handoff</option></select></div>
-          <div class="formrow"><label for="streamQuality">Default Quality</label><select id="streamQuality"><option value="720p30">1280 × 720 · 30 fps</option><option value="1080p30">1920 × 1080 · 30 fps</option><option value="1080p60">1920 × 1080 · 60 fps</option></select></div>
-          <div class="formrow"><label for="streamBitrate">Target Video Bitrate</label><input id="streamBitrate" type="range" min="1" max="20" step="0.5" value="6"><output id="streamBitrateValue">6 Mbps</output></div>
+          <div class="formrow"><label for="streamQuality">Default Quality</label><select id="streamQuality"><option value="4320p30">8K UHD · 7680 × 4320 · 30 fps</option><option value="2160p30">4K UHD · 3840 × 2160 · 30 fps</option><option value="1440p30">QHD · 2560 × 1440 · 30 fps</option><option value="1080p60">Full HD · 1920 × 1080 · 60 fps</option><option value="1080p30">Full HD · 1920 × 1080 · 30 fps</option><option value="720p60">HD · 1280 × 720 · 60 fps</option><option value="720p30">HD · 1280 × 720 · 30 fps</option><option value="480p30">SD · 854 × 480 · 30 fps</option></select></div>
+          <div class="formrow"><label for="streamBitrate">Target Video Bitrate</label><input id="streamBitrate" type="range" min="1" max="100" step="0.5" value="6"><output id="streamBitrateValue">6 Mbps</output></div>
           <div class="formrow"><label></label><a class="tb-btn on plainlink" href="broadcast.html">Open Broadcast</a></div>
           <div class="pref-status" id="streamSetupStatus" role="status"></div>
         </div>

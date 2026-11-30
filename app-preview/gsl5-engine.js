@@ -493,8 +493,12 @@
       level:level(source.level == null ? 1 : source.level),
       name:text(source.name || source.label, '')
     };
-    if (kind === 'source') item.preset = ['full','blackout','white','home'].includes(source.preset)
-      ? source.preset : 'full';
+    if (kind === 'source') {
+      item.preset = ['full','blackout','white','home'].includes(source.preset) ? source.preset : 'full';
+      const color = normaliseSourceColor(source.color), strobe = normaliseSourceStrobe(source.strobe);
+      if (color) item.color = color;
+      if (strobe) item.strobe = strobe;
+    }
     if (kind === 'effect') {
       item.bypassed = source.bypassed === true || source.bypass === true;
       item.parameters = normaliseEffectParameters(source.parameters || source.params || source.overrides);
@@ -1834,7 +1838,7 @@
         targets.forEach(fixtureId => {
           const fixture = show.fixtures.find(candidate => candidate.id === fixtureId);
           const profile = fixture && profiles.get(fixture.profileId);
-          if (profile) sourceValues[fixtureId] = fixtureSourceLook(profile, item.preset);
+          if (profile) sourceValues[fixtureId] = sourceSettingsLook(profile, item.preset, item);
         });
         merge(sourceValues, item.level);
       }
@@ -2349,6 +2353,158 @@
     return values;
   }
 
+  /* ------------------------------------------- Lighting Clip colour and strobe
+     (kit lighting-panel, step 4, 2026-11-26.) A SHOWAVE Lighting Clip's Source
+     item may carry a colour and a strobe. They are laid over the Source look,
+     for Full Beam and Open White only: Blackout and Home stay exactly as they
+     were, so a Clip set to Blackout never lights a light that has no dimmer.
+     Every value comes from the light's own channels and function tables:
+     - colour, one of
+         {mode:'rgb', r, g, b}  red/green/blue emitters (a white emitter takes
+                                the pale part; amber, lime and UV stay off), or
+                                cyan/magenta/yellow flags (1 - r, 1 - g, 1 - b)
+         {mode:'wheel', functionId, name}  a named position of the colour wheel
+         {mode:'white', value}  0 warm .. 1 cool: a cold/warm pair, else the
+                                CCT channel's own value
+     - strobe {speed}: 0 slowest .. 1 fastest within the shutter's strobe band.
+       A band whose personality states Hz is used in Hz; otherwise the first
+       plain "strobe" sweep (not random, pulse, ramp, burst or lightning) is
+       used along its own slow-to-fast scale. No band, no strobe: a rate that
+       nobody wrote down is never invented. */
+  const SOURCE_STROBE_SKIPPED = /random|pulse|ramp|burst|lightning/i;
+  function normaliseSourceColor(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    if (raw.mode === 'rgb') return {mode:'rgb', r:level(raw.r), g:level(raw.g), b:level(raw.b)};
+    if (raw.mode === 'wheel') {
+      const functionId = text(raw.functionId, ''), name = text(raw.name, '');
+      return functionId || name ? {mode:'wheel', functionId, name} : null;
+    }
+    if (raw.mode === 'white') return {mode:'white', value:level(raw.value)};
+    return null;
+  }
+  function normaliseSourceStrobe(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    return {speed:level(raw.speed)};
+  }
+  function sourceStrobeBand(channel) {
+    if (!isShutterChannel(channel)) return null;
+    const rate = strobeFunction(channel);
+    const fn = rate || channelFunctions(channel).find(candidate =>
+      finite(candidate.displayStart, 0) !== finite(candidate.displayEnd, 0) &&
+      /strob/i.test(text(candidate.name, '')) && !SOURCE_STROBE_SKIPPED.test(text(candidate.name, '')));
+    if (!fn) return null;
+    const from = finite(fn.displayStart, 0), to = finite(fn.displayEnd, 0);
+    return {fn, unit:rate ? 'hz' : 'speed', slow:Math.min(from, to), fast:Math.max(from, to), name:text(fn.name, '')};
+  }
+  /* A wheel's named positions: its flat bands, each name once, in wheel order. A flat band that is a state of the
+     wheel's movement (Stop, No rotation, Reserved, ...) is not a colour. */
+  const SOURCE_WHEEL_NOT_COLOUR = /stop|rotat|scroll|spin|shake|random|reserved|no function/i;
+  function sourceWheelColours(channel) {
+    const seen = new Set();
+    return channelFunctions(channel).filter(fn => finite(fn.displayStart, 0) === finite(fn.displayEnd, 0)).map(fn =>
+      ({id:text(fn.id, ''), name:text(fn.name, '')})).filter(entry => {
+      if (!entry.name || SOURCE_WHEEL_NOT_COLOUR.test(entry.name) || seen.has(entry.name.toLowerCase())) return false;
+      seen.add(entry.name.toLowerCase()); return true;
+    });
+  }
+  /* What a Lighting Clip can set on this light. gsl5-ui.js and the SHOWAVE panel both read this rule. */
+  function describeSourceSettings(profile) {
+    const channels = profile && profile.channels || [];
+    const by = semantic => channels.filter(channel => (channel.semantic || channel.attribute) === semantic);
+    const out = {color:'', wheel:[], white:'', strobe:null};
+    if (by('red').length && by('green').length && by('blue').length) out.color = 'rgb';
+    else if (by('cyan').length && by('magenta').length && by('yellow').length) out.color = 'cmy';
+    else if (by('color-wheel').length) { out.wheel = sourceWheelColours(by('color-wheel')[0]); out.color = out.wheel.length ? 'wheel' : 'wheel-unnamed'; }
+    else if (by('cold-white').length && by('warm-white').length) { out.color = 'white'; out.white = 'cold-warm'; }
+    else if (by('cct').length) { out.color = 'white'; out.white = 'cct'; }
+    const shutters = by('shutter');
+    for (const channel of shutters) {
+      const band = sourceStrobeBand(channel);
+      if (band) { out.strobe = {unit:band.unit, slow:band.slow, fast:band.fast, name:band.name}; break; }
+    }
+    if (!out.strobe && shutters.length) out.strobe = {unit:'', slow:0, fast:0, name:''};
+    return out;
+  }
+  function sourceStrobeValue(channel, speed) {
+    const band = sourceStrobeBand(channel);
+    if (!band) return null;
+    const from = finite(band.fn.displayStart, 0), to = finite(band.fn.displayEnd, 0);
+    const target = band.slow + (band.fast - band.slow) * level(speed);
+    return functionFraction(channel, band.fn, to === from ? 0 : (target - from) / (to - from));
+  }
+  function sourceColorValues(profile, color) {
+    const out = {}, channels = profile && profile.channels || [];
+    const by = semantic => channels.filter(channel => (channel.semantic || channel.attribute) === semantic);
+    const set = (semantic, value) => by(semantic).forEach(channel => { out[channel.attribute] = level(value); });
+    if (!color) return out;
+    if (color.mode === 'rgb') {
+      if (by('red').length && by('green').length && by('blue').length) {
+        const white = by('white').length ? Math.min(color.r, color.g, color.b) : 0;
+        set('red', color.r - white); set('green', color.g - white); set('blue', color.b - white);
+        set('white', white); ['amber','lime','uv'].forEach(semantic => set(semantic, 0));
+        /* A colour on a light that also has a colour-temperature control (ACME's charts: "Null" at DMX 0, then
+           8000 K and down): the control goes to Null, so the colour comes from the LEDs alone, as the chart says.
+           A white (r, g and b within 2 %) keeps the light's own colour-temperature white, as the open-white look
+           sets it. (kit gsl5-led-colours-20261130) */
+        if (Math.min(color.r, color.g, color.b) < 0.98 * Math.max(color.r, color.g, color.b)) by('cct').forEach(channel => {
+          const fn = channelFunctions(channel).find(candidate => /^(null|no function|off)$/i.test(text(candidate.name, '')));
+          if (fn) out[channel.attribute] = functionFraction(channel, fn, 0.5);
+        });
+      } else if (by('cyan').length && by('magenta').length && by('yellow').length) {
+        set('cyan', 1 - color.r); set('magenta', 1 - color.g); set('yellow', 1 - color.b);
+      }
+    } else if (color.mode === 'wheel') {
+      by('color-wheel').forEach(channel => {
+        const functions = channelFunctions(channel);
+        const fn = color.functionId && functions.find(candidate => text(candidate.id, '') === color.functionId &&
+          (!color.name || text(candidate.name, '') === color.name)) ||
+          color.name && functions.find(candidate => text(candidate.name, '') === color.name);
+        if (fn) out[channel.attribute] = functionFraction(channel, fn, 0.5);
+      });
+    } else if (color.mode === 'white') {
+      if (by('cold-white').length && by('warm-white').length) {
+        set('cold-white', Math.min(1, 2 * color.value)); set('warm-white', Math.min(1, 2 * (1 - color.value)));
+      } else set('cct', color.value);
+    }
+    return out;
+  }
+  /* The Source look of one light with the Clip's colour and strobe laid over it. */
+  function sourceSettingsLook(profile, rawPreset, settings) {
+    const values = fixtureSourceLook(profile, rawPreset);
+    const preset = ['full','blackout','white','home'].includes(rawPreset) ? rawPreset : 'full';
+    if (!settings || (preset !== 'full' && preset !== 'white')) return values;
+    Object.assign(values, sourceColorValues(profile, normaliseSourceColor(settings.color)));
+    const strobe = normaliseSourceStrobe(settings.strobe);
+    if (strobe) (profile && profile.channels || []).forEach(channel => {
+      const value = sourceStrobeValue(channel, strobe.speed);
+      if (value != null) values[channel.attribute] = value;
+    });
+    return values;
+  }
+  /* changes: {color} and/or {strobe}; null takes one away. */
+  function setComposerClipSourceSettings(show, clipOrId, rawChanges) {
+    ensureShow(show);
+    const id = text(clipOrId && typeof clipOrId === 'object' ? clipOrId.id : clipOrId, '');
+    const clip = show.composer.clips.find(item => item.id === id);
+    if (!clip) throw new RangeError(`Unknown GSL5 composer clip: ${id}`);
+    const source = (clip.items || []).find(item => item.kind === 'source');
+    if (!source) throw new RangeError(`GSL5 composer clip has no Lighting Source: ${id}`);
+    const changes = rawChanges && typeof rawChanges === 'object' ? rawChanges : {};
+    const owns = key => Object.prototype.hasOwnProperty.call(changes, key);
+    if (owns('color')) {
+      const color = normaliseSourceColor(changes.color);
+      if (changes.color != null && !color) throw new RangeError('That is not a colour this Lighting Clip can hold.');
+      if (color) source.color = color; else delete source.color;
+    }
+    if (owns('strobe')) {
+      const strobe = normaliseSourceStrobe(changes.strobe);
+      if (strobe) source.strobe = strobe; else delete source.strobe;
+    }
+    normaliseComposerForShow(show);
+    touch(show);
+    return show.composer.clips.find(item => item.id === id) || null;
+  }
+
   function transitionFrame(show, sequence, state, defaults, nowMs) {
     const target = cueFrame(show, sequence, state.cursor), cue = target.cue;
     if (!cue) return target;
@@ -2801,7 +2957,7 @@
     setComposerClipQuantity,
     setComposerClipLevel,
     setComposerClipFade,
-    setComposerClipSourcePreset,
+    setComposerClipSourcePreset, setComposerClipSourceSettings, sourceSettingsLook, describeSourceSettings,
     setComposerClipEffectStack,
     resolveComposerClipTargets,
     moveComposerClip,
